@@ -93,19 +93,22 @@ plugin_manager(install_bundle, "D:\runningfile\Fairy-Deploy\fairy-suite\packages
 - bundle 行与 profile `cordis.patch.yml` 里的手写行**不能共存**（同 id 会报
   `duplicate loader entry id`）；手写行已于 2026-10-26 移除，备份在 `../backup/20261026-pre-plugin/`。
 
-## 回退到 4 包布局
+## 回退到 4 包布局（2026-10-26 起：旧 4 个 bundle 已从 profile 移除）
 
-4 个源包仍完整保留、且都已登记为 bundle（当前是 disabled 状态）：
+4 个源包仍在仓库里（合并构建的输入），但已**不在 profile 中安装/启用**。
+要回退就重新安装并启用它们，同时停掉单包：
 
 ```text
 plugin_manager(set_bundle, enabled=false, "dsh-fairy")           # 停单包
-plugin_manager(set_bundle, enabled=true,  "dsh-fairy-visual")    # 4 包逐个启用
-plugin_manager(set_bundle, enabled=true,  "dsh-fairy-identity")
-plugin_manager(set_bundle, enabled=true,  "dsh-balance-meter")
-plugin_manager(set_bundle, enabled=true,  "dsh-model-balance")
+plugin_manager(install_bundle, "D:\runningfile\Fairy-Deploy\fairy-suite\packages\dsh-fairy-visual")
+plugin_manager(install_bundle, "D:\runningfile\Fairy-Deploy\fairy-suite\packages\dsh-fairy-identity")
+plugin_manager(install_bundle, "D:\runningfile\Fairy-Deploy\fairy-suite\packages\dsh-balance-meter")
+plugin_manager(install_bundle, "D:\runningfile\Fairy-Deploy\fairy-suite\packages\dsh-model-balance")
 ```
 
 两套不能同时启用：视觉部分会重复注册同一个 slot id。
+注意旧布局用 `fairy-visual` / `fairy-identity` 两个设置命名空间，单包用 `fairy`；
+回退后设置面板里的字段会读旧命名空间的默认值。
 
 ## 已知约定
 
