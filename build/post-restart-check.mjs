@@ -47,10 +47,24 @@ if (!host && !renderer) {
   console.log(`No logs found under ${logRoot} for ${stamp}. Start DSH Desktop once, then rerun.`);
   process.exitCode = 2;
 } else {
+  const hostLines = host.split('\n');
+  // Only judge errors from the latest successful activation onwards: the log file
+  // accumulates every start of the day, so yesterday's/morning's failures would
+  // otherwise be reported forever.
+  const activation = /fairy host: single-row suite active|fairy-visual host: client half/;
+  let activatedAt = 0;
+  for (let index = hostLines.length - 1; index >= 0; index -= 1) {
+    if (activation.test(hostLines[index])) {
+      activatedAt = index;
+      break;
+    }
+  }
+  const hostSinceActivation = hostLines.slice(activatedAt).join('\n');
+
   const hostPatterns = [
     // The single-package layout logs one line; keep the old two-package markers as a
     // fallback so the check still works if someone rolls back to the 4-bundle layout.
-    ['host/fairy apply', /fairy host: single-row suite active|fairy-visual host: client half \+ settings namespace/, 'PASS'],
+    ['host/fairy apply', activation, 'PASS'],
   ];
   for (const [name, pattern] of hostPatterns) {
     add(name, pattern.test(host) ? 'PASS' : 'FAIL', pattern.test(host) ? '' : 'marker not found in the host log — the row did not activate');
@@ -62,8 +76,8 @@ if (!host && !renderer) {
     ['host/unresolved-root', /host-resolved-root-include.*ENOENT/],
   ];
   for (const [name, pattern] of badHost) {
-    const hit = pattern.test(host);
-    add(name, hit ? 'FAIL' : 'PASS', hit ? 'error line present in the host log' : '');
+    const hit = pattern.test(hostSinceActivation);
+    add(name, hit ? 'FAIL' : 'PASS', hit ? 'error line after the latest activation' : '');
   }
 
   const bootFailed = /renderer boot failed/i.test(renderer);
