@@ -1,0 +1,6 @@
+# dsh-balance-meter bundle layer: the sidebar-footer balance card.
+# Host half serves GET /balance-meter (loopback); client half renders the card.
+- insert:
+    - id: balance-meter
+      name: 'dsh-balance-meter'
+      inject: [ clientModules ]

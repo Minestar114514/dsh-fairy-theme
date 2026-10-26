@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Fairy HDD Visual",
+    "description": "Applies the Fairy HDD dark theme: neon sidebar, mascot stage, animated transitions and composer dock. Built with a runtime-adaptive client layer so a Harness update degrades a feature instead of failing the renderer boot."
+  }
+}

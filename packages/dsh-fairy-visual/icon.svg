@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Fairy HDD visual">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#0b2233"/>
+      <stop offset="100%" stop-color="#07101c"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8af1ff"/>
+      <stop offset="100%" stop-color="#2f7dff"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#g)"/>
+  <circle cx="64" cy="64" r="38" fill="none" stroke="url(#ring)" stroke-width="4" opacity="0.9"/>
+  <circle cx="64" cy="64" r="28" fill="none" stroke="#62d4ff" stroke-width="1.5" opacity="0.45"/>
+  <ellipse cx="64" cy="64" rx="15" ry="19" fill="#62d4ff" opacity="0.92"/>
+  <circle cx="64" cy="60" r="6.5" fill="#07101c"/>
+  <circle cx="66.5" cy="57" r="2" fill="#e8fbff"/>
+  <path d="M50 96c4 6 9 9 14 9s10-3 14-9" fill="none" stroke="#62d4ff" stroke-width="2.5" stroke-linecap="round" opacity="0.75"/>
+</svg>

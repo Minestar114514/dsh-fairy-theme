@@ -1,0 +1,10 @@
+# dsh-fairy-identity bundle layer: the assistant identity settings namespace
+# that the Fairy visual client reads.
+- insert:
+    - id: fairy-identity
+      name: 'dsh-fairy-identity'
+      config:
+        mode: ling
+        customName: ''
+        secondAssistant: ''
+        household: []

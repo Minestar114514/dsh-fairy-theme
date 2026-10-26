@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Model Balance",
+    "description": "Shows each channel's remaining credits next to its model names in the model picker, and keeps a snapshot on disk for offline reads."
+  }
+}

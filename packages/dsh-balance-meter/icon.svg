@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Balance meter">
+  <rect width="128" height="128" rx="28" fill="#07101c"/>
+  <rect x="30" y="58" width="68" height="34" rx="8" fill="none" stroke="#62d4ff" stroke-width="3"/>
+  <rect x="88" y="68" width="10" height="14" rx="3" fill="#62d4ff"/>
+  <rect x="38" y="66" width="10" height="18" rx="2" fill="#8af1ff"/>
+  <rect x="52" y="66" width="10" height="18" rx="2" fill="#8af1ff" opacity="0.85"/>
+  <rect x="66" y="66" width="10" height="18" rx="2" fill="#2f7dff" opacity="0.75"/>
+  <path d="M64 30v16M56 38l8-8 8 8" fill="none" stroke="#62d4ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

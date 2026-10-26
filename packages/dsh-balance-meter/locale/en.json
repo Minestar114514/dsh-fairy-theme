@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Balance Meter",
+    "description": "Shows DeepSeek account balance, today's tokens and cost estimate in the sidebar footer, with the current peak/off-peak pricing band."
+  }
+}

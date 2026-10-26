@@ -1,0 +1,6 @@
+# dsh-model-balance bundle layer: per-channel credits in the model picker.
+# Host half serves GET/POST /model-balance (loopback, outside /api).
+- insert:
+    - id: model-balance
+      name: 'dsh-model-balance'
+      inject: [ clientModules ]
