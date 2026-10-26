@@ -1,0 +1,27 @@
+# dsh-fairy bundle layer — ONE loader row for the whole Fairy suite.
+#
+# The row id is the settings namespace: `fairy`. The client half folds the old
+# `fairy-visual` / `fairy-identity` namespaces into this one document, so the
+# visual fields and the identity fields share one Config schema (below).
+#
+# Values mirror the effective desktop state at packaging time (2026-10-26):
+# the mascot is hidden and the power mode is low-power, which is the config the
+# previous session left behind while investigating sidebar lag. Set
+# mascotVisible: true here to show the mascot again.
+- insert:
+    - id: fairy
+      name: 'dsh-fairy'
+      inject: [ clientModules ]
+      config:
+        version: 2
+        enabled: true
+        theme: dark
+        mascotVisible: false
+        mascotScale: 1
+        mascotAnimationSpeed: 1
+        powerMode: low-power
+        composerDockHeight: 132
+        mode: ling
+        customName: ''
+        secondAssistant: ''
+        household: []
