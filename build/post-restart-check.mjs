@@ -48,8 +48,9 @@ if (!host && !renderer) {
   process.exitCode = 2;
 } else {
   const hostPatterns = [
-    ['host/fairy-visual apply', /fairy-visual host: client half \+ settings namespace/, 'PASS'],
-    ['host/fairy-identity apply', /fairy-identity host: settings namespace/, 'PASS'],
+    // The single-package layout logs one line; keep the old two-package markers as a
+    // fallback so the check still works if someone rolls back to the 4-bundle layout.
+    ['host/fairy apply', /fairy host: single-row suite active|fairy-visual host: client half \+ settings namespace/, 'PASS'],
   ];
   for (const [name, pattern] of hostPatterns) {
     add(name, pattern.test(host) ? 'PASS' : 'FAIL', pattern.test(host) ? '' : 'marker not found in the host log — the row did not activate');
