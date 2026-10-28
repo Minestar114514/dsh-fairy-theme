@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Fairy Suite",
-    "description": "The whole Fairy interface in one package: HDD dark theme, mascot stage, identity settings, the sidebar balance card (balance / tokens / cost / pricing band) and per-channel credit collection. The client half is a single merged module; a DSH update degrades parts instead of failing the renderer boot."
+    "title": "Fairy UI theme (background)",
+    "description": "Original name: dsh-fairy. Fairy dark theme, mascot stage, identity settings and sidebar balance card; active on install, no invocation."
   }
 }
