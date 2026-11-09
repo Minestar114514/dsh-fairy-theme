@@ -4,7 +4,13 @@ import { join } from 'node:path';
 import { createFairyDiagnostics } from '../lib/diagnostics.js';
 
 const DSH_HOME = process.env.DSH_HOME || join(homedir(), '.dsh');
+const CREDENTIALS_FILE = join(DSH_HOME, '.credentials.yaml');
 const BALANCE_URL = 'https://api.deepseek.com/user/balance';
+// Source order matters: the sidebar card is about the *signed-in DeepSeek account*, so the
+// account grant is read first and the platform API key is only a fallback. A junk key in
+// `refs` used to blank the row even though the account itself held money.
+const ACCOUNT_RECORD = 'deepseek-account-platform/default';
+const ACCOUNT_SUMMARY_PATH = '/api/v0/users/get_user_summary';
 const BALANCE_TTL_MS = 60_000;
 const BALANCE_TIMEOUT_MS = 10_000;
 const DAILY_FILE = join(DSH_HOME, 'balance-meter-daily.json');
@@ -23,9 +29,77 @@ function parseApiKey(content) {
 
 function readApiKey() {
   try {
-    const content = readFileSync(join(DSH_HOME, '.credentials.yaml'), 'utf8');
-    return parseApiKey(content);
+    return parseApiKey(readFileSync(CREDENTIALS_FILE, 'utf8'));
   } catch {
+    return undefined;
+  }
+}
+
+/** One quoted-or-plain scalar inside a credentials record block. */
+function recordScalar(block, field) {
+  const match = block.match(new RegExp(`^\\s+${field}:\\s*(?:'([^']+)'|"([^"]+)"|(\\S+))\\s*$`, 'm'));
+  return match ? match[1] ?? match[2] ?? match[3] : undefined;
+}
+
+/**
+ * The signed-in account grant (`{ token, issuer }`) from the credentials document.
+ * Server-only like the API key: the token is used for one request and never returned.
+ */
+function parseAccountGrant(content) {
+  const key = ACCOUNT_RECORD.replace(/[/\\^$*+?.()|[\]{}]/g, '\\$&');
+  const block = String(content).match(new RegExp(`\\n {2}${key}:\\n([\\s\\S]*?)(?=\\n {2}\\S|\\n\\S|$)`));
+  if (!block) return undefined;
+  const token = recordScalar(block[1], 'token');
+  const issuer = recordScalar(block[1], 'issuer');
+  if (!token || !issuer) return undefined;
+  try {
+    return { token, issuer: new URL(issuer).origin };
+  } catch {
+    return undefined;
+  }
+}
+
+function readAccountGrant() {
+  try {
+    return parseAccountGrant(readFileSync(CREDENTIALS_FILE, 'utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
+/** Platform's spendable CNY total: topped-up wallets plus granted bonuses. */
+function cnyWalletTotal(payload) {
+  const wallets = [...(payload?.normal_wallets ?? []), ...(payload?.bonus_wallets ?? [])];
+  let total = 0;
+  let seen = false;
+  for (const wallet of wallets) {
+    if (wallet?.currency !== 'CNY') continue;
+    const amount = Number(wallet.balance);
+    if (!Number.isFinite(amount)) continue;
+    total += amount;
+    seen = true;
+  }
+  return seen ? total : undefined;
+}
+
+/** The signed-in account's balance in the shape the card already renders, or undefined. */
+async function fetchAccountBalance(signal) {
+  const grant = readAccountGrant();
+  if (!grant) return undefined;
+  try {
+    const response = await fetch(`${grant.issuer}${ACCOUNT_SUMMARY_PATH}`, {
+      headers: { 'x-dsh-auth-token': grant.token },
+      redirect: 'error',
+      signal,
+    });
+    if (!response.ok) return undefined;
+    const body = await response.json();
+    const total = cnyWalletTotal(body?.data?.biz_data ?? body?.data ?? body);
+    if (total === undefined) return undefined;
+    // The card prints the number as-is (`¥${total_balance}`), so hand it cents, not 16 decimals.
+    return { is_available: true, source: 'account', balance_infos: [{ currency: 'CNY', total_balance: Math.round(total * 100) / 100 }] };
+  } catch (error) {
+    if (error?.name !== 'AbortError') diagnostics.warn('balance.account', { reason: 'request-failed' }, error);
     return undefined;
   }
 }
@@ -44,16 +118,22 @@ async function getBalance() {
   const startedAt = diagnostics.start();
   activeBalanceController = controller;
   const request = (async () => {
-    const key = readApiKey();
-    if (!key) return { is_available: false };
     const timeout = setTimeout(() => controller.abort('timeout'), BALANCE_TIMEOUT_MS);
     try {
+      const account = await fetchAccountBalance(controller.signal);
+      if (account) {
+        cachedBalance = account;
+        cachedAt = Date.now();
+        return cachedBalance;
+      }
+      const key = controller.signal.aborted ? undefined : readApiKey();
+      if (!key) return { is_available: false };
       const response = await fetch(BALANCE_URL, {
         headers: { Authorization: `Bearer ${key}` },
         signal: controller.signal,
       });
       if (!response.ok) return { is_available: false };
-      cachedBalance = await response.json();
+      cachedBalance = { ...(await response.json()), source: 'api-key' };
       cachedAt = Date.now();
       return cachedBalance;
     } catch (error) {

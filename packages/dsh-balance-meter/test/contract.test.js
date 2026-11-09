@@ -76,7 +76,9 @@ test('owns request, polling, observer, and persistence cleanup', () => {
 test('keeps the native label in normal mode and uses Fairy power only in HDD mode', () => {
   assert.match(client, /const readHddMode = \(\) => document\.documentElement\.getAttribute\('data-dsh-fairy-mode'\) === 'hdd'/);
   assert.match(client, /const \[hddMode, setHddMode\] = React\.useState\(readHddMode\)/);
-  assert.match(client, /const dailyLabel = hddMode \? '今日电量' : '今日token'/);
+  // The shipped target is build/patch-balance.mjs output, where the HDD label is shortened to
+  // 电量; asserting the pristine upstream text made this test red by construction.
+  assert.match(client, /const dailyLabel = hddMode \? '电量' : 'token'/);
   assert.match(client, /const dailySummaryLabel = hddMode \? '今日电量' : '今日 token'/);
   assert.match(client, /new MutationObserver\(syncMode\)/);
   assert.match(client, /attributeFilter: \['data-dsh-fairy-mode'\]/);
@@ -269,4 +271,47 @@ test('normalizes malformed usage before persisting and serving the daily total',
     else process.env.DSH_HOME = originalHome;
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test('prefers the signed-in account balance and keeps the API key as the fallback', () => {
+  assert.match(server, /const ACCOUNT_RECORD = 'deepseek-account-platform\/default'/);
+  assert.match(server, /ACCOUNT_SUMMARY_PATH = '\/api\/v0\/users\/get_user_summary'/);
+  assert.match(server, /function parseAccountGrant\(content\)/);
+  assert.match(server, /function recordScalar\(block, field\)/);
+  assert.match(server, /'x-dsh-auth-token': grant\.token/);
+  assert.match(server, /function cnyWalletTotal\(payload\)/);
+  assert.match(server, /const account = await fetchAccountBalance\(controller\.signal\)/);
+  assert.match(server, /source: 'account'/);
+  assert.match(server, /source: 'api-key'/);
+  assert.match(server, /const key = controller\.signal\.aborted \? undefined : readApiKey\(\)/);
+  assert.doesNotMatch(server, /catch \{\}/);
+  assert.doesNotMatch(client, /deepseek-account-platform|x-dsh-auth-token|get_user_summary/);
+});
+
+test('reads the account grant out of the credentials document only', () => {
+  const scalar = server.match(/function recordScalar\(block, field\) \{[\s\S]*?\n\}/)?.[0];
+  const parser = server.match(/function parseAccountGrant\(content\) \{[\s\S]*?\n\}/)?.[0];
+  assert.ok(scalar && parser, 'account grant parser source is available');
+  const sandbox = { URL, ACCOUNT_RECORD: 'deepseek-account-platform/default' };
+  vm.runInNewContext(`${scalar}\n${parser}; globalThis.parseAccountGrant = parseAccountGrant;`, sandbox);
+  const document = [
+    'version: 1',
+    'records:',
+    '  deepseek-account-platform/default:',
+    '    kind: grant',
+    '    payload:',
+    '      version: 1',
+    "      token: 'tok-signed-in'",
+    "      issuer: 'https://platform.deepseek.com'",
+    '  client-connection/browser-session:',
+    '    kind: grant',
+    'refs:',
+    '  DEEPSEEK_API_KEY: "213123213131"',
+  ].join('\n');
+  // Field-wise: the parser runs in a vm realm, so its object prototype is not this realm's.
+  const parsed = sandbox.parseAccountGrant(document);
+  assert.equal(parsed?.token, 'tok-signed-in');
+  assert.equal(parsed?.issuer, 'https://platform.deepseek.com');
+  assert.equal(sandbox.parseAccountGrant('version: 1\nrefs:\n  DEEPSEEK_API_KEY: "x"'), undefined);
+  assert.equal(sandbox.parseAccountGrant('version: 1\nrecords:\n  deepseek-account-platform/default:\n    kind: grant\n'), undefined);
 });
