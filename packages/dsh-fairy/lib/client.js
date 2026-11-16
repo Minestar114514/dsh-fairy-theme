@@ -5613,7 +5613,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					const sync = () => {
 						frame = 0;
 						bindConversation();
-						const conversationSurface = conversation(document) || document.querySelector('[data-slot="main.conversation"]');
+						const conversationSurface = conversation(document);
 						const nextHero = phase(conversationSurface, "active") ? null : phase(conversationSurface, "hero");
 						if (nextHero !== hero) {
 							resizeObserver?.disconnect();
@@ -5736,7 +5736,6 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						nativeHeadline?.classList.remove("dsh-fairy-hero-native-headline", "dsh-fairy-hero-native-headline-hidden");
 						nativeHeadline = null;
 						restoreTextarea();
-						restoreFairyHeroPlaceholder();
 						host.setAttribute("data-active", "false");
 						if (resetHostGeometry) {
 							host.style.removeProperty("left");
@@ -5755,12 +5754,12 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					const findLeafText = (root, text) => Array.from(root.querySelectorAll("span,div")).find((node) => node.childElementCount === 0 && (node.textContent || "").trim() === text) || null;
 					const syncHero = () => {
 						frame = 0;
-						const hero = phase(conversation(document) || document.querySelector('[data-slot="main.conversation"]'), "hero");
+						const hero = phase(conversation(document), "hero");
 						if (!hero) return clearHero();
 						const nextHeadline = findLeafText(hero, "探索未至之境")?.parentElement || null;
 						const card = composerCard(hero);
 						const nextTextarea = composerTextarea(card);
-						if (!nextHeadline) return clearHero();
+						if (!nextHeadline || !nextTextarea) return clearHero();
 						const hddEnabled = document.documentElement.hasAttribute("data-dsh-fairy-visual");
 						const placeholderKey = stateRef.current.sessionId || "hero";
 						if (placeholderRef.current.key !== placeholderKey || !placeholderRef.current.text) placeholderRef.current = {
@@ -5774,7 +5773,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							nativeHeadline.classList.add("dsh-fairy-hero-native-headline");
 						}
 						nativeHeadline.classList.toggle("dsh-fairy-hero-native-headline-hidden", hddEnabled);
-						if (hddEnabled && nextTextarea) {
+						if (hddEnabled) {
 							if (textarea !== nextTextarea) {
 								restoreTextarea();
 								textarea = nextTextarea;
@@ -5782,18 +5781,14 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							}
 							if (textarea.getAttribute("placeholder") !== replacementPlaceholder) textarea.setAttribute("placeholder", replacementPlaceholder);
 							appliedPlaceholder = replacementPlaceholder;
-						} else {
-							restoreTextarea();
-							if (hddEnabled && card) applyFairyHeroPlaceholder(card, replacementPlaceholder);
-							else restoreFairyHeroPlaceholder();
-						}
+						} else restoreTextarea();
 						const heroRect = hero.getBoundingClientRect();
 						const center = heroRect.left + heroRect.width * .5;
 						host.style.left = Math.round(center) + "px";
 						host.setAttribute("data-active", String(hddEnabled));
 						if (hddEnabled) {
 							const hostRect = host.getBoundingClientRect();
-							const composerRect = (card || hero).getBoundingClientRect();
+							const composerRect = card.getBoundingClientRect();
 							const bottomInset = hostRect.bottom - composerRect.top;
 							const sidebarRect = (document.querySelector("[data-dsh-fairy-sidebar-layer=\"true\"]") || sidebar(document)?.firstElementChild || sidebar(document))?.getBoundingClientRect();
 							let leftInset = 0;
@@ -5818,7 +5813,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							observedSidebar = nextSidebar;
 							resizeObserver.observe(nativeHeadline);
 							resizeObserver.observe(hero);
-							if (card) resizeObserver.observe(card);
+							resizeObserver.observe(card);
 							if (nextSidebar) resizeObserver.observe(nextSidebar);
 						}
 						const nextSidebarFrame = nextSidebar?.parentElement || null;
@@ -6049,7 +6044,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					const syncPlaceholder = () => {
 						frame = 0;
 						const hddEnabled = document.documentElement.hasAttribute("data-dsh-fairy-visual");
-						const conversationSurface = conversation(document) || document.querySelector('[data-slot="main.conversation"]');
+						const conversationSurface = conversation(document);
 						const nextTextarea = phase(conversationSurface, "active") ? composerTextarea(composerCard(composerSeat(conversationSurface))) : null;
 						if (!hddEnabled || !nextTextarea) return restoreTextarea();
 						if (textarea !== nextTextarea) {
@@ -7461,7 +7456,6 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				const lifecycle = claimSingleton(document, "stage-host", createLifecycleScope("stage-host"));
 				injectStyles();
 				try { installFairyHddCssOverrides(); } catch (overrideError) { void overrideError; }
-				try { installFairyVisualOverrides(); } catch (overrideError2) { void overrideError2; }
 				lifecycle.add(semanticMarkersManager.install(), "stage-host:semantic-markers");
 				lifecycle.add(mountComposerDock(controller), "stage-host:composer-dock");
 				return () => lifecycle.dispose();
@@ -7812,9 +7806,9 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			});
 		}
 		
-		// 鈹€鈹€ dsh-fairy runtime-adaptive compatibility layer (compat v4) 鈹€鈹€
+		// ── dsh-fairy runtime-adaptive compatibility layer (compat v3) ──
 		// Every probe below degrades instead of throwing: see build/compat-client.mjs.
-		const FAIRY_COMPAT_VERSION = 4;
+		const FAIRY_COMPAT_VERSION = 3;
 
 		function fairyLog(level, message, error) {
 			try {
@@ -7911,7 +7905,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					el.id = 'dsh-fairy-hdd-overrides';
 					el.setAttribute('data-plugin', 'dsh-fairy-visual');
 				}
-				const S = 'html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-content="true"]:not([data-dsh-fairy-sidebar-collapsed-content="true"]) [data-slot="sidebar.footer.action"] [aria-label^="DeepSeek 浣欓"]';
+				const S = 'html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-content="true"]:not([data-dsh-fairy-sidebar-collapsed-content="true"]) [data-slot="sidebar.footer.action"] [aria-label^="DeepSeek 余额"]';
 				const VALUES = [1, 2, 3, 4].map((n) => S + '>div:nth-child(' + n + ')> :last-child').join(',');
 				el.textContent = [
 					// 4-column table: label | value | label | value; every value is
@@ -7930,62 +7924,6 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				].join('\n');
 				(document.head || document.documentElement).appendChild(el);
 			} catch (error) { void error; }
-		}
-
-		// Low-power mode should not freeze the eye dead: it drops every expensive
-		// layer (halo, glows, filters, eye breathing) but keeps ONE cheap ripple
-		// ring so the mascot still reads as alive. Transform + opacity only.
-		function installFairyVisualOverrides() {
-			try {
-				let el = document.getElementById('dsh-fairy-visual-overrides');
-				if (el === null) {
-					el = document.createElement('style');
-					el.id = 'dsh-fairy-visual-overrides';
-					el.setAttribute('data-plugin', 'dsh-fairy-visual');
-				}
-				const M = '[data-dsh-fairy-mascot-root="true"][data-low-power]';
-				el.textContent = [
-					M + ' .dsh-fairy-lash-pulse{display:block!important;animation:none!important}',
-					M + ' .dsh-fairy-lash-pulse-wave{animation:dsh-fairy-lowpower-ripple 7.2s cubic-bezier(.22,.61,.36,1) infinite!important;transform-box:view-box;transform-origin:80px 80px;will-change:auto!important}',
-					M + ' .dsh-fairy-lash-pulse-wave circle:nth-child(-n+3){display:none!important}',
-					M + ' .dsh-fairy-lash-pulse-wave circle{stroke-opacity:.22!important}',
-					'@keyframes dsh-fairy-lowpower-ripple{0%{transform:scale(.84);opacity:0}14%{opacity:.62}70%{opacity:.16}100%{transform:scale(1.5);opacity:0}}',
-					'@media (prefers-reduced-motion: reduce){' + M + ' .dsh-fairy-lash-pulse-wave{animation:none!important;opacity:.22!important}}',
-				].join('\n');
-				(document.head || document.documentElement).appendChild(el);
-			} catch (error) { void error; }
-		}
-
-		// New-session (hero) placeholder: 0.1.x used a <textarea>, 0.2.x renders a
-		// Lexical contenteditable plus a [data-composer-placeholder] line, so the
-		// hero projection writes the Fairy prompt into whichever one exists.
-		const __fairyHeroPlaceholder = { el: null, text: null, editable: null, attr: null };
-		function applyFairyHeroPlaceholder(scope, text) {
-			try {
-				if (!scope || !text) return;
-				const el = scope.querySelector('[data-composer-placeholder]');
-				if (el && __fairyHeroPlaceholder.el !== el) {
-					__fairyHeroPlaceholder.el = el;
-					__fairyHeroPlaceholder.text = el.textContent;
-				}
-				if (el && el.textContent !== text) el.textContent = text;
-				const editable = scope.querySelector('[contenteditable="true"]');
-				if (editable && __fairyHeroPlaceholder.editable !== editable) {
-					__fairyHeroPlaceholder.editable = editable;
-					__fairyHeroPlaceholder.attr = editable.getAttribute('data-placeholder');
-				}
-				if (editable && editable.getAttribute('data-placeholder') !== text) editable.setAttribute('data-placeholder', text);
-			} catch (error) { void error; }
-		}
-		function restoreFairyHeroPlaceholder() {
-			try {
-				if (__fairyHeroPlaceholder.el && __fairyHeroPlaceholder.text != null) __fairyHeroPlaceholder.el.textContent = __fairyHeroPlaceholder.text;
-				if (__fairyHeroPlaceholder.editable && __fairyHeroPlaceholder.attr != null) __fairyHeroPlaceholder.editable.setAttribute('data-placeholder', __fairyHeroPlaceholder.attr);
-			} catch (error) { void error; }
-			__fairyHeroPlaceholder.el = null;
-			__fairyHeroPlaceholder.text = null;
-			__fairyHeroPlaceholder.editable = null;
-			__fairyHeroPlaceholder.attr = null;
 		}
 
 		function fairyCurrentSessionId(sessions) {

@@ -38,10 +38,10 @@ const PRISTINE = join(suite, '..', 'backup', '20261019-port', 'fairy-visual-clie
 const TARGET = join(suite, 'packages', 'dsh-fairy-visual', 'lib', 'client.js');
 const STASH = join(suite, '..', 'backup', '20261026-pristine-client.js');
 
-export const COMPAT_VERSION = 4;
+export const COMPAT_VERSION = 3;
 
 const COMPAT = String.raw`
-		// 鈹€鈹€ dsh-fairy runtime-adaptive compatibility layer (compat v${COMPAT_VERSION}) 鈹€鈹€
+		// ── dsh-fairy runtime-adaptive compatibility layer (compat v${COMPAT_VERSION}) ──
 		// Every probe below degrades instead of throwing: see build/compat-client.mjs.
 		const FAIRY_COMPAT_VERSION = ${COMPAT_VERSION};
 
@@ -140,7 +140,7 @@ const COMPAT = String.raw`
 					el.id = 'dsh-fairy-hdd-overrides';
 					el.setAttribute('data-plugin', 'dsh-fairy-visual');
 				}
-				const S = 'html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-content="true"]:not([data-dsh-fairy-sidebar-collapsed-content="true"]) [data-slot="sidebar.footer.action"] [aria-label^="DeepSeek 浣欓"]';
+				const S = 'html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-content="true"]:not([data-dsh-fairy-sidebar-collapsed-content="true"]) [data-slot="sidebar.footer.action"] [aria-label^="DeepSeek 余额"]';
 				const VALUES = [1, 2, 3, 4].map((n) => S + '>div:nth-child(' + n + ')> :last-child').join(',');
 				el.textContent = [
 					// 4-column table: label | value | label | value; every value is
@@ -159,62 +159,6 @@ const COMPAT = String.raw`
 				].join('\n');
 				(document.head || document.documentElement).appendChild(el);
 			} catch (error) { void error; }
-		}
-
-		// Low-power mode should not freeze the eye dead: it drops every expensive
-		// layer (halo, glows, filters, eye breathing) but keeps ONE cheap ripple
-		// ring so the mascot still reads as alive. Transform + opacity only.
-		function installFairyVisualOverrides() {
-			try {
-				let el = document.getElementById('dsh-fairy-visual-overrides');
-				if (el === null) {
-					el = document.createElement('style');
-					el.id = 'dsh-fairy-visual-overrides';
-					el.setAttribute('data-plugin', 'dsh-fairy-visual');
-				}
-				const M = '[data-dsh-fairy-mascot-root="true"][data-low-power]';
-				el.textContent = [
-					M + ' .dsh-fairy-lash-pulse{display:block!important;animation:none!important}',
-					M + ' .dsh-fairy-lash-pulse-wave{animation:dsh-fairy-lowpower-ripple 7.2s cubic-bezier(.22,.61,.36,1) infinite!important;transform-box:view-box;transform-origin:80px 80px;will-change:auto!important}',
-					M + ' .dsh-fairy-lash-pulse-wave circle:nth-child(-n+3){display:none!important}',
-					M + ' .dsh-fairy-lash-pulse-wave circle{stroke-opacity:.22!important}',
-					'@keyframes dsh-fairy-lowpower-ripple{0%{transform:scale(.84);opacity:0}14%{opacity:.62}70%{opacity:.16}100%{transform:scale(1.5);opacity:0}}',
-					'@media (prefers-reduced-motion: reduce){' + M + ' .dsh-fairy-lash-pulse-wave{animation:none!important;opacity:.22!important}}',
-				].join('\n');
-				(document.head || document.documentElement).appendChild(el);
-			} catch (error) { void error; }
-		}
-
-		// New-session (hero) placeholder: 0.1.x used a <textarea>, 0.2.x renders a
-		// Lexical contenteditable plus a [data-composer-placeholder] line, so the
-		// hero projection writes the Fairy prompt into whichever one exists.
-		const __fairyHeroPlaceholder = { el: null, text: null, editable: null, attr: null };
-		function applyFairyHeroPlaceholder(scope, text) {
-			try {
-				if (!scope || !text) return;
-				const el = scope.querySelector('[data-composer-placeholder]');
-				if (el && __fairyHeroPlaceholder.el !== el) {
-					__fairyHeroPlaceholder.el = el;
-					__fairyHeroPlaceholder.text = el.textContent;
-				}
-				if (el && el.textContent !== text) el.textContent = text;
-				const editable = scope.querySelector('[contenteditable="true"]');
-				if (editable && __fairyHeroPlaceholder.editable !== editable) {
-					__fairyHeroPlaceholder.editable = editable;
-					__fairyHeroPlaceholder.attr = editable.getAttribute('data-placeholder');
-				}
-				if (editable && editable.getAttribute('data-placeholder') !== text) editable.setAttribute('data-placeholder', text);
-			} catch (error) { void error; }
-		}
-		function restoreFairyHeroPlaceholder() {
-			try {
-				if (__fairyHeroPlaceholder.el && __fairyHeroPlaceholder.text != null) __fairyHeroPlaceholder.el.textContent = __fairyHeroPlaceholder.text;
-				if (__fairyHeroPlaceholder.editable && __fairyHeroPlaceholder.attr != null) __fairyHeroPlaceholder.editable.setAttribute('data-placeholder', __fairyHeroPlaceholder.attr);
-			} catch (error) { void error; }
-			__fairyHeroPlaceholder.el = null;
-			__fairyHeroPlaceholder.text = null;
-			__fairyHeroPlaceholder.editable = null;
-			__fairyHeroPlaceholder.attr = null;
 		}
 
 		function fairyCurrentSessionId(sessions) {
@@ -307,7 +251,7 @@ function transform(source) {
   //    alongside the bundle's own stylesheet injection.
   const styleCall = /(\n\t+injectStyles\(\);)/;
   if (!styleCall.test(c)) fail('injectStyles() call site not found');
-  c = c.replace(styleCall, (match) => `${match}\n\t\t\t\ttry { installFairyHddCssOverrides(); } catch (overrideError) { void overrideError; }\n\t\t\t\ttry { installFairyVisualOverrides(); } catch (overrideError2) { void overrideError2; }`);
+  c = c.replace(styleCall, (match) => `${match}\n\t\t\t\ttry { installFairyHddCssOverrides(); } catch (overrideError) { void overrideError; }`);
 
   // 4) Declare every service the adaptive path touches. "remote" is the service,
   //    "remote.settings" the namespace on it: BOTH are required by 0.2.x.
@@ -331,55 +275,12 @@ function transform(source) {
   });
   if (durations !== 2) fail(`expected 2 transition durations, replaced ${durations}`);
 
-  // 7) New-session hero on 0.2.x: the composer no longer has a <textarea>, so the
-  //    projection used to bail out (native "鎺㈢储鏈嚦涔嬪" stayed visible and the
-  //    Fairy hero + its 鐪佺數妯″紡 toggle never mounted). Keep the headline as the
-  //    only requirement and write the Fairy prompt through the Lexical
-  //    placeholder node ([data-composer-placeholder] / contenteditable) instead.
-  const heroBail = 'if (!nextHeadline || !nextTextarea) return clearHero();';
-  if ((c.match(/if \(!nextHeadline \|\| !nextTextarea\) return clearHero\(\);/g) || []).length !== 1) {
-    fail('hero bail anchor not found');
-  }
-  c = c.replace(heroBail, 'if (!nextHeadline) return clearHero();');
-
-  const heroGate = /if \(hddEnabled\) \{(\s*\n\s*)if \(textarea !== nextTextarea\)/;
-  if (!heroGate.test(c)) fail('hero placeholder gate not found');
-  c = c.replace(heroGate, (match, ws) => `if (hddEnabled && nextTextarea) {${ws}if (textarea !== nextTextarea)`);
-
-  if ((c.match(/\} else restoreTextarea\(\);/g) || []).length !== 1) fail('hero placeholder else anchor not found');
-  c = c.replace('} else restoreTextarea();', [
-    '} else {',
-    '\t\t\t\t\t\t\trestoreTextarea();',
-    '\t\t\t\t\t\t\tif (hddEnabled && card) applyFairyHeroPlaceholder(card, replacementPlaceholder);',
-    '\t\t\t\t\t\t\telse restoreFairyHeroPlaceholder();',
-    '\t\t\t\t\t\t}',
-  ].join('\n'));
-
-  const heroClear = /nativeHeadline = null;(\s*\n\s*)restoreTextarea\(\);/;
-  if (!heroClear.test(c)) fail('hero clear anchor not found');
-  c = c.replace(heroClear, (match, ws) => `nativeHeadline = null;${ws}restoreTextarea();${ws}restoreFairyHeroPlaceholder();`);
-
-  // A missing composer card must not break hero geometry (older shells lack it).
-  c = c.replace('const composerRect = card.getBoundingClientRect();', 'const composerRect = (card || hero).getBoundingClientRect();');
-  c = c.replace(/(\s*)resizeObserver\.observe\(card\);/, (match, ws) => `${ws}if (card) resizeObserver.observe(card);`);
-
-  // 8) DSH 2.0 anchors the center column as `main.conversation`; the old
-  //    `[data-slot="conversation"]` anchor no longer exists. Re-point ONLY the
-  //    new-session hero and its toggle host (read-only projections). The HDD
-  //    composer dock keeps resolving the old anchor on purpose: it is the part
-  //    that broke typing on newer runtimes, so it must stay inert.
-  const heroConversation = 'const hero = phase(conversation(document), "hero");';
-  if (!c.includes(heroConversation)) fail('hero conversation anchor not found');
-  c = c.replace(heroConversation, 'const hero = phase(conversation(document) || document.querySelector(\'[data-slot="main.conversation"]\'), "hero");');
-  if ((c.match(/const conversationSurface = conversation\(document\);/g) || []).length !== 2) fail('conversationSurface anchors not found');
-  c = c.replace(/const conversationSurface = conversation\(document\);/g, 'const conversationSurface = conversation(document) || document.querySelector(\'[data-slot="main.conversation"]\');');
-
-  // 9) Last-resort guard: a throwing apply() must not fail the renderer boot.
+  // 7) Last-resort guard: a throwing apply() must not fail the renderer boot.
   const exportRe = /module\.exports = \{\s*\n\t+apply,/;
   if (!exportRe.test(c)) fail('module.exports apply anchor not found');
   c = c.replace(exportRe, 'module.exports = {\n\t\t\tapply: __fairyGuardedApply,');
 
-  // 10) Assert the artifact carries what we think it carries.
+  // 8) Assert the artifact carries what we think it carries.
   const assertions = [
     ['settingsScope namespaced call sites gone', !/ctx\.settingsScope\.bind\(\{\s*namespace:\s*(SETTINGS|IDENTITY_SETTINGS)_NAMESPACE/.test(c)],
     ['settingsScope probe kept inside adaptor', (c.match(/ctx\.settingsScope\.bind\(/g) || []).length === 1],
@@ -392,10 +293,6 @@ function transform(source) {
     ['guarded apply exported', c.includes('apply: __fairyGuardedApply')],
     ['compat version marker', c.includes(`const FAIRY_COMPAT_VERSION = ${COMPAT_VERSION};`)],
     ['inert settings fallback', c.includes('feature degrades to defaults')],
-    ['hero projection free of textarea requirement', c.includes('if (!nextHeadline) return clearHero();')],
-    ['hero placeholder DOM bridge', c.includes('applyFairyHeroPlaceholder(card, replacementPlaceholder)')],
-    ['low-power ripple styles installed', c.includes('installFairyVisualOverrides()')],
-    ['hero reads the main.conversation anchor', c.includes('[data-slot="main.conversation"]')],
   ];
   for (const [label, ok] of assertions) if (!ok) fail(`assertion failed: ${label}`);
 
