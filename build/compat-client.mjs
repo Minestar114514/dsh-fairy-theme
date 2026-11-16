@@ -161,6 +161,18 @@ const COMPAT = String.raw`
 			} catch (error) { void error; }
 		}
 
+		// New-session hero mark. The native hero renders a whale through the public
+		// slot 'conversation.hero.brand.mark'; filling that slot with the same eye +
+		// "Fairy" + subtitle the sidebar brand uses replaces the whale without
+		// touching anything else on the page.
+		function HeroFairyBrand() {
+			return jsxs("span", {
+				className: "dsh-fairy-mark dsh-fairy-hero-brand",
+				"data-enabled": "true",
+				children: [jsx(FairyMarkEye, {}), jsx(FairyMarkCopy, {})]
+			});
+		}
+
 		function fairyCurrentSessionId(sessions) {
 			// 1) 0.1.x session list exposed the active id directly.
 			try {
@@ -275,7 +287,22 @@ function transform(source) {
   });
   if (durations !== 2) fail(`expected 2 transition durations, replaced ${durations}`);
 
-  // 7) Last-resort guard: a throwing apply() must not fail the renderer boot.
+  // 7) New-session hero: claim the public brand-mark slot so the native whale is
+  //    replaced by the Fairy mark. This is the only hero change; the rest of the
+  //    page (composer, workspace row, headline, theme) is untouched.
+  const heroBrandAnchor = /identitySettings\n(\t+)\}\)\)\);/;
+  if (!heroBrandAnchor.test(c)) fail('hero brand slot anchor not found');
+  c = c.replace(heroBrandAnchor, (match, ws) => [
+    'identitySettings',
+    ws + '})));',
+    ws + 'ctx.slots.inject("conversation.hero.brand.mark", () => ctx.slots.register({',
+    ws + '\tname: "conversation.hero.brand.mark",',
+    ws + '\tid: "dsh-fairy-visual-hero-brand",',
+    ws + '\torder: 10',
+    ws + '}, () => jsx(HeroFairyBrand, {})));',
+  ].join('\n'));
+
+  // 8) Last-resort guard: a throwing apply() must not fail the renderer boot.
   const exportRe = /module\.exports = \{\s*\n\t+apply,/;
   if (!exportRe.test(c)) fail('module.exports apply anchor not found');
   c = c.replace(exportRe, 'module.exports = {\n\t\t\tapply: __fairyGuardedApply,');
@@ -293,6 +320,8 @@ function transform(source) {
     ['guarded apply exported', c.includes('apply: __fairyGuardedApply')],
     ['compat version marker', c.includes(`const FAIRY_COMPAT_VERSION = ${COMPAT_VERSION};`)],
     ['inert settings fallback', c.includes('feature degrades to defaults')],
+    ['hero brand mark component', c.includes('function HeroFairyBrand')],
+    ['hero brand slot claimed once', (c.match(/conversation\.hero\.brand\.mark/g) || []).length === 3],
   ];
   for (const [label, ok] of assertions) if (!ok) fail(`assertion failed: ${label}`);
 

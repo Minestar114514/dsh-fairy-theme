@@ -7926,6 +7926,18 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			} catch (error) { void error; }
 		}
 
+		// New-session hero mark. The native hero renders a whale through the public
+		// slot 'conversation.hero.brand.mark'; filling that slot with the same eye +
+		// "Fairy" + subtitle the sidebar brand uses replaces the whale without
+		// touching anything else on the page.
+		function HeroFairyBrand() {
+			return jsxs("span", {
+				className: "dsh-fairy-mark dsh-fairy-hero-brand",
+				"data-enabled": "true",
+				children: [jsx(FairyMarkEye, {}), jsx(FairyMarkCopy, {})]
+			});
+		}
+
 		function fairyCurrentSessionId(sessions) {
 			// 1) 0.1.x session list exposed the active id directly.
 			try {
@@ -8025,6 +8037,11 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					controller,
 					identitySettings
 				})));
+				ctx.slots.inject("conversation.hero.brand.mark", () => ctx.slots.register({
+					name: "conversation.hero.brand.mark",
+					id: "dsh-fairy-visual-hero-brand",
+					order: 10
+				}, () => jsx(HeroFairyBrand, {})));
 			}, { surface: "client" });
 		}
 		module.exports = {
