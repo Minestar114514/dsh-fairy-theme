@@ -7929,13 +7929,20 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 
 		// New-session hero mark. The native hero renders a whale through the public
 		// slot 'conversation.hero.brand.mark'; filling that slot with the Fairy eye +
-		// name + subtitle replaces the whale. The eye is the sidebar icon scaled up
-		// by CSS, so both places stay one visual identity.
+		// name + subtitle replaces the whale. The eye reuses the mascot's own SVG
+		// asset, so the hero shows the same drawing as the big Fairy eye.
 		function HeroFairyBrand() {
+			let markSvg = '';
+			try { markSvg = require_mascot_eye_svg(); } catch (error) { void error; }
 			return jsxs("span", {
 				className: "dsh-fairy-hero-brand",
 				children: [
-					jsx("span", { className: "dsh-fairy-hero-brand-icon", children: jsx(FairyMarkEye, {}) }),
+					jsx("span", {
+						className: "dsh-fairy-hero-brand-icon",
+						children: markSvg
+							? jsx("span", { dangerouslySetInnerHTML: { __html: markSvg } })
+							: jsx(FairyMarkEye, {})
+					}),
 					jsxs("span", {
 						className: "dsh-fairy-hero-brand-copy",
 						children: [
@@ -7962,13 +7969,16 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					HERO + ' [class*="titleGroup"]{display:none!important}',
 					HERO + ' span:has(> [data-slot="conversation.hero.brand.mark"]) + span{display:none!important}',
 					'.dsh-fairy-hero-brand{display:inline-flex;align-items:center;gap:40px;justify-content:center;user-select:none}',
-					'.dsh-fairy-hero-brand-icon{position:relative;display:flex;align-items:center;justify-content:center;width:144px;height:144px;flex:none;isolation:isolate}',
-					'.dsh-fairy-hero-brand-icon:before{content:"";position:absolute;inset:-16%;border-radius:50%;background:radial-gradient(circle,rgba(96,190,255,.22),rgba(96,190,255,.07) 50%,transparent 72%);z-index:-1}',
+					'.dsh-fairy-hero-brand-icon{position:relative;display:flex;align-items:center;justify-content:center;width:144px;height:144px;flex:none;isolation:isolate;transform:translateX(-30px)}',
+					'.dsh-fairy-hero-brand-icon:before{content:"";position:absolute;inset:-16%;border-radius:50%;background:radial-gradient(circle,rgba(96,190,255,.20),rgba(96,190,255,.06) 50%,transparent 72%);z-index:-1}',
+					'.dsh-fairy-hero-brand-icon svg{display:block;width:144px;height:144px;overflow:visible}',
+					'.dsh-fairy-hero-brand-icon .dsh-fairy-eye-flicker{display:none!important}',
+					'.dsh-fairy-hero-brand-icon .dsh-fairy-eye{transform:scale(.9);transform-origin:80px 80px}',
 					'.dsh-fairy-hero-brand-icon .dsh-fairy-mark-eye{transform:scale(3.79)!important;transform-origin:center!important;flex:none}',
 					'.dsh-fairy-hero-brand-copy{display:flex;flex-direction:column;align-items:flex-start;gap:14px}',
-					'.dsh-fairy-hero-brand-title{font-family:"Avenir Next","Arial Narrow","DIN Condensed","Microsoft YaHei",sans-serif;font-size:44px;font-weight:750;line-height:1;letter-spacing:.05em;color:#eef4fb}',
-					'.dsh-fairy-hero-brand-sub{font-family:var(--dsw-font-family);font-size:14px;font-weight:500;line-height:1;letter-spacing:.18em;color:#8ea6bd}',
-					'@media (max-width:520px){.dsh-fairy-hero-brand{gap:20px}.dsh-fairy-hero-brand-icon{width:88px;height:88px}.dsh-fairy-hero-brand-icon .dsh-fairy-mark-eye{transform:scale(2.32)!important}.dsh-fairy-hero-brand-title{font-size:26px}.dsh-fairy-hero-brand-sub{font-size:10px;letter-spacing:.12em}}',
+					'.dsh-fairy-hero-brand-title{font-family:"Avenir Next","Arial Narrow","DIN Condensed","Microsoft YaHei",sans-serif;font-size:44px;font-weight:750;line-height:1;letter-spacing:.13em;color:#eef4fb}',
+					'.dsh-fairy-hero-brand-sub{font-family:var(--dsw-font-family);font-size:14px;font-weight:500;line-height:1;letter-spacing:.26em;color:#8ea6bd}',
+					'@media (max-width:520px){.dsh-fairy-hero-brand{gap:20px}.dsh-fairy-hero-brand-icon{width:88px;height:88px;transform:translateX(-16px)}.dsh-fairy-hero-brand-icon svg{width:88px;height:88px}.dsh-fairy-hero-brand-title{font-size:26px;letter-spacing:.1em}.dsh-fairy-hero-brand-sub{font-size:10px;letter-spacing:.18em}}',
 				].join('\n');
 				(document.head || document.documentElement).appendChild(el);
 			} catch (error) { void error; }
