@@ -5587,7 +5587,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					const sync = () => {
 						frame = 0;
 						bindConversation();
-						const conversationSurface = conversation(document);
+						const conversationSurface = conversation(document) || document.querySelector('[data-slot="main.conversation"]');
 						const nextHero = phase(conversationSurface, "active") ? null : phase(conversationSurface, "hero");
 						if (nextHero !== hero) {
 							resizeObserver?.disconnect();
@@ -5729,7 +5729,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					const findLeafText = (root, text) => Array.from(root.querySelectorAll("span,div")).find((node) => node.childElementCount === 0 && (node.textContent || "").trim() === text) || null;
 					const syncHero = () => {
 						frame = 0;
-						const hero = phase(conversation(document), "hero");
+						const hero = phase(conversation(document) || document.querySelector('[data-slot="main.conversation"]'), "hero");
 						if (!hero) return clearHero();
 						const nextHeadline = findLeafText(hero, "探索未至之境")?.parentElement || null;
 						const card = composerCard(hero);
@@ -6023,7 +6023,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					const syncPlaceholder = () => {
 						frame = 0;
 						const hddEnabled = document.documentElement.hasAttribute("data-dsh-fairy-visual");
-						const conversationSurface = conversation(document);
+						const conversationSurface = conversation(document) || document.querySelector('[data-slot="main.conversation"]');
 						const nextTextarea = phase(conversationSurface, "active") ? composerTextarea(composerCard(composerSeat(conversationSurface))) : null;
 						if (!hddEnabled || !nextTextarea) return restoreTextarea();
 						if (textarea !== nextTextarea) {

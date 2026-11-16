@@ -363,12 +363,23 @@ function transform(source) {
   c = c.replace('const composerRect = card.getBoundingClientRect();', 'const composerRect = (card || hero).getBoundingClientRect();');
   c = c.replace(/(\s*)resizeObserver\.observe\(card\);/, (match, ws) => `${ws}if (card) resizeObserver.observe(card);`);
 
-  // 8) Last-resort guard: a throwing apply() must not fail the renderer boot.
+  // 8) DSH 2.0 anchors the center column as `main.conversation`; the old
+  //    `[data-slot="conversation"]` anchor no longer exists. Re-point ONLY the
+  //    new-session hero and its toggle host (read-only projections). The HDD
+  //    composer dock keeps resolving the old anchor on purpose: it is the part
+  //    that broke typing on newer runtimes, so it must stay inert.
+  const heroConversation = 'const hero = phase(conversation(document), "hero");';
+  if (!c.includes(heroConversation)) fail('hero conversation anchor not found');
+  c = c.replace(heroConversation, 'const hero = phase(conversation(document) || document.querySelector(\'[data-slot="main.conversation"]\'), "hero");');
+  if ((c.match(/const conversationSurface = conversation\(document\);/g) || []).length !== 2) fail('conversationSurface anchors not found');
+  c = c.replace(/const conversationSurface = conversation\(document\);/g, 'const conversationSurface = conversation(document) || document.querySelector(\'[data-slot="main.conversation"]\');');
+
+  // 9) Last-resort guard: a throwing apply() must not fail the renderer boot.
   const exportRe = /module\.exports = \{\s*\n\t+apply,/;
   if (!exportRe.test(c)) fail('module.exports apply anchor not found');
   c = c.replace(exportRe, 'module.exports = {\n\t\t\tapply: __fairyGuardedApply,');
 
-  // 9) Assert the artifact carries what we think it carries.
+  // 10) Assert the artifact carries what we think it carries.
   const assertions = [
     ['settingsScope namespaced call sites gone', !/ctx\.settingsScope\.bind\(\{\s*namespace:\s*(SETTINGS|IDENTITY_SETTINGS)_NAMESPACE/.test(c)],
     ['settingsScope probe kept inside adaptor', (c.match(/ctx\.settingsScope\.bind\(/g) || []).length === 1],
@@ -384,6 +395,7 @@ function transform(source) {
     ['hero projection free of textarea requirement', c.includes('if (!nextHeadline) return clearHero();')],
     ['hero placeholder DOM bridge', c.includes('applyFairyHeroPlaceholder(card, replacementPlaceholder)')],
     ['low-power ripple styles installed', c.includes('installFairyVisualOverrides()')],
+    ['hero reads the main.conversation anchor', c.includes('[data-slot="main.conversation"]')],
   ];
   for (const [label, ok] of assertions) if (!ok) fail(`assertion failed: ${label}`);
 
