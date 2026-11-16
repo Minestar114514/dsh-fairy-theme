@@ -162,15 +162,50 @@ const COMPAT = String.raw`
 		}
 
 		// New-session hero mark. The native hero renders a whale through the public
-		// slot 'conversation.hero.brand.mark'; filling that slot with the same eye +
-		// "Fairy" + subtitle the sidebar brand uses replaces the whale without
-		// touching anything else on the page.
+		// slot 'conversation.hero.brand.mark'; filling that slot with the Fairy eye +
+		// name + subtitle replaces the whale. The eye is the sidebar icon scaled up
+		// by CSS, so both places stay one visual identity.
 		function HeroFairyBrand() {
 			return jsxs("span", {
-				className: "dsh-fairy-mark dsh-fairy-hero-brand",
-				"data-enabled": "true",
-				children: [jsx(FairyMarkEye, {}), jsx(FairyMarkCopy, {})]
+				className: "dsh-fairy-hero-brand",
+				children: [
+					jsx("span", { className: "dsh-fairy-hero-brand-icon", children: jsx(FairyMarkEye, {}) }),
+					jsxs("span", {
+						className: "dsh-fairy-hero-brand-copy",
+						children: [
+							jsx("span", { className: "dsh-fairy-hero-brand-title", children: "Fairy" }),
+							jsx("span", { className: "dsh-fairy-hero-brand-sub", children: "Ⅲ型总序式集成泛用人工智能" })
+						]
+					})
+				]
 			});
+		}
+
+		// Hero brand layout: the native headline group (invisible, but it still took
+		// layout space) is dropped so the mark itself is what gets centred.
+		function installFairyHeroBrandStyles() {
+			try {
+				let el = document.getElementById('dsh-fairy-hero-brand-style');
+				if (el === null) {
+					el = document.createElement('style');
+					el.id = 'dsh-fairy-hero-brand-style';
+					el.setAttribute('data-plugin', 'dsh-fairy-visual');
+				}
+				const HERO = 'html[data-dsh-fairy-visual] [data-phase="hero"]';
+				el.textContent = [
+					HERO + ' [class*="titleGroup"]{display:none!important}',
+					HERO + ' span:has(> [data-slot="conversation.hero.brand.mark"]) + span{display:none!important}',
+					'.dsh-fairy-hero-brand{display:inline-flex;align-items:center;gap:40px;justify-content:center;user-select:none}',
+					'.dsh-fairy-hero-brand-icon{position:relative;display:flex;align-items:center;justify-content:center;width:144px;height:144px;flex:none;isolation:isolate}',
+					'.dsh-fairy-hero-brand-icon:before{content:"";position:absolute;inset:-16%;border-radius:50%;background:radial-gradient(circle,rgba(96,190,255,.22),rgba(96,190,255,.07) 50%,transparent 72%);z-index:-1}',
+					'.dsh-fairy-hero-brand-icon .dsh-fairy-mark-eye{transform:scale(3.79)!important;transform-origin:center!important;flex:none}',
+					'.dsh-fairy-hero-brand-copy{display:flex;flex-direction:column;align-items:flex-start;gap:14px}',
+					'.dsh-fairy-hero-brand-title{font-family:"Avenir Next","Arial Narrow","DIN Condensed","Microsoft YaHei",sans-serif;font-size:44px;font-weight:750;line-height:1;letter-spacing:.05em;color:#eef4fb}',
+					'.dsh-fairy-hero-brand-sub{font-family:var(--dsw-font-family);font-size:14px;font-weight:500;line-height:1;letter-spacing:.18em;color:#8ea6bd}',
+					'@media (max-width:520px){.dsh-fairy-hero-brand{gap:20px}.dsh-fairy-hero-brand-icon{width:88px;height:88px}.dsh-fairy-hero-brand-icon .dsh-fairy-mark-eye{transform:scale(2.32)!important}.dsh-fairy-hero-brand-title{font-size:26px}.dsh-fairy-hero-brand-sub{font-size:10px;letter-spacing:.12em}}',
+				].join('\n');
+				(document.head || document.documentElement).appendChild(el);
+			} catch (error) { void error; }
 		}
 
 		function fairyCurrentSessionId(sessions) {
@@ -263,7 +298,7 @@ function transform(source) {
   //    alongside the bundle's own stylesheet injection.
   const styleCall = /(\n\t+injectStyles\(\);)/;
   if (!styleCall.test(c)) fail('injectStyles() call site not found');
-  c = c.replace(styleCall, (match) => `${match}\n\t\t\t\ttry { installFairyHddCssOverrides(); } catch (overrideError) { void overrideError; }`);
+  c = c.replace(styleCall, (match) => `${match}\n\t\t\t\ttry { installFairyHddCssOverrides(); } catch (overrideError) { void overrideError; }\n\t\t\t\ttry { installFairyHeroBrandStyles(); } catch (overrideError2) { void overrideError2; }`);
 
   // 4) Declare every service the adaptive path touches. "remote" is the service,
   //    "remote.settings" the namespace on it: BOTH are required by 0.2.x.
@@ -321,7 +356,7 @@ function transform(source) {
     ['compat version marker', c.includes(`const FAIRY_COMPAT_VERSION = ${COMPAT_VERSION};`)],
     ['inert settings fallback', c.includes('feature degrades to defaults')],
     ['hero brand mark component', c.includes('function HeroFairyBrand')],
-    ['hero brand slot claimed once', (c.match(/conversation\.hero\.brand\.mark/g) || []).length === 3],
+    ['hero brand slot claimed once', (c.match(/conversation\.hero\.brand\.mark/g) || []).length === 4],
   ];
   for (const [label, ok] of assertions) if (!ok) fail(`assertion failed: ${label}`);
 
