@@ -7919,9 +7919,14 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				children: [
 					jsx("span", {
 						className: "dsh-fairy-hero-brand-icon",
-						children: markSvg
-							? jsx("span", { dangerouslySetInnerHTML: { __html: markSvg } })
-							: jsx(FairyMarkEye, {})
+						children: [
+							// Ripple ring: the mascot draws it as a separate overlay layer,
+							// so the hero builds its own and animates it in the icon styles.
+							jsx("span", { className: "dsh-fairy-hero-brand-ripple" }),
+							markSvg
+								? jsx("span", { dangerouslySetInnerHTML: { __html: markSvg } })
+								: jsx(FairyMarkEye, {})
+						]
 					}),
 					jsxs("span", {
 						className: "dsh-fairy-hero-brand-copy",
@@ -7955,6 +7960,23 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					'.dsh-fairy-hero-brand-icon .dsh-fairy-eye-flicker{display:none!important}',
 					'.dsh-fairy-hero-brand-icon .dsh-fairy-eye{transform:scale(.9);transform-origin:80px 80px}',
 					'.dsh-fairy-hero-brand-icon .dsh-fairy-mark-eye{transform:scale(3.79)!important;transform-origin:center!important;flex:none}',
+					// Idle motion: the mascot's own animation rules only match inside
+					// [data-dsh-fairy-mascot-root="true"], so the hero restates the same
+					// breathing / lash idle timelines under its own keyframe names. No
+					// JS motion clock is involved, and prefers-reduced-motion turns it off.
+					'.dsh-fairy-hero-brand-icon .dsh-fairy-sclera{animation:dsh-fairy-hero-breathe-outer 1.2s cubic-bezier(.72,0,.28,1) 0s infinite alternate;transform-box:view-box;transform-origin:80px 80px;will-change:transform}',
+					'.dsh-fairy-hero-brand-icon .dsh-fairy-layer-three{animation:dsh-fairy-hero-breathe-three 1.2s cubic-bezier(.72,0,.28,1) -.075s infinite alternate;transform-box:view-box;transform-origin:80px 80px;will-change:transform}',
+					'.dsh-fairy-hero-brand-icon .dsh-fairy-layer-two{animation:dsh-fairy-hero-breathe-two 1.2s cubic-bezier(.72,0,.28,1) -.15s infinite alternate;transform-box:view-box;transform-origin:80px 80px;will-change:transform}',
+					'.dsh-fairy-hero-brand-icon .dsh-fairy-layer-one{animation:dsh-fairy-hero-breathe-inner 1.2s cubic-bezier(.72,0,.28,1) -.3s infinite alternate;transform-box:view-box;transform-origin:80px 80px;will-change:transform}',
+					'.dsh-fairy-hero-brand-icon .dsh-fairy-corners{animation:dsh-fairy-hero-lash-spin 30s linear infinite;transform-box:view-box;transform-origin:80px 80px;will-change:transform}',
+					'.dsh-fairy-hero-brand-ripple{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;border:2.5px solid rgba(244,253,255,.42);box-shadow:0 0 0 7px rgba(160,215,255,.13),0 0 26px rgba(120,195,255,.34);opacity:0;pointer-events:none;z-index:-1;animation:dsh-fairy-hero-ripple 4s cubic-bezier(.42,0,.22,1) infinite}',
+					'@keyframes dsh-fairy-hero-breathe-outer{from{transform:scale(.985)}to{transform:scale(.91)}}',
+					'@keyframes dsh-fairy-hero-breathe-three{from{transform:scale(1)}to{transform:scale(.9)}}',
+					'@keyframes dsh-fairy-hero-breathe-two{from{transform:scale(1)}to{transform:scale(.87)}}',
+					'@keyframes dsh-fairy-hero-breathe-inner{from{transform:scale(1)}to{transform:scale(.85)}}',
+					'@keyframes dsh-fairy-hero-lash-spin{to{transform:rotate(360deg)}}',
+					'@keyframes dsh-fairy-hero-ripple{0%{opacity:0;transform:scale(1)}8%{opacity:.62}22%{opacity:.3}32%{opacity:0;transform:scale(1.68)}100%{opacity:0;transform:scale(1.8)}}',
+					'@media (prefers-reduced-motion:reduce){.dsh-fairy-hero-brand-icon .dsh-fairy-sclera,.dsh-fairy-hero-brand-icon .dsh-fairy-layer-three,.dsh-fairy-hero-brand-icon .dsh-fairy-layer-two,.dsh-fairy-hero-brand-icon .dsh-fairy-layer-one,.dsh-fairy-hero-brand-icon .dsh-fairy-corners,.dsh-fairy-hero-brand-ripple{animation:none!important}}',
 					'.dsh-fairy-hero-brand-copy{display:flex;flex-direction:column;align-items:flex-start;gap:14px}',
 					'.dsh-fairy-hero-brand-title{font-family:"Avenir Next","Arial Narrow","DIN Condensed","Microsoft YaHei",sans-serif;font-size:44px;font-weight:750;line-height:1;letter-spacing:.13em;color:#eef4fb}',
 					'.dsh-fairy-hero-brand-sub{font-family:var(--dsw-font-family);font-size:14px;font-weight:500;line-height:1;letter-spacing:.26em;color:#8ea6bd}',
