@@ -7908,6 +7908,12 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		function HeroFairyBrand() {
 			let markSvg = '';
 			try { markSvg = require_mascot_eye_svg(); } catch (error) { void error; }
+			// The mascot asset carries a full-size white 'eye-flicker' disc that the
+			// mascot's own scoped stylesheet keeps transparent while it animates the
+			// ripple. That stylesheet is not in effect for the hero mark, so the raw
+			// markup would paint a white coin. Drop the layer from the markup itself
+			// instead of depending on CSS.
+			if (markSvg) markSvg = markSvg.replace(/<circle class="dsh-fairy-eye-flicker"[\s\S]*?\/>/, '');
 			return jsxs("span", {
 				className: "dsh-fairy-hero-brand",
 				children: [
