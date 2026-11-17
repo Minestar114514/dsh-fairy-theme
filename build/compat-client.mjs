@@ -180,9 +180,25 @@ const COMPAT = String.raw`
 					jsx("span", {
 						className: "dsh-fairy-hero-brand-icon",
 						children: [
-							// Ripple ring: the mascot draws it as a separate overlay layer,
-							// so the hero builds its own and animates it in the icon styles.
-							jsx("span", { className: "dsh-fairy-hero-brand-ripple" }),
+							// Ripple: the mascot paints it as its own overlay <svg>, because a
+							// CSS border/box-shadow ring is only round while border-radius
+							// survives the host stylesheet. SVG circles are round by geometry.
+							jsx("svg", {
+								className: "dsh-fairy-hero-brand-ripple",
+								viewBox: "0 0 160 160",
+								"aria-hidden": "true",
+								children: jsx("g", {
+									className: "dsh-fairy-hero-brand-ripple-wave",
+									fill: "none",
+									stroke: "#f4fdff",
+									children: [
+										jsx("circle", { cx: 80, cy: 80, r: 78, strokeWidth: 11, strokeOpacity: 0.05 }),
+										jsx("circle", { cx: 80, cy: 80, r: 78, strokeWidth: 7, strokeOpacity: 0.07 }),
+										jsx("circle", { cx: 80, cy: 80, r: 78, strokeWidth: 3.6, strokeOpacity: 0.11 }),
+										jsx("circle", { cx: 80, cy: 80, r: 78, strokeWidth: 1.6, strokeOpacity: 0.2 })
+									]
+								})
+							}),
 							markSvg
 								? jsx("span", { dangerouslySetInnerHTML: { __html: markSvg } })
 								: jsx(FairyMarkEye, {})
@@ -215,7 +231,7 @@ const COMPAT = String.raw`
 					HERO + ' span:has(> [data-slot="conversation.hero.brand.mark"]) + span{display:none!important}',
 					'.dsh-fairy-hero-brand{display:inline-flex;align-items:center;gap:40px;justify-content:center;user-select:none}',
 					'.dsh-fairy-hero-brand-icon{position:relative;display:flex;align-items:center;justify-content:center;width:144px;height:144px;flex:none;isolation:isolate;transform:translateX(-30px)}',
-					'.dsh-fairy-hero-brand-icon:before{content:"";position:absolute;inset:-16%;border-radius:50%;background:radial-gradient(circle,rgba(96,190,255,.20),rgba(96,190,255,.06) 50%,transparent 72%);z-index:-1}',
+					'.dsh-fairy-hero-brand-icon:before{content:"";position:absolute;inset:-16%;border-radius:50%;corner-shape:round;background:radial-gradient(circle,rgba(96,190,255,.20),rgba(96,190,255,.06) 50%,transparent 72%);z-index:-1}',
 					'.dsh-fairy-hero-brand-icon svg{display:block;width:144px;height:144px;overflow:visible}',
 					'.dsh-fairy-hero-brand-icon .dsh-fairy-eye-flicker{display:none!important}',
 					'.dsh-fairy-hero-brand-icon .dsh-fairy-glitch-blocks{display:none!important}',
@@ -231,18 +247,19 @@ const COMPAT = String.raw`
 					'.dsh-fairy-hero-brand-icon .dsh-fairy-layer-two{animation:dsh-fairy-hero-breathe-two 1.2s cubic-bezier(.72,0,.28,1) -.15s infinite alternate;transform-box:view-box;transform-origin:80px 80px;will-change:transform}',
 					'.dsh-fairy-hero-brand-icon .dsh-fairy-layer-one{animation:dsh-fairy-hero-breathe-inner 1.2s cubic-bezier(.72,0,.28,1) -.3s infinite alternate;transform-box:view-box;transform-origin:80px 80px;will-change:transform}',
 					'.dsh-fairy-hero-brand-icon .dsh-fairy-corners{animation:dsh-fairy-hero-lash-spin 30s linear infinite;transform-box:view-box;transform-origin:80px 80px;will-change:transform}',
-					'.dsh-fairy-hero-brand-ripple{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;border:2.5px solid rgba(244,253,255,.42);box-shadow:0 0 0 7px rgba(160,215,255,.13),0 0 26px rgba(120,195,255,.34);opacity:0;pointer-events:none;z-index:-1;animation:dsh-fairy-hero-ripple 4s cubic-bezier(.42,0,.22,1) infinite}',
+					'.dsh-fairy-hero-brand-ripple{position:absolute;left:0;top:0;width:144px;height:144px;overflow:visible;pointer-events:none;z-index:-1}',
+					'.dsh-fairy-hero-brand-ripple-wave{transform-box:view-box;transform-origin:80px 80px;opacity:0;animation:dsh-fairy-hero-ripple 4s cubic-bezier(.42,0,.22,1) infinite}',
 					'@keyframes dsh-fairy-hero-breathe-outer{from{transform:scale(.985)}to{transform:scale(.91)}}',
 					'@keyframes dsh-fairy-hero-breathe-three{from{transform:scale(1)}to{transform:scale(.9)}}',
 					'@keyframes dsh-fairy-hero-breathe-two{from{transform:scale(1)}to{transform:scale(.87)}}',
 					'@keyframes dsh-fairy-hero-breathe-inner{from{transform:scale(1)}to{transform:scale(.85)}}',
 					'@keyframes dsh-fairy-hero-lash-spin{to{transform:rotate(360deg)}}',
-					'@keyframes dsh-fairy-hero-ripple{0%{opacity:0;transform:scale(1)}6%{opacity:.56}16%{opacity:.26}26%{opacity:0;transform:scale(1.3)}100%{opacity:0;transform:scale(1.34)}}',
-					'@media (prefers-reduced-motion:reduce){.dsh-fairy-hero-brand-icon .dsh-fairy-eye,.dsh-fairy-hero-brand-icon .dsh-fairy-sclera,.dsh-fairy-hero-brand-icon .dsh-fairy-layer-three,.dsh-fairy-hero-brand-icon .dsh-fairy-layer-two,.dsh-fairy-hero-brand-icon .dsh-fairy-layer-one,.dsh-fairy-hero-brand-icon .dsh-fairy-corners,.dsh-fairy-hero-brand-ripple{animation:none!important}}',
+					'@keyframes dsh-fairy-hero-ripple{0%{opacity:0;transform:scale(1)}6%{opacity:.62}16%{opacity:.3}26%{opacity:0;transform:scale(1.3)}100%{opacity:0;transform:scale(1.34)}}',
+					'@media (prefers-reduced-motion:reduce){.dsh-fairy-hero-brand-icon .dsh-fairy-eye,.dsh-fairy-hero-brand-icon .dsh-fairy-sclera,.dsh-fairy-hero-brand-icon .dsh-fairy-layer-three,.dsh-fairy-hero-brand-icon .dsh-fairy-layer-two,.dsh-fairy-hero-brand-icon .dsh-fairy-layer-one,.dsh-fairy-hero-brand-icon .dsh-fairy-corners,.dsh-fairy-hero-brand-ripple-wave{animation:none!important}}',
 					'.dsh-fairy-hero-brand-copy{display:flex;flex-direction:column;align-items:flex-start;gap:14px}',
 					'.dsh-fairy-hero-brand-title{font-family:"Avenir Next","Arial Narrow","DIN Condensed","Microsoft YaHei",sans-serif;font-size:44px;font-weight:750;line-height:1;letter-spacing:.13em;color:#eef4fb}',
 					'.dsh-fairy-hero-brand-sub{font-family:var(--dsw-font-family);font-size:14px;font-weight:500;line-height:1;letter-spacing:.26em;color:#8ea6bd}',
-					'@media (max-width:520px){.dsh-fairy-hero-brand{gap:20px}.dsh-fairy-hero-brand-icon{width:88px;height:88px;transform:translateX(-16px)}.dsh-fairy-hero-brand-icon svg{width:88px;height:88px}.dsh-fairy-hero-brand-title{font-size:26px;letter-spacing:.1em}.dsh-fairy-hero-brand-sub{font-size:10px;letter-spacing:.18em}}',
+					'@media (max-width:520px){.dsh-fairy-hero-brand{gap:20px}.dsh-fairy-hero-brand-icon{width:88px;height:88px;transform:translateX(-16px)}.dsh-fairy-hero-brand-icon svg{width:88px;height:88px}.dsh-fairy-hero-brand-ripple{width:88px;height:88px}.dsh-fairy-hero-brand-title{font-size:26px;letter-spacing:.1em}.dsh-fairy-hero-brand-sub{font-size:10px;letter-spacing:.18em}}',
 				].join('\n');
 				(document.head || document.documentElement).appendChild(el);
 			} catch (error) { void error; }
