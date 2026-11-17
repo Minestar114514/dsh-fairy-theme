@@ -218,7 +218,9 @@ const COMPAT = String.raw`
 					'.dsh-fairy-hero-brand-icon:before{content:"";position:absolute;inset:-16%;border-radius:50%;background:radial-gradient(circle,rgba(96,190,255,.20),rgba(96,190,255,.06) 50%,transparent 72%);z-index:-1}',
 					'.dsh-fairy-hero-brand-icon svg{display:block;width:144px;height:144px;overflow:visible}',
 					'.dsh-fairy-hero-brand-icon .dsh-fairy-eye-flicker{display:none!important}',
-					'.dsh-fairy-hero-brand-icon .dsh-fairy-eye{transform:scale(.9);transform-origin:80px 80px}',
+					'.dsh-fairy-hero-brand-icon .dsh-fairy-glitch-blocks{display:none!important}',
+					'.dsh-fairy-hero-brand-icon .dsh-fairy-eye{transform:scale(.9,.9);transform-origin:80px 80px;transform-box:view-box;animation:dsh-fairy-hero-blink 6s cubic-bezier(.4,0,.6,1) infinite}',
+					'@keyframes dsh-fairy-hero-blink{0%,89.4%,100%{transform:scale(.9,.9)}90.6%{transform:scale(.9,.07)}91.8%{transform:scale(.9,.07)}93%{transform:scale(.9,.9)}}',
 					'.dsh-fairy-hero-brand-icon .dsh-fairy-mark-eye{transform:scale(3.79)!important;transform-origin:center!important;flex:none}',
 					// Idle motion: the mascot's own animation rules only match inside
 					// [data-dsh-fairy-mascot-root="true"], so the hero restates the same
@@ -235,8 +237,8 @@ const COMPAT = String.raw`
 					'@keyframes dsh-fairy-hero-breathe-two{from{transform:scale(1)}to{transform:scale(.87)}}',
 					'@keyframes dsh-fairy-hero-breathe-inner{from{transform:scale(1)}to{transform:scale(.85)}}',
 					'@keyframes dsh-fairy-hero-lash-spin{to{transform:rotate(360deg)}}',
-					'@keyframes dsh-fairy-hero-ripple{0%{opacity:0;transform:scale(1)}8%{opacity:.62}22%{opacity:.3}32%{opacity:0;transform:scale(1.68)}100%{opacity:0;transform:scale(1.8)}}',
-					'@media (prefers-reduced-motion:reduce){.dsh-fairy-hero-brand-icon .dsh-fairy-sclera,.dsh-fairy-hero-brand-icon .dsh-fairy-layer-three,.dsh-fairy-hero-brand-icon .dsh-fairy-layer-two,.dsh-fairy-hero-brand-icon .dsh-fairy-layer-one,.dsh-fairy-hero-brand-icon .dsh-fairy-corners,.dsh-fairy-hero-brand-ripple{animation:none!important}}',
+					'@keyframes dsh-fairy-hero-ripple{0%{opacity:0;transform:scale(1)}6%{opacity:.56}16%{opacity:.26}26%{opacity:0;transform:scale(1.3)}100%{opacity:0;transform:scale(1.34)}}',
+					'@media (prefers-reduced-motion:reduce){.dsh-fairy-hero-brand-icon .dsh-fairy-eye,.dsh-fairy-hero-brand-icon .dsh-fairy-sclera,.dsh-fairy-hero-brand-icon .dsh-fairy-layer-three,.dsh-fairy-hero-brand-icon .dsh-fairy-layer-two,.dsh-fairy-hero-brand-icon .dsh-fairy-layer-one,.dsh-fairy-hero-brand-icon .dsh-fairy-corners,.dsh-fairy-hero-brand-ripple{animation:none!important}}',
 					'.dsh-fairy-hero-brand-copy{display:flex;flex-direction:column;align-items:flex-start;gap:14px}',
 					'.dsh-fairy-hero-brand-title{font-family:"Avenir Next","Arial Narrow","DIN Condensed","Microsoft YaHei",sans-serif;font-size:44px;font-weight:750;line-height:1;letter-spacing:.13em;color:#eef4fb}',
 					'.dsh-fairy-hero-brand-sub{font-family:var(--dsw-font-family);font-size:14px;font-weight:500;line-height:1;letter-spacing:.26em;color:#8ea6bd}',
