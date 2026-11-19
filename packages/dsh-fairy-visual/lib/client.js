@@ -317,6 +317,7 @@ window.__ModuleLoader__.load({
 		if (deriveSessionComfort(snapshot)) return "comforting";
 		return snapshot?.running === true ? "thinking" : "normal";
 	}
+
 	function syncDocumentMode(snapshot) {
 		const value = snapshot?.value || snapshot || {};
 		if (snapshot?.status === "loading") return;
@@ -324,18 +325,25 @@ window.__ModuleLoader__.load({
 		const theme = value.theme === "light" ? "light" : "dark";
 		const powerMode = value.powerMode === "low-power" ? "low-power" : "normal";
 		const root = document.documentElement;
+		const set = (name, next) => {
+			if (root.getAttribute(name) !== next) root.setAttribute(name, next);
+		};
+		const clear = (name) => {
+			if (root.hasAttribute(name)) root.removeAttribute(name);
+		};
 		if (enabled) {
-			root.setAttribute("data-dsh-fairy-visual", "");
-			root.setAttribute(THEME_ATTR, theme);
-			root.setAttribute(MODE_ATTR, "hdd");
-			root.setAttribute(POWER_MODE_ATTR, powerMode);
+			set("data-dsh-fairy-visual", "");
+			set(THEME_ATTR, theme);
+			set(MODE_ATTR, "hdd");
+			set(POWER_MODE_ATTR, powerMode);
 		} else {
-			root.removeAttribute("data-dsh-fairy-visual");
-			root.removeAttribute(THEME_ATTR);
-			root.removeAttribute(MODE_ATTR);
-			root.removeAttribute(POWER_MODE_ATTR);
+			clear("data-dsh-fairy-visual");
+			clear(THEME_ATTR);
+			clear(MODE_ATTR);
+			clear(POWER_MODE_ATTR);
 		}
 	}
+
 	var init_utils = __esmMin((() => {
 		init_constants();
 		init_comfort_detector();
@@ -6939,19 +6947,52 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				};
 				this.emit();
 			}
+
 			set(field, value) {
 				const normalized = normalizeSetting(field, value, this.state.settings);
-				if (field === "enabled" && normalized !== this.state.settings.enabled) this.modeTransition.trigger();
-				const write = () => this.settings.set(field, normalized);
-				return Promise.resolve().then(() => field === "theme" && normalized !== this.state.settings.theme ? this.themeTransition.run(write) : write()).catch((error) => {
+				const changed = normalized !== this.state.settings[field];
+				const previous = this.lastGoodSettings || this.state.settings;
+				if (field === "enabled" && changed) this.modeTransition.trigger();
+				const applyLocal = () => {
+					const next = migrateVisualSettings({
+						...this.state.settings,
+						[field]: normalized
+					});
 					this.state = {
 						...this.state,
-						settings: this.lastGoodSettings || migrateVisualSettings(DEFAULT)
+						settings: next
 					};
+					syncDocumentMode({ value: next });
+					this.emit();
+				};
+				const persist = () => Promise.resolve(this.settings.set(field, normalized)).then((result) => {
+					if (result === false) throw new Error("Fairy settings write was rejected: " + field);
+					this.lastGoodSettings = this.state.settings;
+					return result;
+				});
+				const write = () => new Promise((resolve) => {
+					const run = () => {
+						applyLocal();
+						resolve(persist());
+					};
+					// Let the original glitch capture reach the compositor before the
+					// global theme attributes change. Persistence happens afterwards.
+					if (field === "enabled" && changed && typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+					else if (field === "enabled" && changed) setTimeout(run, 16);
+					else run();
+				});
+				return Promise.resolve().then(() => field === "theme" && changed ? this.themeTransition.run(write) : write()).catch((error) => {
+					this.state = {
+						...this.state,
+						settings: previous
+					};
+					this.lastGoodSettings = previous;
+					syncDocumentMode({ value: previous });
 					this.emit();
 					throw error;
 				});
 			}
+
 			dispose() {
 				disposeControllerLifecycle(this.lifecycle);
 				mascotRuntime?.dispose?.();
@@ -7781,9 +7822,9 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			});
 		}
 		
-		// ── dsh-fairy runtime-adaptive compatibility layer (compat v4) ──
+		// ── dsh-fairy runtime-adaptive compatibility layer (compat v5) ──
 		// Every probe below degrades instead of throwing: see build/compat-client.mjs.
-		const FAIRY_COMPAT_VERSION = 4;
+		const FAIRY_COMPAT_VERSION = 5;
 
 		function fairyLog(level, message, error) {
 			try {

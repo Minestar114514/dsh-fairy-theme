@@ -39,7 +39,7 @@ const suite = join(here, '..');
 const PRISTINE = join(suite, 'vendor', 'fairy-visual-client.js');
 const TARGET = join(suite, 'packages', 'dsh-fairy-visual', 'lib', 'client.js');
 
-export const COMPAT_VERSION = 4;
+export const COMPAT_VERSION = 5;
 
 const COMPAT = String.raw`
 		// ── dsh-fairy runtime-adaptive compatibility layer (compat v${COMPAT_VERSION}) ──
@@ -367,6 +367,81 @@ const COMPAT = String.raw`
 
 		`;
 
+const IDEMPOTENT_SYNC_DOCUMENT_MODE = String.raw`
+	function syncDocumentMode(snapshot) {
+		const value = snapshot?.value || snapshot || {};
+		if (snapshot?.status === "loading") return;
+		const enabled = Boolean(value.enabled);
+		const theme = value.theme === "light" ? "light" : "dark";
+		const powerMode = value.powerMode === "low-power" ? "low-power" : "normal";
+		const root = document.documentElement;
+		const set = (name, next) => {
+			if (root.getAttribute(name) !== next) root.setAttribute(name, next);
+		};
+		const clear = (name) => {
+			if (root.hasAttribute(name)) root.removeAttribute(name);
+		};
+		if (enabled) {
+			set("data-dsh-fairy-visual", "");
+			set(THEME_ATTR, theme);
+			set(MODE_ATTR, "hdd");
+			set(POWER_MODE_ATTR, powerMode);
+		} else {
+			clear("data-dsh-fairy-visual");
+			clear(THEME_ATTR);
+			clear(MODE_ATTR);
+			clear(POWER_MODE_ATTR);
+		}
+	}
+`;
+
+const OPTIMISTIC_CONTROLLER_SET = String.raw`
+			set(field, value) {
+				const normalized = normalizeSetting(field, value, this.state.settings);
+				const changed = normalized !== this.state.settings[field];
+				const previous = this.lastGoodSettings || this.state.settings;
+				if (field === "enabled" && changed) this.modeTransition.trigger();
+				const applyLocal = () => {
+					const next = migrateVisualSettings({
+						...this.state.settings,
+						[field]: normalized
+					});
+					this.state = {
+						...this.state,
+						settings: next
+					};
+					syncDocumentMode({ value: next });
+					this.emit();
+				};
+				const persist = () => Promise.resolve(this.settings.set(field, normalized)).then((result) => {
+					if (result === false) throw new Error("Fairy settings write was rejected: " + field);
+					this.lastGoodSettings = this.state.settings;
+					return result;
+				});
+				const write = () => new Promise((resolve) => {
+					const run = () => {
+						applyLocal();
+						resolve(persist());
+					};
+					// Let the original glitch capture reach the compositor before the
+					// global theme attributes change. Persistence happens afterwards.
+					if (field === "enabled" && changed && typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+					else if (field === "enabled" && changed) setTimeout(run, 16);
+					else run();
+				});
+				return Promise.resolve().then(() => field === "theme" && changed ? this.themeTransition.run(write) : write()).catch((error) => {
+					this.state = {
+						...this.state,
+						settings: previous
+					};
+					this.lastGoodSettings = previous;
+					syncDocumentMode({ value: previous });
+					this.emit();
+					throw error;
+				});
+			}
+`;
+
 function fail(message) {
   throw new Error(`compat-client: ${message}`);
 }
@@ -410,6 +485,17 @@ function transform(source) {
   const injectRe = /inject:\s*\[\s*"slots",\s*"sessions",\s*"settingsScope"\s*\]/;
   if (!injectRe.test(c)) fail('inject list not found');
   c = c.replace(injectRe, 'inject: ["slots", "sessions", "remote", "remote.settings"]');
+
+  // 4b) Do not wait for the host settings round-trip before repainting the UI.
+  // The original mode effect is kept intact; it gets one frame before the local
+  // theme switch, while persistence continues in the background. Root attribute
+  // writes are idempotent so the remote echo cannot trigger a second reflow.
+  const syncModeRe = /\tfunction syncDocumentMode\(snapshot\) \{[\s\S]*?(?=\n\tvar init_utils)/;
+  if (!syncModeRe.test(c)) fail('syncDocumentMode anchor not found');
+  c = c.replace(syncModeRe, () => IDEMPOTENT_SYNC_DOCUMENT_MODE);
+  const controllerSetRe = /\t\t\tset\(field, value\) \{[\s\S]*?(?=\n\t\t\tdispose\(\) \{)/;
+  if (!controllerSetRe.test(c)) fail('Controller.set anchor not found');
+  c = c.replace(controllerSetRe, () => OPTIMISTIC_CONTROLLER_SET);
 
   // 5) Active-session binding for 0.2.x + rebind when the conversation changes.
   // Session services are optional in reduced/web profiles: absence must degrade
@@ -468,6 +554,9 @@ function transform(source) {
     ['shared folded settings scope', c.includes('SETTINGS_NAMESPACE === IDENTITY_SETTINGS_NAMESPACE ? settings')],
     ['rebind observer installed', c.includes('watchFairySessionBinding(controller)')],
     ['rebind observer disposable', c.includes('cancelAnimationFrame(frame)') && c.includes('childList: true')],
+    ['optimistic local settings', c.includes('const applyLocal = () => {') && c.includes('resolve(persist())')],
+    ['original mode capture preserved', c.includes('transition.mode.capture') && c.includes('const duration = 720;')],
+    ['idempotent root mode attributes', c.includes('root.getAttribute(name) !== next') && c.includes('root.hasAttribute(name)')],
     ['guarded apply exported', c.includes('apply: __fairyGuardedApply')],
     ['compat version marker', c.includes(`const FAIRY_COMPAT_VERSION = ${COMPAT_VERSION};`)],
     ['inert settings fallback', c.includes('feature degrades to defaults')],

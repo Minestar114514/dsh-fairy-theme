@@ -2,11 +2,11 @@
 
 `dsh-fairy` 的可复现源码与发布工程。对使用者只交付 **一个 Bundle**：Fairy/HDD 视觉、眼睛与新会话品牌、全部现有开关和身份设置、侧栏余额卡、可选渠道余额采集。
 
-> 当前发布版本：`dsh-fairy` 1.0.0。已实测环境：Windows 11、DSH Desktop 2.0.18、Harness `0.2.1-rc.2`。
+> 当前发布版本：`dsh-fairy` 1.0.2。已实测环境：Windows 11、DSH Desktop 2.0.18、Harness `0.2.1-rc.2`。
 
 ## 使用者安装
 
-从 GitHub Release 下载 `dsh-fairy-1.0.0.tgz` 和 SHA-256 文件，然后在 DSH 中执行：
+从 GitHub Release 下载 `dsh-fairy-1.0.2.tgz` 和 SHA-256 文件，然后在 DSH 中执行：
 
 ```text
 plugin_manager({ action: "install_bundle", target: "<tarball 的绝对路径>" })
@@ -46,8 +46,8 @@ npm run pack:plugin
 
 产物写入 `release/`：
 
-- `dsh-fairy-1.0.0.tgz`
-- `dsh-fairy-1.0.0.tgz.sha256`
+- `dsh-fairy-1.0.2.tgz`
+- `dsh-fairy-1.0.2.tgz.sha256`
 - `release-manifest.json`
 
 `npm run build` 会完整执行 compat → balance → merge → merged smoke → public package gate。所有路径均相对于本目录解析。
@@ -89,7 +89,7 @@ profile 中根级 `- id: fairy` 是合法的用户设置覆盖，不会被误判
 本目录可以直接作为独立仓库根目录。仓库地址尚未写入 package metadata；确定仓库后再补 `repository` / `bugs` / `homepage` 即可，不影响构建。
 
 1. `npm run build && npm test && npm run pack:plugin`。
-2. 提交并打 `v1.0.0` 标签。
+2. 提交并打 `v1.0.2` 标签。
 3. 上传 `release/` 中的 tarball、`.sha256` 与 manifest，或推送标签让 `.github/workflows/release.yml` 自动构建并发布。
 
 ## 许可证

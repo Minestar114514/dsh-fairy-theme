@@ -42,7 +42,8 @@ const react = {
   memo: (component) => component,
   forwardRef: (component) => component,
 };
-const stubs = { react, 'react/jsx-runtime': { jsx: () => null, jsxs: () => null, Fragment: {} }, 'react-dom': { createPortal: () => null } };
+const jsx = (component, props) => ({ component, props });
+const stubs = { react, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: {} }, 'react-dom': { createPortal: () => null } };
 const exportsValue = captured.factory((name) => {
   if (stubs[name]) return stubs[name];
   throw new Error(`unexpected require(${name})`);
@@ -56,7 +57,14 @@ for (const service of expectedInject) {
   if (!exportsValue.inject.includes(service)) throw new Error(`inject union is missing ${service}`);
 }
 
+// Regression: keep the authored glitch effect, but do not wait for the host
+// settings round-trip before switching the local UI or emit duplicate root attrs.
+if (!source.includes('transition.mode.capture') || !source.includes('capturedFrame')) throw new Error('original HDD glitch transition must be preserved');
+if (!source.includes('const applyLocal = () => {') || !source.includes('resolve(persist())')) throw new Error('optimistic local settings path missing');
+if (!source.includes('root.getAttribute(name) !== next')) throw new Error('idempotent document-mode synchronization missing');
+
 const slotCalls = [];
+const slotRenders = [];
 const describeCalls = [];
 const ctx = {
   remote: {
@@ -90,7 +98,10 @@ const ctx = {
   effect(fn) { fn(); return () => {}; },
   slots: {
     inject(name, callback) { slotCalls.push(name); callback(); return () => {}; },
-    register() { return () => {}; },
+    register(options, factory) {
+      slotRenders.push({ name: options.name, render: factory() });
+      return () => {};
+    },
   },
   sessions: {
     list: { subscribe() { return () => {}; }, getSnapshot() { return { ids: [], byId: {}, phase: 'ready', projectionsBySession: {} }; } },
@@ -117,12 +128,39 @@ for (const slot of ['shell.overlay', 'sidebar.footer.action', 'conversation.sess
   if (!slotCalls.includes(slot)) throw new Error(`merged apply did not reach the slot "${slot}" (a part is missing)`);
 }
 
+// Hold the host write hostage: the local UI must still switch first. This is
+// the actual responsiveness contract; a slow profile save must not freeze mode.
+const stage = slotRenders.find((entry) => entry.name === 'shell.overlay');
+const controller = stage?.render?.props?.controller;
+if (!controller) throw new Error('could not capture the Fairy controller for optimistic toggle test');
+let releaseUpdate;
+let settled = false;
+ctx.remote.settings.update = () => new Promise((resolve) => {
+  releaseUpdate = () => resolve({
+    ok: true,
+    value: {
+      ns: 'fairy', revision: 8,
+      value: { enabled: false, theme: 'dark', mascotVisible: false, powerMode: 'low-power', mascotScale: 1, mascotAnimationSpeed: 1, composerDockHeight: 132, mode: 'ling', customName: '', secondAssistant: '', household: [] },
+    },
+  });
+});
+const setPromise = controller.set('enabled', false);
+void setPromise.then(() => { settled = true; });
+await new Promise((resolve) => setTimeout(resolve, 30));
+if (controller.state.settings.enabled !== false) throw new Error('local UI waited for the host settings write');
+if (sandbox.document.documentElement.hasAttribute('data-dsh-fairy-visual')) throw new Error('root Fairy attribute was not cleared optimistically');
+if (settled) throw new Error('test setup failed: settings promise settled while host write is still pending');
+if (typeof releaseUpdate !== 'function') throw new Error('settings persistence did not start after local switch');
+releaseUpdate();
+await setPromise;
+
 dispose();
 console.log(JSON.stringify({
   ok: true,
   id: captured.id,
   slots: [...new Set(slotCalls)],
   describeCalls: describeCalls.length,
+  optimisticToggle: true,
   partsErrored: failReports.length,
 }, null, 2));
 process.exit(0);

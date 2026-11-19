@@ -1,6 +1,6 @@
 {
   "name": "fairy-suite",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "Reproducible source and release tooling for the single dsh-fairy DSH bundle",

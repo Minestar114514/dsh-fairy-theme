@@ -26,7 +26,7 @@
 2. 在 DSH 中让代理执行（路径换成实际绝对路径）：
 
    ```text
-   plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-fairy-1.0.0.tgz" })
+   plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-fairy-1.0.2.tgz" })
    ```
 
    若当前版本提供图形化“安装 Bundle / 从磁盘安装”，也可直接选择该 tarball。
