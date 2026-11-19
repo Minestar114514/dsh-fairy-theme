@@ -53,6 +53,8 @@ const fail = (message) => {
 
 /** Lift the factory body out of a `__ModuleLoader__.load({...})` bundle. */
 function factoryBody(label, source) {
+  // Input halves may come from LF or CRLF checkouts; the merged artifact is LF.
+  source = source.replace(/\r\n/g, '\n');
   const marker = 'factory: (require) => {';
   const at = source.indexOf(marker);
   if (at < 0) fail(`${label}: factory marker not found`);

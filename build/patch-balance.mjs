@@ -28,7 +28,8 @@ const fail = (message) => {
   throw new Error(`patch-balance: ${message}`);
 };
 
-let code = readFileSync(PRISTINE, 'utf8');
+// Normalize checkout/archive line endings before applying exact source anchors.
+let code = readFileSync(PRISTINE, 'utf8').replace(/\r\n/g, '\n');
 
 const swaps = [
   [

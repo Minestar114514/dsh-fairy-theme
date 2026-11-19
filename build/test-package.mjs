@@ -41,7 +41,9 @@ for (const file of runtimeFiles) {
 for (const file of ['lib/index.js', 'lib/diagnostics.js', 'host/balance.js', 'host/model-balance.js']) {
   execFileSync(process.execPath, ['--check', join(pkg, file)], { stdio: 'ignore' });
 }
-new Function(readFileSync(join(pkg, 'lib/client.js'), 'utf8'));
+const clientSource = readFileSync(join(pkg, 'lib/client.js'), 'utf8');
+assert.ok(!clientSource.includes('\r\n'), 'generated client must use normalized LF line endings');
+new Function(clientSource);
 
 const patch = readFileSync(join(pkg, 'cordis.patch.yml'), 'utf8');
 for (const setting of ['enabled: true', 'theme: dark', 'mascotVisible: false', 'powerMode: normal', 'composerDockHeight: 132', 'mode: ling']) {
