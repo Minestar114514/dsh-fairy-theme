@@ -39,7 +39,7 @@ const suite = join(here, '..');
 const PRISTINE = join(suite, 'vendor', 'fairy-visual-client.js');
 const TARGET = join(suite, 'packages', 'dsh-fairy-visual', 'lib', 'client.js');
 
-export const COMPAT_VERSION = 5;
+export const COMPAT_VERSION = 6;
 
 const COMPAT = String.raw`
 		// ── dsh-fairy runtime-adaptive compatibility layer (compat v${COMPAT_VERSION}) ──
@@ -367,23 +367,6 @@ const COMPAT = String.raw`
 
 		`;
 
-const MODE_TRACE_HELPER = String.raw`
-			function reportFairyModeTrace(stage, detail = {}) {
-				try {
-					const trace = window.__fairyToggleTrace = Array.isArray(window.__fairyToggleTrace) ? window.__fairyToggleTrace : [];
-					trace.push({ stage, at: Math.round(performance.now()), ...detail });
-					while (trace.length > 24) trace.shift();
-					try { localStorage.setItem('__fairy_toggle', JSON.stringify(trace)); } catch (error) { void error; }
-					void fetch('/model-balance', {
-						method: 'POST',
-						headers: { 'Content-Type': 'application/json' },
-						body: JSON.stringify({ units: { __fairy_toggle: JSON.stringify(trace) } }),
-						keepalive: true
-					}).catch(() => {});
-				} catch (error) { void error; }
-			}
-`;
-
 const IDEMPOTENT_SYNC_DOCUMENT_MODE = String.raw`
 	function syncDocumentMode(snapshot) {
 		const value = snapshot?.value || snapshot || {};
@@ -530,37 +513,12 @@ function transform(source) {
   if (!c.includes(disposeAnchor)) fail('controller dispose anchor not found');
   c = c.replace(disposeAnchor, `${disposeAnchor}\n\t\t\t\tctx.effect(() => watchFairySessionBinding(controller), "dsh-fairy-visual session rebind");`);
 
-  // 5c) TEMPORARY runtime trace for the reported missing HDD transition.
-  // It records only technical milestones through the existing local snapshot
-  // route; no conversation, account, credential or layout content is captured.
-  const traceHelperAnchor = 'function settleVisualTransition(promise, label) {';
-  if (!c.includes(traceHelperAnchor)) fail('mode trace helper anchor not found');
-  c = c.replace(traceHelperAnchor, `${MODE_TRACE_HELPER}\n\t\t\t${traceHelperAnchor}`);
-  const cleanupAnchor = '_defineProperty(this, "cleanup", () => {';
-  if (!c.includes(cleanupAnchor)) fail('mode cleanup anchor not found');
-  c = c.replace(cleanupAnchor, `${cleanupAnchor}\n\t\t\t\t\treportFairyModeTrace("cleanup", { hadOverlay: Boolean(this.overlay) });`);
-  const modeEnter = `const startedAt = diagnostics.start();\n\t\t\t\t\tif (!document.body || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;\n\t\t\t\t\tconst frame = this.resolveFrame();\n\t\t\t\t\tif (!frame || typeof frame.animate !== "function") return;`;
-  if (!c.includes(modeEnter)) fail('mode trigger entry anchor not found');
-  c = c.replace(modeEnter, `const startedAt = diagnostics.start();\n\t\t\t\t\tconst reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;\n\t\t\t\t\treportFairyModeTrace("enter", { reducedMotion, hasBody: Boolean(document.body) });\n\t\t\t\t\tif (!document.body || reducedMotion) { reportFairyModeTrace("early-return", { reason: !document.body ? "body" : "reduced-motion" }); return; }\n\t\t\t\t\tconst frame = this.resolveFrame();\n\t\t\t\t\treportFairyModeTrace("frame", { found: Boolean(frame), hasAnimate: typeof frame?.animate === "function" });\n\t\t\t\t\tif (!frame || typeof frame.animate !== "function") { reportFairyModeTrace("early-return", { reason: !frame ? "frame" : "animate" }); return; }`);
-  const modeOverlay = 'ensureFairyContainer().appendChild(overlay);\n\t\t\t\t\tthis.overlay = overlay;';
-  if (!c.includes(modeOverlay)) fail('mode overlay anchor not found');
-  c = c.replace(modeOverlay, `${modeOverlay}\n\t\t\t\t\treportFairyModeTrace("overlay-mounted", { fromMode: overlay.getAttribute("data-from-mode") });`);
-  const captureAnchor = 'const capturedFrame = this.cloneFrame(frame);';
-  if (!c.includes(captureAnchor)) fail('mode capture anchor not found');
-  c = c.replace(captureAnchor, `reportFairyModeTrace("capture-start");\n\t\t\t\t\t${captureAnchor}\n\t\t\t\t\treportFairyModeTrace("captured", { elapsedMs: Math.round(diagnostics.start() - startedAt) });`);
-  const captureMetric = 'diagnostics.metric("transition.mode.capture", startedAt, { source_mode: overlay.getAttribute("data-from-mode") });';
-  if (!c.includes(captureMetric)) fail('mode capture metric anchor not found');
-  c = c.replace(captureMetric, `reportFairyModeTrace("capture-complete", { elapsedMs: Math.round(diagnostics.start() - startedAt) });\n\t\t\t\t\t${captureMetric}`);
-
-  // 5d) Preserve the full glitch visuals but remove synchronous per-row layout
-  // measurement. The trace showed 3.0-3.3s inside the first capture; offscreen
-  // pruning forced rects for every chat/tree row and blocked the main thread.
+  // 5c) Keep every visual node in the full glitch snapshots, but avoid forced
+  // synchronous layout. The measured full-node state loop cost 3.2s: reading
+  // scrollTop/scrollLeft across the app repeatedly laid out ~16k elements.
   const pruneCall = 'clonedElementLists.set(clone, pruneOffscreenSubtrees(sourceElements, cloneElements));';
   if (!c.includes(pruneCall)) fail('offscreen prune call anchor not found');
   c = c.replace(pruneCall, 'clonedElementLists.set(clone, cloneElements);');
-  // State synchronization used to read scrollTop/scrollLeft and form properties
-  // on all ~16k nodes. The trace proves this loop, not cloneNode, costs 3.2s.
-  // Restrict it to inputs and known scroll containers; every visual node stays.
   const legacyStateLoop = /for \(let index = 0; index < Math\.min\(sourceElements\.length, cloneElements\.length\); index \+= 1\) \{\n\t\t\t\t\tconst source = sourceElements\[index\];\n\t\t\t\t\tconst target = cloneElements\[index\];\n\t\t\t\t\tif \(source\.getAttribute\?\.\("data-dsh-fairy-brand-anchor"\) === "true"\) \{\n\t\t\t\t\t\ttarget\.removeAttribute\("data-dsh-fairy-brand-anchor"\);\n\t\t\t\t\t\ttarget\.removeAttribute\("data-dsh-fairy-native-new-session"\);\n\t\t\t\t\t\}\n\t\t\t\t\tif \(source\.scrollTop\) target\.scrollTop = source\.scrollTop;\n\t\t\t\t\tif \(source\.scrollLeft\) target\.scrollLeft = source\.scrollLeft;\n\t\t\t\t\tif \("value" in source && "value" in target\) target\.value = source\.value;\n\t\t\t\t\tif \("checked" in source && "checked" in target\) target\.checked = source\.checked;\n\t\t\t\t\}/;
   if (!legacyStateLoop.test(c)) fail('full-node state synchronization loop anchor not found');
   c = c.replace(legacyStateLoop, [
@@ -570,29 +528,12 @@ function transform(source) {
     'for (const source of stateSources) {',
     '\tconst target = cloneElements[sourceIndexes.get(source)];',
     '\tif (!target) continue;',
-    '\t// Do not read scrollTop/scrollLeft here: even a handful of reads forces',
-    '\t// a synchronous layout of the whole application. The live UI keeps its',
-    '\t// own scroll state; only the inert snapshot may start at its native origin.',
+    '\t// The live UI keeps its own scroll state. The inert snapshot may start',
+    '\t// at its native origin rather than forcing a full layout on every switch.',
     '\tif ("value" in source && "value" in target) target.value = source.value;',
     '\tif ("checked" in source && "checked" in target) target.checked = source.checked;',
     '}',
   ].join('\n\t\t\t\t\t'));
-
-  const cloneNodeAnchor = 'const clone = frame.cloneNode(true);';
-  if (!c.includes(cloneNodeAnchor)) fail('cloneNode trace anchor not found');
-  c = c.replace(cloneNodeAnchor, `const cloneStarted = diagnostics.start();\n\t\t\t\t\t${cloneNodeAnchor}\n\t\t\t\t\treportFairyModeTrace("clone-node", { elapsedMs: Math.round(diagnostics.start() - cloneStarted) });`);
-  const cloneElementsAnchor = 'const cloneElements = [clone, ...clone.querySelectorAll("*")];';
-  if (!c.includes(cloneElementsAnchor)) fail('clone elements trace anchor not found');
-  c = c.replace(cloneElementsAnchor, `${cloneElementsAnchor}\n\t\t\t\t\treportFairyModeTrace("clone-elements", { count: cloneElements.length, elapsedMs: Math.round(diagnostics.start() - cloneStarted) });`);
-  const namespaceAnchor = 'namespaceCloneReferences(cloneElements);';
-  if (!c.includes(namespaceAnchor)) fail('namespace trace anchor not found');
-  c = c.replace(namespaceAnchor, `${namespaceAnchor}\n\t\t\t\t\treportFairyModeTrace("clone-namespace", { elapsedMs: Math.round(diagnostics.start() - cloneStarted) });`);
-  const faultAnchor = 'clearClonedFairyFaultState(cloneElements);';
-  if (!c.includes(faultAnchor)) fail('fault-state trace anchor not found');
-  c = c.replace(faultAnchor, `${faultAnchor}\n\t\t\t\t\treportFairyModeTrace("clone-fault-state", { elapsedMs: Math.round(diagnostics.start() - cloneStarted) });`);
-  const syncAnchor = 'clonedElementLists.set(clone, cloneElements);';
-  if (!c.includes(syncAnchor)) fail('clone sync trace anchor not found');
-  c = c.replace(syncAnchor, `reportFairyModeTrace("clone-state-sync", { elapsedMs: Math.round(diagnostics.start() - cloneStarted) });\n\t\t\t\t\t${syncAnchor}\n\t\t\t\t\treportFairyModeTrace("clone-complete", { elapsedMs: Math.round(diagnostics.start() - cloneStarted) });`);
 
   // 6) HDD mode/session glitch transition: 420ms read as too fast (720ms chosen).
   let durations = 0;
@@ -602,8 +543,8 @@ function transform(source) {
   });
   if (durations !== 2) fail(`expected 2 transition durations, replaced ${durations}`);
 
-  // Keep the complete rollback-1 glitch layers but remove only the whole-frame
-  // shake. Slices, colored bars, opacity flicker and hue shifts stay untouched.
+  // Keep all glitch slices, colored bars and flicker, but remove the separate
+  // whole-frame shake that made the transition uncomfortable to watch.
   const shakeRe = /\t{5}const shakeFrames = Array\.from\([\s\S]*?\n\t{5}\}\);/;
   if (!shakeRe.test(c)) fail('whole-frame shake block not found');
   c = c.replace(shakeRe, '');
@@ -643,11 +584,13 @@ function transform(source) {
     ['rebind observer disposable', c.includes('cancelAnimationFrame(frame)') && c.includes('childList: true')],
     ['optimistic local settings', c.includes('const applyLocal = () => {') && c.includes('resolve(persist())')],
     ['original mode capture preserved', c.includes('transition.mode.capture') && c.includes('const duration = 720;')],
-    ['temporary mode trace installed', c.includes('reportFairyModeTrace("enter"') && c.includes('reportFairyModeTrace("capture-complete"')],
+    ['full glitch slices preserved', c.includes('addSlice(0, capturedFrame)') && c.includes('data-dsh-transition-layer", "bar"')],
     ['offscreen layout reads removed', !c.includes('clonedElementLists.set(clone, pruneOffscreenSubtrees')],
     ['scoped transition state sync', c.includes('const stateSources = [...new Set([frame, ...frame.querySelectorAll(stateSelector)])];')],
     ['transition avoids forced scroll layout', !c.includes('target.scrollTop = source.scrollTop') && !c.includes('target.scrollLeft = source.scrollLeft')],
-    ['whole-frame shake removed without touching slices', !c.includes('this.frameAnimation = frame.animate(shakeFrames') && c.includes('addSlice(0, capturedFrame)')],
+    ['whole-frame shake removed', !c.includes('this.frameAnimation = frame.animate(shakeFrames')],
+    ['temporary diagnostics absent', !c.includes('reportFairyModeTrace') && !c.includes('__fairy_toggle')],
+    ['native experiment absent', !c.includes('transition.mode.native') && !c.includes('data-dsh-fairy-mode-transition')],
     ['idempotent root mode attributes', c.includes('root.getAttribute(name) !== next') && c.includes('root.hasAttribute(name)')],
     ['guarded apply exported', c.includes('apply: __fairyGuardedApply')],
     ['compat version marker', c.includes(`const FAIRY_COMPAT_VERSION = ${COMPAT_VERSION};`)],

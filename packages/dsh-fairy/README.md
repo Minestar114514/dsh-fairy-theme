@@ -8,6 +8,7 @@
 - 新会话 Fairy 眼睛、`Fairy` 字标与中文副标题；正常模式包含呼吸、眨眼、旋转和圆形涟漪。
 - 低功耗模式保留眨眼与每 4 秒涟漪，停止连续呼吸和旋转；系统 `prefers-reduced-motion` 会关闭动画。
 - 可隐藏的会话响应式 mascot、HDD 输入坞、侧栏/历史区/滚动条与转场。
+- 完整 HDD 故障切片、彩色条和色彩闪烁；1.0.3 仅取消整屏抖动。快照不读取真实滚动位置，因此惰性快照可能从滚动起点显示，但真实页面滚动不受影响。
 - 顶栏 HDD 开关、明暗切换、会话统计。
 - 设置页：HDD 开关、日间模式、mascot 显示、低功耗、身份（铃 / 哲 / 自定义）与家庭成员字段。
 - mascot 缩放 `0.55–1`、速度 `0.7 / 1 / 1.5`、输入坞高度 `132–420` 通过现有控制项持久化。
@@ -20,18 +21,26 @@
 
 ## 安装
 
-要求：DSH Desktop 2.0.18 / Harness `0.2.1-rc.2` 已实测；Bundle 声明的兼容范围为 `>=0.2.1-rc.2 <0.3.0`。其他版本使用内置降级保护，但不承诺像素级一致。
+要求：Windows 11 + DSH Desktop 2.0.18 / Harness `0.2.1-rc.2`（Chromium 157）已实测；Bundle 声明的兼容范围为 `>=0.2.1-rc.2 <0.3.0`。其他版本使用内置降级保护，但不承诺像素级一致。安装成品不需要 Node.js 或 npm 依赖；只有从源码构建时才需要 Node.js 20+。
 
-1. 下载 Release 中的 `dsh-fairy-<version>.tgz` 与对应 `.sha256`。
+1. 下载 Release 中的 `dsh-fairy-<version>.tgz` 与对应 `.sha256`。先在 PowerShell 核对哈希（路径换成实际下载位置）：
+
+   ```powershell
+   Get-FileHash 'C:\path\to\dsh-fairy-1.0.3.tgz' -Algorithm SHA256
+   Get-Content 'C:\path\to\dsh-fairy-1.0.3.tgz.sha256'
+   ```
+
+   两处 SHA-256 必须一致。
 2. 在 DSH 中让代理执行（路径换成实际绝对路径）：
 
    ```text
-   plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-fairy-1.0.2.tgz" })
+   plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-fairy-1.0.3.tgz" })
    ```
 
    若当前版本提供图形化“安装 Bundle / 从磁盘安装”，也可直接选择该 tarball。
 3. 确认 `dsh-fairy` 已启用，完全退出并重启 DSH Desktop。仅 Ctrl+R 可以更新客户端，但宿主与清单更新需要重启。
-4. 不要同时安装 `dsh-fairy-visual`、`dsh-fairy-identity`、`dsh-balance-meter` 或 `dsh-model-balance`；完整单包已经包含它们。
+4. 重启后检查：新会话应出现 Fairy 眼睛与字标；顶栏有 HDD/明暗控制；设置中有“HDD 视觉与 Fairy 身份”；侧栏有余额卡。没有 `channel-pack` 时，仅渠道额度为空。
+5. 不要同时安装 `dsh-fairy-visual`、`dsh-fairy-identity`、`dsh-balance-meter` 或 `dsh-model-balance`；完整单包已经包含它们。
 
 无需运行 `pnpm install`，无需任何运行时 npm 依赖，也不要手工编辑 profile 的 `package.json` 或 `cordis.patch.yml`。
 

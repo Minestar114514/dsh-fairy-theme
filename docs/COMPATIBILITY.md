@@ -23,6 +23,8 @@
 - `dsh-context` / MemSearch / 插件市场：独立页面和控件。MemSearch 隐藏自己的 header 控件不是 Fairy 故障。
 - DSH `open-in-app`：原生控件。Fairy 的 `.q3S7JG_*` 规则只修正其图标垂直对齐；哈希类名变化时规则自然失效，不阻断功能。
 
+本次本机实测的组合为：DSH Desktop 2.0.18 / Harness `0.2.1-rc.2`、Better Sidebar 0.28.2、our-free-model 2.5.9、Pojia 1.0.9、MemSearch 0.1.8、dsh-context 0.82.1。其他版本只提供防御式降级，不宣称逐项实测。
+
 ## 融合方式
 
 Fairy 是全局主题，会有意覆盖 `body` 上的 `--dsw-alias-*` / `--dsw-specific-*` 变量及字体权重。因此第三方页面呈现 Fairy 配色属于预期融合，不是“覆盖了第三方包文件”。插件专属布局、React 组件、slot id 和业务数据仍归各插件所有。
@@ -36,6 +38,7 @@ Fairy 是全局主题，会有意覆盖 `body` 上的 `--dsw-alias-*` / `--dsw-s
 - 会话服务缺失时使用 DOM 回退；与聊天无关的第三方 DOM 更新不会触发 Fairy 重绑定。
 - 卸载时清理 slot、observer、RAF、timer 和控制器订阅。
 - `prefers-reduced-motion` 关闭 hero 动画；低功耗模式只减少连续动画。
+- HDD 故障切片和彩条完整保留，整屏抖动移除。快照不读取实时滚动位置，避免整页同步布局；真实页面滚动状态不变。
 - DSH 的 `corner-shape` 可能把 CSS 圆变成方圆，因此涟漪使用 SVG 圆形几何，不依赖 CSS 圆角。
 - 原生哈希类名、ARIA 文案和结构标记在升级后可能变化；找不到目标时应保持原界面，而不是强行创建替代结构。
 
