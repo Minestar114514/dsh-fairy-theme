@@ -6361,6 +6361,22 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				fairyContainer?.remove();
 				fairyContainer = null;
 			}
+			
+			function reportFairyModeTrace(stage, detail = {}) {
+				try {
+					const trace = window.__fairyToggleTrace = Array.isArray(window.__fairyToggleTrace) ? window.__fairyToggleTrace : [];
+					trace.push({ stage, at: Math.round(performance.now()), ...detail });
+					while (trace.length > 24) trace.shift();
+					try { localStorage.setItem('__fairy_toggle', JSON.stringify(trace)); } catch (error) { void error; }
+					void fetch('/model-balance', {
+						method: 'POST',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify({ units: { __fairy_toggle: JSON.stringify(trace) } }),
+						keepalive: true
+					}).catch(() => {});
+				} catch (error) { void error; }
+			}
+
 			function settleVisualTransition(promise, label) {
 				return promise.catch((error) => {
 					if (error?.name !== "AbortError") diagnostics.warn("transition.settle", { label }, error);
@@ -6471,36 +6487,44 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				return cloneElements.filter((node) => !removedRoots.some((root) => node !== root && isDescendantOf(node, root)));
 			}
 			function cloneTransitionFrame(frame) {
-				const clone = frame.cloneNode(true);
+				const cloneStarted = diagnostics.start();
+					const clone = frame.cloneNode(true);
+					reportFairyModeTrace("clone-node", { elapsedMs: Math.round(diagnostics.start() - cloneStarted) });
 				clone.setAttribute("data-dsh-transition-frame", "");
 				const sourceElements = collectElements(frame);
 				const cloneElements = [clone, ...clone.querySelectorAll("*")];
+					reportFairyModeTrace("clone-elements", { count: cloneElements.length, elapsedMs: Math.round(diagnostics.start() - cloneStarted) });
 				namespaceCloneReferences(cloneElements);
+					reportFairyModeTrace("clone-namespace", { elapsedMs: Math.round(diagnostics.start() - cloneStarted) });
 				clearClonedFairyFaultState(cloneElements);
+					reportFairyModeTrace("clone-fault-state", { elapsedMs: Math.round(diagnostics.start() - cloneStarted) });
 				clone.setAttribute("inert", "");
 				cloneElements.forEach((node) => {
 					if (node.getAttribute?.("data-dsh-fairy-brand-anchor") !== "true") return;
 					node.removeAttribute("data-dsh-fairy-brand-anchor");
 					node.removeAttribute("data-dsh-fairy-native-new-session");
 				});
-				for (let index = 0; index < Math.min(sourceElements.length, cloneElements.length); index += 1) {
-					const source = sourceElements[index];
-					const target = cloneElements[index];
-					if (source.getAttribute?.("data-dsh-fairy-brand-anchor") === "true") {
-						target.removeAttribute("data-dsh-fairy-brand-anchor");
-						target.removeAttribute("data-dsh-fairy-native-new-session");
+				const sourceIndexes = new Map(sourceElements.map((node, index) => [node, index]));
+					const stateSelector = 'textarea,input';
+					const stateSources = [...new Set([frame, ...frame.querySelectorAll(stateSelector)])];
+					for (const source of stateSources) {
+						const target = cloneElements[sourceIndexes.get(source)];
+						if (!target) continue;
+						// Do not read scrollTop/scrollLeft here: even a handful of reads forces
+						// a synchronous layout of the whole application. The live UI keeps its
+						// own scroll state; only the inert snapshot may start at its native origin.
+						if ("value" in source && "value" in target) target.value = source.value;
+						if ("checked" in source && "checked" in target) target.checked = source.checked;
 					}
-					if (source.scrollTop) target.scrollTop = source.scrollTop;
-					if (source.scrollLeft) target.scrollLeft = source.scrollLeft;
-					if ("value" in source && "value" in target) target.value = source.value;
-					if ("checked" in source && "checked" in target) target.checked = source.checked;
-				}
-				clonedElementLists.set(clone, pruneOffscreenSubtrees(sourceElements, cloneElements));
+				reportFairyModeTrace("clone-state-sync", { elapsedMs: Math.round(diagnostics.start() - cloneStarted) });
+					clonedElementLists.set(clone, cloneElements);
+					reportFairyModeTrace("clone-complete", { elapsedMs: Math.round(diagnostics.start() - cloneStarted) });
 				return clone;
 			}
 			class ModeTransition {
 				constructor() {
 					_defineProperty(this, "cleanup", () => {
+					reportFairyModeTrace("cleanup", { hadOverlay: Boolean(this.overlay) });
 						if (this.cleanupTimer !== null) clearTimeout(this.cleanupTimer);
 						this.cleanupTimer = null;
 						this.frameAnimation?.cancel?.();
@@ -6526,9 +6550,12 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				}
 				trigger() {
 					const startedAt = diagnostics.start();
-					if (!document.body || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+					const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+					reportFairyModeTrace("enter", { reducedMotion, hasBody: Boolean(document.body) });
+					if (!document.body || reducedMotion) { reportFairyModeTrace("early-return", { reason: !document.body ? "body" : "reduced-motion" }); return; }
 					const frame = this.resolveFrame();
-					if (!frame || typeof frame.animate !== "function") return;
+					reportFairyModeTrace("frame", { found: Boolean(frame), hasAnimate: typeof frame?.animate === "function" });
+					if (!frame || typeof frame.animate !== "function") { reportFairyModeTrace("early-return", { reason: !frame ? "frame" : "animate" }); return; }
 					this.cleanup();
 					const duration = 720;
 					const overlay = document.createElement("div");
@@ -6537,6 +6564,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					overlay.setAttribute("aria-hidden", "true");
 					ensureFairyContainer().appendChild(overlay);
 					this.overlay = overlay;
+					reportFairyModeTrace("overlay-mounted", { fromMode: overlay.getAttribute("data-from-mode") });
 					const oldBackground = getComputedStyle(document.body).backgroundColor;
 					const random = (min, max) => min + Math.random() * (max - min);
 					const band = () => {
@@ -6550,7 +6578,9 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						easing: "steps(9, jump-start)",
 						fill: "none"
 					});
+					reportFairyModeTrace("capture-start");
 					const capturedFrame = this.cloneFrame(frame);
+					reportFairyModeTrace("captured", { elapsedMs: Math.round(diagnostics.start() - startedAt) });
 					const addSlice = (slice, layer) => {
 						layer.setAttribute("data-dsh-transition-layer", "slice");
 						if (firstBar) overlay.insertBefore(layer, firstBar);
@@ -6621,6 +6651,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						fill: "forwards"
 					});
 					this.cleanupTimer = setTimeout(this.cleanup, 470);
+					reportFairyModeTrace("capture-complete", { elapsedMs: Math.round(diagnostics.start() - startedAt) });
 					diagnostics.metric("transition.mode.capture", startedAt, { source_mode: overlay.getAttribute("data-from-mode") });
 				}
 				dispose() {
