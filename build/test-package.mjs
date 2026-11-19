@@ -33,6 +33,8 @@ const zzzSource = readFileSync(join(suite, 'build', 'zzz-theme.mjs'), 'utf8');
 assert.doesNotMatch(zzzSource, /requestAnimationFrame\s*\(|getContext\s*\(|OffscreenCanvas|addEventListener\s*\(\s*['"](?:mouse|pointer)move/, 'static ZZZ skin must not add dynamic background code');
 assert.ok(zzzSource.includes('--dsw-specific-menu:#f7f5ee'), 'light menu must keep a light surface');
 assert.ok(zzzSource.includes('--dsh-sidebar-board-color:#e6e2d6'), 'light sidebar palette missing');
+assert.ok(zzzSource.includes('[data-slot="conversation"] > [data-phase]') && zzzSource.includes('background-color:#131313'), 'conversation surface must be painted');
+assert.ok(zzzSource.includes('clip-path:none') && zzzSource.includes('box-shadow:none'), 'history card must not keep the legacy cutout/shadow stack');
 
 const runtimeFiles = [
   'package.json', 'cordis.patch.yml', 'lib/index.js', 'lib/client.js',

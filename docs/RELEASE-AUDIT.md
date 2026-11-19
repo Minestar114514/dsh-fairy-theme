@@ -1,15 +1,15 @@
-# dsh-fairy 1.2.0 发布终审记录
+# dsh-fairy 1.2.1 发布终审记录
 
 终审日期：2026-11-19。结论：**通过，可作为正式单包发布。** 下列限制已明确写入使用文档。
 
 ## 1. 下载包与安装完整性
 
-- 成品：`release/dsh-fairy-1.2.0.tgz`，共 16 个文件。
-- SHA-256：`00588b78c2a696744a77977f090207f4a9a655ba24bcae3fe109d9a5f621b960`。
+- 成品：`release/dsh-fairy-1.2.1.tgz`，共 16 个文件。
+- SHA-256：`f95aed5856ef4e7e998b7a9ff1ae3f6dfff7a5dcc9c1916299ab34eb3809c775`。
 - 包内含 Host、Client、两条本机路由、cordis.patch.yml、en/zh metadata、SVG 图标、README、LICENSE、NOTICE 和 Apache-2.0 上游许可。
 - 在独立空目录执行 npm 安装成功；必需文件缺失数为 0；安装后的 `lib/client.js` 与源码构建 SHA-256 一致。
-- `package.json`：公开包、`private: false`、版本 1.2.0、`MIT AND Apache-2.0`、无运行时 npm 依赖。
-- 旧 1.0.0–1.1.1 试验包已移出发布目录并保留在备份中，避免误下载。
+- `package.json`：公开包、`private: false`、版本 1.2.1、`MIT AND Apache-2.0`、无运行时 npm 依赖。
+- 旧 1.0.0–1.2.0 试验包已移出发布目录并保留在备份中，避免误下载。
 
 ## 2. 自动化与本机验证
 
@@ -71,13 +71,15 @@
 - 全局界面文字优先使用本机 `inpin hongmengti` / `印品鸿蒙体`，覆盖品牌、HDD 控制、侧栏、设置、标题和正文。
 - 未安装时回退 Source Han Sans SC / Noto Sans SC，再回退系统无衬线；`pre` / `code` / `kbd` / `samp` 及其子元素保持等宽。
 - 公开包共 16 个文件，包含 FONT-LICENSES.md；TTF / OTF / TTC 字体二进制数量为 0，无私有字体路径。
-- 1.2.0 使用正文/按钮/导航 400、标题/品牌 500，并关闭合成加粗，避免 Regular 字体在高字重下再次发糊。
+- 1.2.1 使用正文/按钮/导航 400、标题/品牌 500，并关闭合成加粗，避免 Regular 字体在高字重下再次发糊。
 - 本机安装后，新启动 Chromium 返回 `INPIN_FONT_AVAILABLE=true`；副标题、常用中文与标点 cmap 检查无缺字。
 
 ## 9. 静态 ZZZ 换肤与插件适配
 
 - 黑灰三层卡片、黄色状态、网点/斜光和厚框；日间使用米白 ZZZ 配色，菜单和侧栏保持浅底黑字。
 - 输入坞完整恢复原 token 表面，眼睛和 hero 动画不改；右下角 overlay 恢复原文字和图标颜色。
+- 聊天根表面、顶栏、消息气泡、代码块、选中态和链接已明确纳入皮肤，不再只修改 token。
+- 历史会话框去掉叠框和厚阴影，改为单层细边、柔和阴影与正常圆角。
 - 其他插件设置页、菜单、弹层、表单和选中态共享 ZZZ 变量，不接管第三方组件或 slot id。
 - 不新增鼠标事件、requestAnimationFrame、canvas 或动态背景代码。
 - 详细规则见 [ZZZ-ADAPTATION.md](ZZZ-ADAPTATION.md)。

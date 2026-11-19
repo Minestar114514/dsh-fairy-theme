@@ -345,4 +345,75 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-chat-flow] [clas
   background-color:#ffffff!important;
   border-color:#a9a290!important;
 }
+/* The conversation is an actual painted surface, not just a token alias. Keep
+   the composer, mascot and other-plugin overlays outside these content rules. */
+html[data-dsh-fairy-visual] [data-dsh-fairy-background-surface="true"],
+html[data-dsh-fairy-visual] [data-slot="conversation"] > [data-phase]{
+  background-color:#131313!important;
+  background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
+  background-size:100% 100%,6px 6px!important;
+  color:#f7f7f7!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-background-surface="true"],
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="conversation"] > [data-phase]{
+  background-color:#eeece4!important;
+  background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
+  color:#101010!important;
+}
+html[data-dsh-fairy-visual] [data-slot="conversation"] [data-slot="conversation.session.header"] > header,
+html[data-dsh-fairy-visual] [data-slot="conversation"] [data-slot="conversation.header"] > header{
+  background-color:#1c1c1c!important;
+  background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
+  border-bottom:1px solid #444444!important;
+  box-shadow:none!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="conversation"] [data-slot="conversation.session.header"] > header,
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="conversation"] [data-slot="conversation.header"] > header{
+  background-color:#f7f5ee!important;
+  border-bottom-color:#cfc9b9!important;
+}
+html[data-dsh-fairy-visual] [data-slot="conversation"] [data-conversation-scroll]{
+  background-color:transparent!important;
+  background-image:none!important;
+  color:#f7f7f7!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="conversation"] [data-conversation-scroll]{color:#101010!important}
+html[data-dsh-fairy-visual] [data-chat-flow]{
+  color:#f7f7f7!important;
+  color-scheme:dark;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-chat-flow]{color:#101010!important;color-scheme:light}
+html[data-dsh-fairy-visual] [data-chat-flow] [class*="_bubble"]{
+  background-color:#282828!important;
+  background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
+  border:1px solid #444444!important;
+  border-radius:16px!important;
+  box-shadow:0 0 0 1px #000000!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-chat-flow] [class*="_bubble"]{
+  background-color:#ffffff!important;
+  border-color:#a9a290!important;
+  box-shadow:0 0 0 1px #cfc9b9!important;
+}
+html[data-dsh-fairy-visual] [data-chat-flow] pre,
+html[data-dsh-fairy-visual] [data-chat-flow] [class*="_codeBlock"]{
+  background-color:#181818!important;
+  border:1px solid #444444!important;
+  border-radius:12px!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-chat-flow] pre,
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-chat-flow] [class*="_codeBlock"]{
+  background-color:#e9e4d8!important;
+  border-color:#cfc9b9!important;
+}
+html[data-dsh-fairy-visual] [data-slot="conversation"] :where([role="tab"],[aria-selected="true"],[aria-current="page"]){
+  color:#fcdd00!important;
+}
+html[data-dsh-fairy-visual] [data-slot="conversation"] :where([aria-selected="true"],[aria-current="page"]){
+  background-color:#e2bb27!important;
+  background-image:var(--dsh-zzz-plate)!important;
+  color:#101010!important;
+}
+html[data-dsh-fairy-visual] [data-slot="conversation"] :where([aria-selected="true"],[aria-current="page"]) *{color:#101010!important}
+html[data-dsh-fairy-visual] [data-slot="conversation"] a{color:#fcdd00!important}
 `;
