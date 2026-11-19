@@ -76,7 +76,7 @@ profile 中根级 `- id: fairy` 是合法的用户设置覆盖，不会被误判
 - 动态效果：正常模式保留当前设计；低功耗停止连续呼吸/旋转；减少动态偏好优先。
 - 升级：无法识别的服务或 DOM 会降级，不以安全模式换取“必须完整启动”。
 
-详细边界和已验证的 slot 归属见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
+详细边界和已验证的 slot 归属见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)，最终发布逐项验收结果见 [docs/RELEASE-AUDIT.md](docs/RELEASE-AUDIT.md)。
 
 ## 安全与隐私
 
