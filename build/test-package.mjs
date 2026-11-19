@@ -21,7 +21,7 @@ const required = [
   'lib/index.js', 'lib/client.js', 'lib/diagnostics.js',
   'host/balance.js', 'host/model-balance.js', 'cordis.patch.yml',
   'locale/en.json', 'locale/zh.json', 'icon.svg',
-  'README.md', 'LICENSE', 'NOTICE',
+  'README.md', 'FONT-LICENSES.md', 'LICENSE', 'NOTICE',
   'licenses/Apache-2.0.txt', 'licenses/Fairy-DSH-NOTICE.txt',
 ];
 for (const file of required) assert.ok(existsSync(join(pkg, file)), `missing package file: ${file}`);

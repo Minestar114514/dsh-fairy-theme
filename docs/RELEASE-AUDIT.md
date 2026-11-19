@@ -1,15 +1,15 @@
-# dsh-fairy 1.0.3 发布终审记录
+# dsh-fairy 1.1.0 发布终审记录
 
 终审日期：2026-11-19。结论：**通过，可作为正式单包发布。** 下列限制已明确写入使用文档。
 
 ## 1. 下载包与安装完整性
 
-- 成品：`release/dsh-fairy-1.0.3.tgz`，共 15 个文件。
-- SHA-256：`dff949560be46cb52bd273e0818ed9808c64df052c52280a7f53d85b9d06d753`。
+- 成品：`release/dsh-fairy-1.1.0.tgz`，共 16 个文件。
+- SHA-256：`10808facccf96dd98815c1e1650cb08505433516559505c9b2a2c9b264e0176d`。
 - 包内含 Host、Client、两条本机路由、cordis.patch.yml、en/zh metadata、SVG 图标、README、LICENSE、NOTICE 和 Apache-2.0 上游许可。
 - 在独立空目录执行 npm 安装成功；必需文件缺失数为 0；安装后的 `lib/client.js` 与源码构建 SHA-256 一致。
-- `package.json`：公开包、`private: false`、版本 1.0.3、`MIT AND Apache-2.0`、无运行时 npm 依赖。
-- 旧 1.0.0–1.0.2 试验包已移出发布目录并保留在备份中，避免误下载。
+- `package.json`：公开包、`private: false`、版本 1.1.0、`MIT AND Apache-2.0`、无运行时 npm 依赖。
+- 旧 1.0.0–1.0.3 试验包已移出发布目录并保留在备份中，避免误下载。
 
 ## 2. 自动化与本机验证
 
@@ -66,11 +66,18 @@
 - `/balance-meter` 与 `/model-balance` 非回环请求返回 403；仍不得把 DSH Web 服务暴露到公网或不可信网络。
 - 快照与每日用量仅写入当前 `DSH_HOME`；旧工作区镜像需显式环境变量启用。
 
-## 8. 已知限制
+## 8. 全局字体适配
 
-- Bahnschrift 使用 Windows 系统字体；Noto Sans SC 缺失时回退，非 Windows 或其他字体环境可能有字宽差异。
+- 全局界面文字优先使用本机 `inpin hongmengti` / `印品鸿蒙体`，覆盖品牌、HDD 控制、侧栏、设置、标题和正文。
+- 未安装时回退 Source Han Sans SC / Noto Sans SC，再回退系统无衬线；`pre` / `code` / `kbd` / `samp` 及其子元素保持等宽。
+- 公开包共 16 个文件，包含 FONT-LICENSES.md；TTF / OTF / TTC 字体二进制数量为 0，无私有字体路径。
+- 本机安装后，新启动 Chromium 返回 `INPIN_FONT_AVAILABLE=true`；副标题、常用中文与标点 cmap 检查无缺字。
+
+## 9. 已知限制
+
+- 未安装印品鸿蒙体时使用回退字体，字宽和换行可能不同；D40 细体未包含在本次适配中。
 - 浅色主题下全部第三方页面、折叠侧栏、Better Sidebar 底部工作台、Pojia badge 的最终像素位置仍应由使用者在目标组合中目视确认。
 - 未来 DSH DOM、哈希类名、slot 服务或其他插件升级可能改变布局；兼容层目标是功能降级而不是启动失败。
 - 不使用另一套全局主题同时覆盖相同 DSW 变量。
 
-回滚点：`fairy-pre-final-audit-20261119`。用户指定早期回滚点：`1`。
+回滚点：`fairy-pre-final-audit-20261119`。用户指定回滚点：`1`、`2`、`3`。

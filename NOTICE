@@ -14,5 +14,6 @@ This distribution contains modified and unmodified Fairy-DSH upstream code:
 The package icon is an original simple SVG eye created for this bundle; it does
 not embed official game artwork. Fairy, DSH, DeepSeek, Zenless Zone Zero, and
 related names or marks remain the property of their respective owners. No
-official game assets, private world data, credentials, or user corpora are
-included in this distribution.
+official game assets, private world data, credentials, user corpora, or font
+files are included in this distribution. Optional inpin hongmengti is a
+user-supplied, non-commercial font from 字体视界; see FONT-LICENSES.md.

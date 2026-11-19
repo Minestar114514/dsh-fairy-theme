@@ -62,6 +62,8 @@ for (const service of expectedInject) {
 if (!source.includes('transition.mode.capture') || !source.includes('capturedFrame')) throw new Error('original HDD glitch transition must be preserved');
 if (source.includes('this.frameAnimation = frame.animate(shakeFrames')) throw new Error('whole-frame shake must stay removed');
 if (source.includes('reportFairyModeTrace') || source.includes('__fairy_toggle')) throw new Error('temporary transition diagnostics leaked into release');
+if (!source.includes('dsh-fairy-font-style') || !source.includes('"inpin hongmengti"')) throw new Error('global inpin font stack missing');
+if (!source.includes('--dsw-font-family-monospace')) throw new Error('monospace code font fallback missing');
 if (!source.includes('const stateSources = [...new Set([frame, ...frame.querySelectorAll(stateSelector)])];')) throw new Error('scoped snapshot state sync missing');
 if (source.includes('target.scrollTop = source.scrollTop') || source.includes('target.scrollLeft = source.scrollLeft')) throw new Error('forced scroll layout returned to snapshot capture');
 if (!source.includes('const applyLocal = () => {') || !source.includes('resolve(persist())')) throw new Error('optimistic local settings path missing');

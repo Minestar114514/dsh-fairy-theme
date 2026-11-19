@@ -39,7 +39,7 @@ const suite = join(here, '..');
 const PRISTINE = join(suite, 'vendor', 'fairy-visual-client.js');
 const TARGET = join(suite, 'packages', 'dsh-fairy-visual', 'lib', 'client.js');
 
-export const COMPAT_VERSION = 6;
+export const COMPAT_VERSION = 7;
 
 const COMPAT = String.raw`
 		// ── dsh-fairy runtime-adaptive compatibility layer (compat v${COMPAT_VERSION}) ──
@@ -157,6 +157,28 @@ const COMPAT = String.raw`
 					'html[data-dsh-fairy-visual] .q3S7JG_main img{display:block!important;margin:0!important;align-self:center!important;object-fit:contain!important;vertical-align:middle!important}',
 					'html[data-dsh-fairy-visual] .q3S7JG_main>span{display:inline-flex!important;align-items:center!important;line-height:1!important}',
 					'html[data-dsh-fairy-visual] .q3S7JG_main svg{display:block!important;align-self:center!important}',
+				].join('\n');
+				(document.head || document.documentElement).appendChild(el);
+			} catch (error) { void error; }
+		}
+
+		function installFairyFontStyles() {
+			try {
+				let el = document.getElementById('dsh-fairy-font-style');
+				if (el === null) {
+					el = document.createElement('style');
+					el.id = 'dsh-fairy-font-style';
+					el.setAttribute('data-plugin', 'dsh-fairy-visual');
+				}
+				const STACK = '"inpin hongmengti","印品鸿蒙体","Source Han Sans SC","Noto Sans SC","Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+				el.textContent = [
+					// Global interface text uses the locally installed inpin hongmengti.
+					// No font file or local path is bundled; non-commercial user-supplied
+					// fonts stay on the user's machine and degrade to Source Han Sans.
+					'html[data-dsh-fairy-visual] body,html[data-dsh-fairy-visual] body :where(:not(pre):not(code):not(kbd):not(samp)){font-family:' + STACK + '!important}',
+					// Keep code, tool output and numeric program text aligned. Their
+					// descendants must be reset too because syntax highlighting adds spans.
+					'html[data-dsh-fairy-visual] :where(pre,code,kbd,samp),html[data-dsh-fairy-visual] :where(pre,code,kbd,samp) *{font-family:var(--dsw-font-family-monospace,"Cascadia Code",Consolas,monospace)!important}',
 				].join('\n');
 				(document.head || document.documentElement).appendChild(el);
 			} catch (error) { void error; }
@@ -478,7 +500,7 @@ function transform(source) {
   //    alongside the bundle's own stylesheet injection.
   const styleCall = /(\n\t+injectStyles\(\);)/;
   if (!styleCall.test(c)) fail('injectStyles() call site not found');
-  c = c.replace(styleCall, (match) => `${match}\n\t\t\t\ttry { installFairyHddCssOverrides(); } catch (overrideError) { void overrideError; }\n\t\t\t\ttry { installFairyHeroBrandStyles(); } catch (overrideError2) { void overrideError2; }`);
+  c = c.replace(styleCall, (match) => `${match}\n\t\t\t\ttry { installFairyHddCssOverrides(); } catch (overrideError) { void overrideError; }\n\t\t\t\ttry { installFairyFontStyles(); } catch (fontError) { void fontError; }\n\t\t\t\ttry { installFairyHeroBrandStyles(); } catch (overrideError2) { void overrideError2; }`);
 
   // 4) Declare every service the adaptive path touches. "remote" is the service,
   //    "remote.settings" the namespace on it: BOTH are required by 0.2.x.
@@ -590,6 +612,8 @@ function transform(source) {
     ['transition avoids forced scroll layout', !c.includes('target.scrollTop = source.scrollTop') && !c.includes('target.scrollLeft = source.scrollLeft')],
     ['whole-frame shake removed', !c.includes('this.frameAnimation = frame.animate(shakeFrames')],
     ['temporary diagnostics absent', !c.includes('reportFairyModeTrace') && !c.includes('__fairy_toggle')],
+    ['global inpin font stack', c.includes('dsh-fairy-font-style') && c.includes('"inpin hongmengti"')],
+    ['code font remains monospace', c.includes('--dsw-font-family-monospace')],
     ['native experiment absent', !c.includes('transition.mode.native') && !c.includes('data-dsh-fairy-mode-transition')],
     ['idempotent root mode attributes', c.includes('root.getAttribute(name) !== next') && c.includes('root.hasAttribute(name)')],
     ['guarded apply exported', c.includes('apply: __fairyGuardedApply')],

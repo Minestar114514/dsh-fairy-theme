@@ -7491,6 +7491,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				const lifecycle = claimSingleton(document, "stage-host", createLifecycleScope("stage-host"));
 				injectStyles();
 				try { installFairyHddCssOverrides(); } catch (overrideError) { void overrideError; }
+				try { installFairyFontStyles(); } catch (fontError) { void fontError; }
 				try { installFairyHeroBrandStyles(); } catch (overrideError2) { void overrideError2; }
 				lifecycle.add(semanticMarkersManager.install(), "stage-host:semantic-markers");
 				lifecycle.add(mountComposerDock(controller), "stage-host:composer-dock");
@@ -7842,9 +7843,9 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			});
 		}
 		
-		// ── dsh-fairy runtime-adaptive compatibility layer (compat v6) ──
+		// ── dsh-fairy runtime-adaptive compatibility layer (compat v7) ──
 		// Every probe below degrades instead of throwing: see build/compat-client.mjs.
-		const FAIRY_COMPAT_VERSION = 6;
+		const FAIRY_COMPAT_VERSION = 7;
 
 		function fairyLog(level, message, error) {
 			try {
@@ -7957,6 +7958,28 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					'html[data-dsh-fairy-visual] .q3S7JG_main img{display:block!important;margin:0!important;align-self:center!important;object-fit:contain!important;vertical-align:middle!important}',
 					'html[data-dsh-fairy-visual] .q3S7JG_main>span{display:inline-flex!important;align-items:center!important;line-height:1!important}',
 					'html[data-dsh-fairy-visual] .q3S7JG_main svg{display:block!important;align-self:center!important}',
+				].join('\n');
+				(document.head || document.documentElement).appendChild(el);
+			} catch (error) { void error; }
+		}
+
+		function installFairyFontStyles() {
+			try {
+				let el = document.getElementById('dsh-fairy-font-style');
+				if (el === null) {
+					el = document.createElement('style');
+					el.id = 'dsh-fairy-font-style';
+					el.setAttribute('data-plugin', 'dsh-fairy-visual');
+				}
+				const STACK = '"inpin hongmengti","印品鸿蒙体","Source Han Sans SC","Noto Sans SC","Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+				el.textContent = [
+					// Global interface text uses the locally installed inpin hongmengti.
+					// No font file or local path is bundled; non-commercial user-supplied
+					// fonts stay on the user's machine and degrade to Source Han Sans.
+					'html[data-dsh-fairy-visual] body,html[data-dsh-fairy-visual] body :where(:not(pre):not(code):not(kbd):not(samp)){font-family:' + STACK + '!important}',
+					// Keep code, tool output and numeric program text aligned. Their
+					// descendants must be reset too because syntax highlighting adds spans.
+					'html[data-dsh-fairy-visual] :where(pre,code,kbd,samp),html[data-dsh-fairy-visual] :where(pre,code,kbd,samp) *{font-family:var(--dsw-font-family-monospace,"Cascadia Code",Consolas,monospace)!important}',
 				].join('\n');
 				(document.head || document.documentElement).appendChild(el);
 			} catch (error) { void error; }

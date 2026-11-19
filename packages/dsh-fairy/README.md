@@ -6,9 +6,10 @@
 
 - HDD 深色 / 日间主题，统一 DSH 原生页面和第三方插件使用的主题变量。
 - 新会话 Fairy 眼睛、`Fairy` 字标与中文副标题；正常模式包含呼吸、眨眼、旋转和圆形涟漪。
+- 全局界面文字优先使用本机印品鸿蒙体，未安装时回退思源黑体 / Noto Sans SC；代码与工具输出保持等宽字体。
 - 低功耗模式保留眨眼与每 4 秒涟漪，停止连续呼吸和旋转；系统 `prefers-reduced-motion` 会关闭动画。
 - 可隐藏的会话响应式 mascot、HDD 输入坞、侧栏/历史区/滚动条与转场。
-- 完整 HDD 故障切片、彩色条和色彩闪烁；1.0.3 仅取消整屏抖动。快照不读取真实滚动位置，因此惰性快照可能从滚动起点显示，但真实页面滚动不受影响。
+- 完整 HDD 故障切片、彩色条和色彩闪烁；1.1.0 仅取消整屏抖动。快照不读取真实滚动位置，因此惰性快照可能从滚动起点显示，但真实页面滚动不受影响。
 - 顶栏 HDD 开关、明暗切换、会话统计。
 - 设置页：HDD 开关、日间模式、mascot 显示、低功耗、身份（铃 / 哲 / 自定义）与家庭成员字段。
 - mascot 缩放 `0.55–1`、速度 `0.7 / 1 / 1.5`、输入坞高度 `132–420` 通过现有控制项持久化。
@@ -26,15 +27,15 @@
 1. 下载 Release 中的 `dsh-fairy-<version>.tgz` 与对应 `.sha256`。先在 PowerShell 核对哈希（路径换成实际下载位置）：
 
    ```powershell
-   Get-FileHash 'C:\path\to\dsh-fairy-1.0.3.tgz' -Algorithm SHA256
-   Get-Content 'C:\path\to\dsh-fairy-1.0.3.tgz.sha256'
+   Get-FileHash 'C:\path\to\dsh-fairy-1.1.0.tgz' -Algorithm SHA256
+   Get-Content 'C:\path\to\dsh-fairy-1.1.0.tgz.sha256'
    ```
 
    两处 SHA-256 必须一致。
 2. 在 DSH 中让代理执行（路径换成实际绝对路径）：
 
    ```text
-   plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-fairy-1.0.3.tgz" })
+   plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-fairy-1.1.0.tgz" })
    ```
 
    若当前版本提供图形化“安装 Bundle / 从磁盘安装”，也可直接选择该 tarball。
@@ -65,7 +66,7 @@ Fairy 只注册自己的 slot id，不替换其他插件的设置页、侧栏入
 
 ## 字体与还原度
 
-Windows 使用系统 Bahnschrift 显示英文品牌；中文副标题优先 Noto Sans SC，未安装时回退到 Microsoft YaHei / 系统无衬线。Bahnschrift 不随包分发；其他平台会采用回退字体，因此可能存在细微字宽差异。
+全局界面文字优先使用本机 `inpin hongmengti` / `印品鸿蒙体`，回退 `Source Han Sans SC` / `Noto Sans SC`，再回退 `Microsoft YaHei` / `PingFang SC` / `system-ui`。字体不随包分发；未安装时使用回退字体，字宽和换行可能不同。代码块、工具输出和等宽内容不切换字体。来源与非商用限制详见 [FONT-LICENSES.md](FONT-LICENSES.md)。
 
 ## 卸载或回退
 

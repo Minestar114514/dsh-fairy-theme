@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 — 2026-11-19
+
+### 全局字体适配
+
+- 所有界面文字优先使用本机 `inpin hongmengti` / `印品鸿蒙体`：新会话品牌、HDD 控制、侧栏、设置、标题和正文。
+- 回退顺序为 `Source Han Sans SC` / `Noto Sans SC` → `Microsoft YaHei` / `PingFang SC` → `system-ui`。
+- `pre` / `code` / `kbd` / `samp` 及其子元素继续使用等宽字体，避免代码与工具输出错位。
+- 字体文件不随插件分发，也不保存任何本机字体路径；非商用用户自备字体，安装后自动生效。
+- 新增 FONT-LICENSES.md，记录字体来源、许可与回退规则。
+
 ## 1.0.3 — 2026-11-19
 
 ### 最终发布终审
