@@ -6490,22 +6490,20 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				clonedElementLists.set(clone, pruneOffscreenSubtrees(sourceElements, cloneElements));
 				return clone;
 			}
+
 			class ModeTransition {
 				constructor() {
 					_defineProperty(this, "cleanup", () => {
 						if (this.cleanupTimer !== null) clearTimeout(this.cleanupTimer);
 						this.cleanupTimer = null;
-						this.frameAnimation?.cancel?.();
-						this.frameAnimation = null;
-						if (this.sliceFrame !== null) cancelAnimationFrame(this.sliceFrame);
-						this.sliceFrame = null;
+						this.animation?.cancel?.();
+						this.animation = null;
 						this.overlay?.remove();
 						this.overlay = null;
 					});
 					this.overlay = null;
 					this.cleanupTimer = null;
-					this.frameAnimation = null;
-					this.sliceFrame = null;
+					this.animation = null;
 				}
 				resolveFrame() {
 					const frame = rootSlot(document)?.firstElementChild || null;
@@ -6519,101 +6517,31 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				trigger() {
 					const startedAt = diagnostics.start();
 					if (!document.body || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-					const frame = this.resolveFrame();
-					if (!frame || typeof frame.animate !== "function") return;
 					this.cleanup();
-					const duration = 720;
 					const overlay = document.createElement("div");
 					overlay.className = "dsh-hdd-mode-transition";
 					overlay.setAttribute("data-from-mode", document.documentElement.getAttribute(modeAttr) || "normal");
+					overlay.setAttribute("data-dsh-transition-layer", "background");
 					overlay.setAttribute("aria-hidden", "true");
+					overlay.style.cssText = "position:absolute;inset:0;pointer-events:none;background:" + getComputedStyle(document.body).backgroundColor + ";";
 					ensureFairyContainer().appendChild(overlay);
 					this.overlay = overlay;
-					const oldBackground = getComputedStyle(document.body).backgroundColor;
-					const random = (min, max) => min + Math.random() * (max - min);
-					const band = () => {
-						const top = random(0, 82);
-						const height = random(2, 13);
-						return `polygon(0% ${top.toFixed(1)}%,100% ${top.toFixed(1)}%,100% ${(top + height).toFixed(1)}%,0% ${(top + height).toFixed(1)}%)`;
-					};
-					const shakeFrames = Array.from({ length: 9 }, () => ({ transform: `translate3d(${random(-.35, .35).toFixed(3)}%,${random(-.25, .25).toFixed(3)}%,0)` }));
-					this.frameAnimation = frame.animate(shakeFrames, {
-						duration,
-						easing: "steps(9, jump-start)",
-						fill: "none"
-					});
-					const capturedFrame = this.cloneFrame(frame);
-					const addSlice = (slice, layer) => {
-						layer.setAttribute("data-dsh-transition-layer", "slice");
-						if (firstBar) overlay.insertBefore(layer, firstBar);
-						else overlay.appendChild(layer);
-						const keyframes = Array.from({ length: 8 }, (_, index) => {
-							if (index === 7 || Math.random() > .5) return { opacity: 0 };
-							return {
-								opacity: 1,
-								clipPath: band(),
-								transform: `translate3d(${random(-8, 8).toFixed(2)}%,0,0)`
-							};
-						});
-						layer.animate(keyframes, {
-							duration,
-							easing: "steps(8, jump-start)",
-							fill: "forwards"
-						});
-					};
-					let firstBar = null;
-					addSlice(0, capturedFrame);
-					const addDeferredSlices = () => {
-						this.sliceFrame = null;
-						if (this.overlay !== overlay) return;
-						for (let slice = 1; slice < 3; slice += 1) addSlice(slice, this.cloneFrame(capturedFrame));
-					};
-					if (typeof requestAnimationFrame === "function") this.sliceFrame = requestAnimationFrame(addDeferredSlices);
-					else addDeferredSlices();
-					const colors = [
-						"#38bdf8",
-						"#ff2bd6",
-						"#ff3b30",
-						"#2bd97c",
-						"#4d7cff",
-						"#f5f7fa",
-						"#ffe94a"
-					];
-					for (let index = 0; index < 4; index += 1) {
-						const bar = document.createElement("div");
-						if (!firstBar) firstBar = bar;
-						bar.setAttribute("data-dsh-transition-layer", "bar");
-						bar.style.top = `${random(0, 88).toFixed(1)}%`;
-						bar.style.left = "-5%";
-						bar.style.width = "110%";
-						bar.style.height = `${random(2, 11).toFixed(1)}%`;
-						bar.style.background = colors[Math.floor(Math.random() * colors.length)];
-						overlay.appendChild(bar);
-						const keyframes = Array.from({ length: 7 }, (_, step) => step === 6 || Math.random() < .25 ? { opacity: 0 } : {
-							opacity: random(.3, .75).toFixed(2),
-							transform: `translate3d(${random(-11, 11).toFixed(1)}%,0,0)`
-						});
-						bar.animate(keyframes, {
-							duration,
-							easing: "steps(7, jump-start)",
-							fill: "forwards"
-						});
-					}
-					const background = document.createElement("div");
-					background.setAttribute("data-dsh-transition-layer", "background");
-					background.style.background = oldBackground;
-					overlay.appendChild(background);
-					const backgroundFrames = Array.from({ length: 9 }, (_, index) => index === 8 ? { opacity: 0 } : {
-						opacity: random(.12, .32).toFixed(2),
-						clipPath: Math.random() < .5 ? band() : "none"
-					});
-					background.animate(backgroundFrames, {
-						duration,
-						easing: "steps(9, jump-start)",
+					this.animation = overlay.animate([
+						{ opacity: 1 },
+						{ opacity: 0 }
+					], {
+						duration: 160,
+						easing: "cubic-bezier(.22,1,.36,1)",
 						fill: "forwards"
 					});
-					this.cleanupTimer = setTimeout(this.cleanup, 470);
-					diagnostics.metric("transition.mode.capture", startedAt, { source_mode: overlay.getAttribute("data-from-mode") });
+					settleVisualTransition(this.animation.finished, "mode fade").finally(() => {
+						if (this.overlay === overlay) this.cleanup();
+					});
+					this.cleanupTimer = setTimeout(this.cleanup, 220);
+					diagnostics.metric("transition.mode.fade", startedAt, {
+						source_mode: overlay.getAttribute("data-from-mode"),
+						implementation: "opacity-only"
+					});
 				}
 				dispose() {
 					this.cleanup();
@@ -7781,9 +7709,9 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			});
 		}
 		
-		// ── dsh-fairy runtime-adaptive compatibility layer (compat v4) ──
+		// ── dsh-fairy runtime-adaptive compatibility layer (compat v5) ──
 		// Every probe below degrades instead of throwing: see build/compat-client.mjs.
-		const FAIRY_COMPAT_VERSION = 4;
+		const FAIRY_COMPAT_VERSION = 5;
 
 		function fairyLog(level, message, error) {
 			try {

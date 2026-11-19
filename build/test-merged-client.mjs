@@ -56,6 +56,13 @@ for (const service of expectedInject) {
   if (!exportsValue.inject.includes(service)) throw new Error(`inject union is missing ${service}`);
 }
 
+// Regression: native <-> HDD must never clone or shake the whole application.
+// The old capture path caused a synchronous layout storm in large plugin trees.
+const modeClass = source.match(/\t\t\tclass ModeTransition \{[\s\S]*?(?=\t\t\tclass SessionTransition \{)/)?.[0] || '';
+const modeTrigger = modeClass.match(/\t\t\t\ttrigger\(\) \{[\s\S]*?(?=\n\t\t\t\tdispose\(\) \{)/)?.[0] || '';
+if (!modeTrigger.includes('transition.mode.fade') || !modeTrigger.includes('duration: 160')) throw new Error('lightweight mode fade missing');
+if (/cloneNode|cloneFrame|shakeFrames|capturedFrame|addSlice|getBoundingClientRect/.test(modeTrigger)) throw new Error('mode trigger still uses expensive full-frame capture');
+
 const slotCalls = [];
 const describeCalls = [];
 const ctx = {

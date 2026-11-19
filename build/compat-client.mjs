@@ -39,7 +39,7 @@ const suite = join(here, '..');
 const PRISTINE = join(suite, 'vendor', 'fairy-visual-client.js');
 const TARGET = join(suite, 'packages', 'dsh-fairy-visual', 'lib', 'client.js');
 
-export const COMPAT_VERSION = 4;
+export const COMPAT_VERSION = 5;
 
 const COMPAT = String.raw`
 		// ── dsh-fairy runtime-adaptive compatibility layer (compat v${COMPAT_VERSION}) ──
@@ -367,6 +367,70 @@ const COMPAT = String.raw`
 
 		`;
 
+// Native UI <-> HDD used to deep-clone the entire application three times and
+// read layout across every scrollable row. Large third-party sidebars and long
+// conversations made that synchronous capture feel like an application freeze.
+// Keep only a compositor-friendly 160ms opacity veil. The class stays in the
+// createVisualTransitions closure so ThemeTransition can still use its fallback.
+const LIGHT_MODE_TRANSITION = String.raw`
+			class ModeTransition {
+				constructor() {
+					_defineProperty(this, "cleanup", () => {
+						if (this.cleanupTimer !== null) clearTimeout(this.cleanupTimer);
+						this.cleanupTimer = null;
+						this.animation?.cancel?.();
+						this.animation = null;
+						this.overlay?.remove();
+						this.overlay = null;
+					});
+					this.overlay = null;
+					this.cleanupTimer = null;
+					this.animation = null;
+				}
+				resolveFrame() {
+					const frame = rootSlot(document)?.firstElementChild || null;
+					if (!frame) return null;
+					const rect = frame.getBoundingClientRect();
+					return rect.width > 0 && rect.height > 0 ? frame : null;
+				}
+				cloneFrame(frame) {
+					return cloneTransitionFrame(frame);
+				}
+				trigger() {
+					const startedAt = diagnostics.start();
+					if (!document.body || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+					this.cleanup();
+					const overlay = document.createElement("div");
+					overlay.className = "dsh-hdd-mode-transition";
+					overlay.setAttribute("data-from-mode", document.documentElement.getAttribute(modeAttr) || "normal");
+					overlay.setAttribute("data-dsh-transition-layer", "background");
+					overlay.setAttribute("aria-hidden", "true");
+					overlay.style.cssText = "position:absolute;inset:0;pointer-events:none;background:" + getComputedStyle(document.body).backgroundColor + ";";
+					ensureFairyContainer().appendChild(overlay);
+					this.overlay = overlay;
+					this.animation = overlay.animate([
+						{ opacity: 1 },
+						{ opacity: 0 }
+					], {
+						duration: 160,
+						easing: "cubic-bezier(.22,1,.36,1)",
+						fill: "forwards"
+					});
+					settleVisualTransition(this.animation.finished, "mode fade").finally(() => {
+						if (this.overlay === overlay) this.cleanup();
+					});
+					this.cleanupTimer = setTimeout(this.cleanup, 220);
+					diagnostics.metric("transition.mode.fade", startedAt, {
+						source_mode: overlay.getAttribute("data-from-mode"),
+						implementation: "opacity-only"
+					});
+				}
+				dispose() {
+					this.cleanup();
+				}
+			}
+`;
+
 function fail(message) {
   throw new Error(`compat-client: ${message}`);
 }
@@ -435,6 +499,12 @@ function transform(source) {
   });
   if (durations !== 2) fail(`expected 2 transition durations, replaced ${durations}`);
 
+  // 6b) Replace only the native<->HDD mode transition. Session transitions keep
+  // their existing authored effect; ThemeTransition retains the frame fallback.
+  const modeClassRe = /\t\t\tclass ModeTransition \{[\s\S]*?(?=\t\t\tclass SessionTransition \{)/;
+  if (!modeClassRe.test(c)) fail('ModeTransition class anchor not found');
+  c = c.replace(modeClassRe, () => LIGHT_MODE_TRANSITION);
+
   // 7) New-session hero: claim the public brand-mark slot so the native whale is
   //    replaced by the Fairy mark. This is the only hero change; the rest of the
   //    page (composer, workspace row, headline, theme) is untouched.
@@ -468,6 +538,9 @@ function transform(source) {
     ['shared folded settings scope', c.includes('SETTINGS_NAMESPACE === IDENTITY_SETTINGS_NAMESPACE ? settings')],
     ['rebind observer installed', c.includes('watchFairySessionBinding(controller)')],
     ['rebind observer disposable', c.includes('cancelAnimationFrame(frame)') && c.includes('childList: true')],
+    ['lightweight mode transition', c.includes('transition.mode.fade') && c.includes('implementation: "opacity-only"')],
+    ['mode transition has no snapshot slices', !/capturedFrame|addSlice|shakeFrames/.test(c.match(/\t\t\tclass ModeTransition \{[\s\S]*?(?=\t\t\tclass SessionTransition \{)/)?.[0] || '')],
+    ['session transition preserved', c.includes('transition.session.capture')],
     ['guarded apply exported', c.includes('apply: __fairyGuardedApply')],
     ['compat version marker', c.includes(`const FAIRY_COMPAT_VERSION = ${COMPAT_VERSION};`)],
     ['inert settings fallback', c.includes('feature degrades to defaults')],
