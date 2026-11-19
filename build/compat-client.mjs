@@ -31,6 +31,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FAIRY_ZZZ_CSS } from './zzz-theme.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const suite = join(here, '..');
@@ -39,7 +40,7 @@ const suite = join(here, '..');
 const PRISTINE = join(suite, 'vendor', 'fairy-visual-client.js');
 const TARGET = join(suite, 'packages', 'dsh-fairy-visual', 'lib', 'client.js');
 
-export const COMPAT_VERSION = 8;
+export const COMPAT_VERSION = 9;
 
 const COMPAT = String.raw`
 		// ── dsh-fairy runtime-adaptive compatibility layer (compat v${COMPAT_VERSION}) ──
@@ -184,6 +185,19 @@ const COMPAT = String.raw`
 					// descendants must be reset too because syntax highlighting adds spans.
 					'html[data-dsh-fairy-visual] :where(pre,code,kbd,samp),html[data-dsh-fairy-visual] :where(pre,code,kbd,samp) *{font-family:var(--dsw-font-family-monospace,"Cascadia Code",Consolas,monospace)!important;font-weight:400!important;font-synthesis:none}',
 				].join('\n');
+				(document.head || document.documentElement).appendChild(el);
+			} catch (error) { void error; }
+		}
+
+		function installFairyZzzStyles() {
+			try {
+				let el = document.getElementById('dsh-fairy-zzz-style');
+				if (el === null) {
+					el = document.createElement('style');
+					el.id = 'dsh-fairy-zzz-style';
+					el.setAttribute('data-plugin', 'dsh-fairy-visual');
+				}
+				el.textContent = ${JSON.stringify(FAIRY_ZZZ_CSS)};
 				(document.head || document.documentElement).appendChild(el);
 			} catch (error) { void error; }
 		}
@@ -504,7 +518,7 @@ function transform(source) {
   //    alongside the bundle's own stylesheet injection.
   const styleCall = /(\n\t+injectStyles\(\);)/;
   if (!styleCall.test(c)) fail('injectStyles() call site not found');
-  c = c.replace(styleCall, (match) => `${match}\n\t\t\t\ttry { installFairyHddCssOverrides(); } catch (overrideError) { void overrideError; }\n\t\t\t\ttry { installFairyFontStyles(); } catch (fontError) { void fontError; }\n\t\t\t\ttry { installFairyHeroBrandStyles(); } catch (overrideError2) { void overrideError2; }`);
+  c = c.replace(styleCall, (match) => `${match}\n\t\t\t\ttry { installFairyHddCssOverrides(); } catch (overrideError) { void overrideError; }\n\t\t\t\ttry { installFairyFontStyles(); } catch (fontError) { void fontError; }\n\t\t\t\ttry { installFairyZzzStyles(); } catch (zzzError) { void zzzError; }\n\t\t\t\ttry { installFairyHeroBrandStyles(); } catch (overrideError2) { void overrideError2; }`);
 
   // 4) Declare every service the adaptive path touches. "remote" is the service,
   //    "remote.settings" the namespace on it: BOTH are required by 0.2.x.
@@ -619,6 +633,8 @@ function transform(source) {
     ['global inpin font stack', c.includes('dsh-fairy-font-style') && c.includes('"inpin hongmengti"')],
     ['code font remains monospace', c.includes('--dsw-font-family-monospace')],
     ['font weight hierarchy', c.includes('font-weight:400!important') && c.includes('font-weight:500!important') && c.includes('font-synthesis:none')],
+    ['static ZZZ skin installed', c.includes('dsh-fairy-zzz-style') && c.includes('--dsh-zzz-plate')],
+    ['composer and overlay restored', c.includes('Restore the entire original composer token surface') && c.includes('bottom-right character')],
     ['native experiment absent', !c.includes('transition.mode.native') && !c.includes('data-dsh-fairy-mode-transition')],
     ['idempotent root mode attributes', c.includes('root.getAttribute(name) !== next') && c.includes('root.hasAttribute(name)')],
     ['guarded apply exported', c.includes('apply: __fairyGuardedApply')],

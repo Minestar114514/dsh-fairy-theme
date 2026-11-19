@@ -28,6 +28,11 @@ for (const file of required) assert.ok(existsSync(join(pkg, file)), `missing pac
 for (const file of ['fairy-visual-client.js', 'dsh-balance-meter-client.js', 'client-diagnostics.cjs']) {
   assert.ok(existsSync(join(suite, 'vendor', file)), `missing vendored build input: ${file}`);
 }
+assert.ok(existsSync(join(suite, 'build', 'zzz-theme.mjs')), 'missing static ZZZ skin source');
+const zzzSource = readFileSync(join(suite, 'build', 'zzz-theme.mjs'), 'utf8');
+assert.doesNotMatch(zzzSource, /requestAnimationFrame\s*\(|getContext\s*\(|OffscreenCanvas|addEventListener\s*\(\s*['"](?:mouse|pointer)move/, 'static ZZZ skin must not add dynamic background code');
+assert.ok(zzzSource.includes('--dsw-specific-menu:#f7f5ee'), 'light menu must keep a light surface');
+assert.ok(zzzSource.includes('--dsh-sidebar-board-color:#e6e2d6'), 'light sidebar palette missing');
 
 const runtimeFiles = [
   'package.json', 'cordis.patch.yml', 'lib/index.js', 'lib/client.js',
