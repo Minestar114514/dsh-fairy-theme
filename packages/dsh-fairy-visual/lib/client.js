@@ -6572,12 +6572,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						const height = random(2, 13);
 						return `polygon(0% ${top.toFixed(1)}%,100% ${top.toFixed(1)}%,100% ${(top + height).toFixed(1)}%,0% ${(top + height).toFixed(1)}%)`;
 					};
-					const shakeFrames = Array.from({ length: 9 }, () => ({ transform: `translate3d(${random(-.35, .35).toFixed(3)}%,${random(-.25, .25).toFixed(3)}%,0)` }));
-					this.frameAnimation = frame.animate(shakeFrames, {
-						duration,
-						easing: "steps(9, jump-start)",
-						fill: "none"
-					});
+
 					reportFairyModeTrace("capture-start");
 					const capturedFrame = this.cloneFrame(frame);
 					reportFairyModeTrace("captured", { elapsedMs: Math.round(diagnostics.start() - startedAt) });

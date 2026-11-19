@@ -602,6 +602,12 @@ function transform(source) {
   });
   if (durations !== 2) fail(`expected 2 transition durations, replaced ${durations}`);
 
+  // Keep the complete rollback-1 glitch layers but remove only the whole-frame
+  // shake. Slices, colored bars, opacity flicker and hue shifts stay untouched.
+  const shakeRe = /\t{5}const shakeFrames = Array\.from\([\s\S]*?\n\t{5}\}\);/;
+  if (!shakeRe.test(c)) fail('whole-frame shake block not found');
+  c = c.replace(shakeRe, '');
+
   // 7) New-session hero: claim the public brand-mark slot so the native whale is
   //    replaced by the Fairy mark. This is the only hero change; the rest of the
   //    page (composer, workspace row, headline, theme) is untouched.
@@ -641,6 +647,7 @@ function transform(source) {
     ['offscreen layout reads removed', !c.includes('clonedElementLists.set(clone, pruneOffscreenSubtrees')],
     ['scoped transition state sync', c.includes('const stateSources = [...new Set([frame, ...frame.querySelectorAll(stateSelector)])];')],
     ['transition avoids forced scroll layout', !c.includes('target.scrollTop = source.scrollTop') && !c.includes('target.scrollLeft = source.scrollLeft')],
+    ['whole-frame shake removed without touching slices', !c.includes('this.frameAnimation = frame.animate(shakeFrames') && c.includes('addSlice(0, capturedFrame)')],
     ['idempotent root mode attributes', c.includes('root.getAttribute(name) !== next') && c.includes('root.hasAttribute(name)')],
     ['guarded apply exported', c.includes('apply: __fairyGuardedApply')],
     ['compat version marker', c.includes(`const FAIRY_COMPAT_VERSION = ${COMPAT_VERSION};`)],
