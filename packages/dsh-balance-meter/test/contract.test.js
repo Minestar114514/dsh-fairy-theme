@@ -8,7 +8,7 @@ const client = await readFile(new URL('../lib/client.js', import.meta.url), 'utf
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 // Canonical contracts copy in this repo (the old path was the Fairy checkout's
 // sibling `fairy-contracts/`, which does not exist beside the packaged suite).
-const canonicalClientDiagnostics = await readFile(new URL('../../../vendor/client-diagnostics.cjs', import.meta.url), 'utf8');
+const canonicalClientDiagnostics = (await readFile(new URL('../../../vendor/client-diagnostics.cjs', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 
 function embeddedClientDiagnostics(value) {
   const begin = '// DSH_FAIRY_CLIENT_DIAGNOSTICS_BEGIN\n';
