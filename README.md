@@ -1,121 +1,97 @@
-# fairy-suite — Fairy 视觉主题（单包 DSH 插件）
+# Fairy Suite for DSH
 
-把「改界面」的东西从**手工塞文件 + 文本补丁**改成了 **1 个标准 DSH 插件包 `dsh-fairy`**，
-用 DSH 自己的 `plugin_manager install_bundle` 安装，登记在 desktop profile 的
-`package.json`（`dsh.profile.bundles` + `link:` 依赖）里。
+`dsh-fairy` 的可复现源码与发布工程。对使用者只交付 **一个 Bundle**：Fairy/HDD 视觉、眼睛与新会话品牌、全部现有开关和身份设置、侧栏余额卡、可选渠道余额采集。
 
-DSH 升级后：
+> 当前发布版本：`dsh-fairy` 1.0.0。已实测环境：Windows 11、DSH Desktop 2.0.18、Harness `0.2.1-rc.2`。
 
-- profile 被 pnpm 重装/迁移时，这个包会**按 `link:` 依赖自动装回来**；
-- 客户端 bundle 内置**运行时自适应兼容层**，DSH 改 API 时是**按部分降级**（页面照常启动），
-  不再是 `renderer boot failed` → 安全模式；
-- 一条 `node build/verify.mjs` 就知道是构建坏了、profile 没接上、还是运行时变了。
+## 使用者安装
 
-## 装的是什么：1 个包 = 1 条插件记录
+从 GitHub Release 下载 `dsh-fairy-1.0.0.tgz` 和 SHA-256 文件，然后在 DSH 中执行：
 
-| 之前（4 包 4 条） | 现在（单包 1 条） |
-| --- | --- |
-| `dsh-fairy-visual`：主视觉 + `fairy-visual` 命名空间 | 合并进 `dsh-fairy` 的 visual 部分 |
-| `dsh-fairy-identity`：`fairy-identity` 命名空间 | 字段合并进同一个 `fairy` 命名空间 |
-| `dsh-balance-meter`：余额卡 + `/balance-meter` | 合并进 `dsh-fairy` 的 balance 部分 |
-| `dsh-model-balance`：模型额度采集 + `/model-balance` | 合并进 `dsh-fairy` 的 collector 部分 |
+```text
+plugin_manager({ action: "install_bundle", target: "<tarball 的绝对路径>" })
+```
 
-关键约束：**DSH 的客户端模块是按包扫描的**（`dsh.client` + `exports["./client"]`），
-一个包只能有 1 个客户端模块。所以 `build/merge-bundles.mjs` 把三个客户端 bundle
-（同一种 `__ModuleLoader__.load({id, factory})` 结构）合成为 1 个模块 `dsh-fairy`：
-每个部分在独立作用域里求值，`apply` 里逐个 `try/catch` 调用，一个坏了不影响另外两个。
-设置命名空间从 `fairy-visual` / `fairy-identity` 折叠成 `fairy`（行 id = 命名空间）。
+或使用该 DSH 版本提供的图形化 Bundle 本地安装入口。安装后完全退出并重启 DSH Desktop。详细的界面、默认值、隐私和共存说明见 [packages/dsh-fairy/README.md](packages/dsh-fairy/README.md)。
 
-## 目录
+**只安装 `dsh-fairy`。不要再启用四个旧包。**
+
+## 发布内容
 
 | 路径 | 作用 |
 | --- | --- |
-| `packages/dsh-fairy/` | **唯一在用的包**：`lib/index.js`(宿主) + `lib/client.js`(合并客户端) + `host/balance.js` + `host/model-balance.js` + `cordis.patch.yml` |
-| `packages/dsh-fairy-visual/` | 源包 A：上游视觉 bundle + 兼容层构建产物（被 merge 消费） |
-| `packages/dsh-balance-meter/` | 源包 B：余额卡（被 merge 消费），含 `电量/电费/时段` 定制 |
-| `packages/dsh-model-balance/` | 源包 C：模型额度采集（被 merge 消费，无 UI） |
-| `packages/dsh-fairy-identity/` | 源包 D：身份设置命名空间（字段已并入 `dsh-fairy`，保留作参考/回退） |
-| `build/compat-client.mjs` | 从 pristine 上游 bundle 生成视觉产物（注入运行时兼容层，幂等） |
-| `build/patch-balance.mjs` | 从 staged pristine 生成余额卡产物（电量/电费/时段） |
-| `build/merge-bundles.mjs` | 把三个客户端产物合成 `dsh-fairy/lib/client.js` |
-| `build/test-merged-client.mjs` | 合并产物冒烟测试（假 ctx 跑 apply，断言三部分都挂上） |
-| `build/verify.mjs` | 体检：构建/产物标记/包清单/profile 接线/运行时基线（`--build` 先全量重建） |
-| `build/post-restart-check.mjs` | 重启后体检：读宿主+渲染器日志判断健康/降级（`--record` 记新基线） |
-| `../backup/20261019-port/fairy-visual-client.js` | 视觉客户端 pristine 源（上游原始产物，**不要改**） |
-| `../staged-plugins/dsh-balance-meter/lib/client.js` | 余额卡客户端 pristine 源 |
+| `packages/dsh-fairy/` | 唯一公开发布的完整单包，含宿主、客户端、patch、locale、图标、文档与许可证 |
+| `packages/dsh-fairy-visual/` | 内部构建输入 A：视觉客户端生成物；不是发布包 |
+| `packages/dsh-balance-meter/` | 内部构建输入 B：余额卡与契约测试 |
+| `packages/dsh-model-balance/` | 内部构建输入 C：渠道余额采集 |
+| `packages/dsh-fairy-identity/` | 历史参考源；字段已经并入 `fairy` 设置命名空间 |
+| `vendor/` | 干净克隆所需的 pristine 客户端与诊断输入，不再依赖 suite 外目录 |
+| `build/compat-client.mjs` | 运行时适配、hero 品牌、主题/低功耗补齐、共享设置订阅、可取消会话观察器 |
+| `build/patch-balance.mjs` | 电量 / 电费 / 时段定制 |
+| `build/merge-bundles.mjs` | 三个客户端合成一个 `dsh-fairy` 模块，分半隔离失败 |
+| `build/test-merged-client.mjs` | 假 0.2.x context 下验证 5 类 slot 和单一设置订阅 |
+| `build/test-package.mjs` | 公开包文件、默认配置、语法、私人路径与凭据泄漏检查 |
+| `build/verify.mjs` | 一键构建与体检；`--package-only` 不访问本机 profile |
+| `build/pack-release.mjs` | 生成 tarball、SHA-256 与 release manifest |
 
-## 每次 DSH Desktop 更新后（标准流程）
+## 干净克隆构建
+
+只需 Node.js 20+，无需安装 npm 依赖，也无需原始 Fairy-DSH 仓库。
+
+```sh
+npm run build
+npm test
+npm run pack:plugin
+```
+
+产物写入 `release/`：
+
+- `dsh-fairy-1.0.0.tgz`
+- `dsh-fairy-1.0.0.tgz.sha256`
+- `release-manifest.json`
+
+`npm run build` 会完整执行 compat → balance → merge → merged smoke → public package gate。所有路径均相对于本目录解析。
+
+## 本机 DSH 体检
+
+公开构建不假设 DSH 安装位置。需要检查本机 profile / runtime 时：
 
 ```powershell
-# 1) 体检（先看是不是真的变了）
-node D:\runningfile\Fairy-Deploy\fairy-suite\build\verify.mjs
-
-# 2) 需要重建时：全量重建 + 合并冒烟测试 + 体检
-node D:\runningfile\Fairy-Deploy\fairy-suite\build\verify.mjs --build
-
-# 3) 重启 DSH Desktop（关窗 + 托盘退出，或 Fairy-Deploy\restart-port.ps1）
-
-# 4) 重启后自检（读日志判断健康；正常时顺手记下新版本基线）
-node D:\runningfile\Fairy-Deploy\fairy-suite\build\post-restart-check.mjs --record
+$env:DSH_APP_DIR = 'X:\path\to\DSH Desktop\resources\app'
+npm run verify:desktop
+node build/post-restart-check.mjs
 ```
 
-`verify.mjs` 报 `runtime/* WARN` = DSH 版本或 harness 版本变了 → 这次是真升级，
-重点看第 4 步日志里有没有 `duplicate loader entry id` / `failed to import` / `renderer boot failed`。
+也可用 `DSH_PROFILE_DIR` 指定 profile、`DSH_DESKTOP_LOG_DIR` 指定日志目录。`post-restart-check.mjs --record` 将本地版本基线写进已被忽略的 `.local/`。
 
-## 兼容层怎么工作（`build/compat-client.mjs`）
+profile 中根级 `- id: fairy` 是合法的用户设置覆盖，不会被误判为重复 insert。不要手工新增第二个同名 insert。
 
-上游 Fairy 客户端产物是给 DSH 0.1.x 写的，`ctx.settingsScope` 在 0.2.x 已被删除。
-产物里注入的是**探测式**兼容层，不是写死的 API 名：
+## 兼容策略
 
-| 能力 | 探测顺序 | 全失败时 |
-| --- | --- | --- |
-| 设置读写 | `ctx.settingsScope.bind` → `ctx.remote.settings`（认 `{ok,value}` 信封） → 内存空壳 | 用默认值渲染，功能降级 |
-| 当前会话 id | `sessions.list.getSnapshot().current` → DOM `[data-conversation-session]`（优先 `data-phase="active"`） | mascot 停在待机态 |
-| `apply()` | 整体 try/catch | 记 `DSH_FAIRY_LOG` + 页面 `data-dsh-fairy-*` 属性，**不抛错**（不进安全模式） |
-| 合并后的三部分 | 每部分独立 try/catch | 只坏那一部分 |
+- 设置：旧 `ctx.settingsScope` → 0.2.x `remote.settings` → 内存降级；合并后两个旧命名空间共享一个 `fairy` 文档和 revision。
+- 会话：旧 sessions snapshot → DOM 语义标记；观察器只处理会话相关变更，dispose 时取消 RAF / timer。
+- 模块：视觉、余额、渠道采集分别在独立作用域和 `try/catch` 中运行；一个半区失败不拖垮其他界面。
+- UI：只使用 Fairy 自有 slot id；保留 `better-sidebar`、Pojia、MemSearch、our-free-model 等第三方条目。
+- 主题：第三方页面通过 DSH 变量继承 Fairy 配色，不复制或接管第三方组件。
+- 动态效果：正常模式保留当前设计；低功耗停止连续呼吸/旋转；减少动态偏好优先。
+- 升级：无法识别的服务或 DOM 会降级，不以安全模式换取“必须完整启动”。
 
-**唯一仍需构建期决定的**是客户端 `inject` 列表（`["slots","sessions","connection","remote","remote.settings"]`）：
-服务声明是静态的，未来运行时若把这些服务改名/删除，插件会静默不激活（不会崩）。
-届时用 `cordis_inspect` 看 client Service 目录，再改 `build/compat-client.mjs` 的 `injectRe` 与合并脚本的 `inject` 常量。
+详细边界和已验证的 slot 归属见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
 
-## 安装 / 重装
+## 安全与隐私
 
-安装走 DSH 自己的插件管理器（**不要**手写 profile 的 `package.json` / `cordis.patch.yml`，
-也**不要**在 profile 目录里跑 pnpm）：
+不会打包 `.credentials.yaml`、个人快照、用户配置或本机路径。宿主端才读取 DeepSeek 凭据；客户端没有凭据字段。公开包 gate 会扫描开发者路径和疑似密钥。
 
-```text
-plugin_manager(install_bundle, "D:\runningfile\Fairy-Deploy\fairy-suite\packages\dsh-fairy")
-```
+`/balance-meter` 与 `/model-balance` 仅允许 loopback，非回环请求返回 403。仍不要将服务暴露到公网或不可信网络。
 
-- 绝对目录安装 → pnpm 记成 `link:D:/runningfile/...` 并生成 junction；源就在本仓库，
-  改完 `verify.mjs --build` 后页面重载即可，不用重新安装。
-- 安装时 pnpm 会跑一次 `pnpm add`（约 3–70s，取决于 registry 是否超时）。
-- bundle 行与 profile `cordis.patch.yml` 里的手写行**不能共存**（同 id 会报
-  `duplicate loader entry id`）；手写行已于 2026-10-26 移除，备份在 `../backup/20261026-pre-plugin/`。
+## 发布到 GitHub
 
-## 回退到 4 包布局（2026-10-26 起：旧 4 个 bundle 已从 profile 移除）
+本目录可以直接作为独立仓库根目录。仓库地址尚未写入 package metadata；确定仓库后再补 `repository` / `bugs` / `homepage` 即可，不影响构建。
 
-4 个源包仍在仓库里（合并构建的输入），但已**不在 profile 中安装/启用**。
-要回退就重新安装并启用它们，同时停掉单包：
+1. `npm run build && npm test && npm run pack:plugin`。
+2. 提交并打 `v1.0.0` 标签。
+3. 上传 `release/` 中的 tarball、`.sha256` 与 manifest，或推送标签让 `.github/workflows/release.yml` 自动构建并发布。
 
-```text
-plugin_manager(set_bundle, enabled=false, "dsh-fairy")           # 停单包
-plugin_manager(install_bundle, "D:\runningfile\Fairy-Deploy\fairy-suite\packages\dsh-fairy-visual")
-plugin_manager(install_bundle, "D:\runningfile\Fairy-Deploy\fairy-suite\packages\dsh-fairy-identity")
-plugin_manager(install_bundle, "D:\runningfile\Fairy-Deploy\fairy-suite\packages\dsh-balance-meter")
-plugin_manager(install_bundle, "D:\runningfile\Fairy-Deploy\fairy-suite\packages\dsh-model-balance")
-```
+## 许可证
 
-两套不能同时启用：视觉部分会重复注册同一个 slot id。
-注意旧布局用 `fairy-visual` / `fairy-identity` 两个设置命名空间，单包用 `fairy`；
-回退后设置面板里的字段会读旧命名空间的默认值。
-
-## 已知约定
-
-- **不要**改 pristine 源（`backup/20261019-port/fairy-visual-client.js`、
-  `staged-plugins/dsh-balance-meter/lib/client.js`）：一切定制写在 `build/*.mjs` 里。
-- `packages/*/lib/client.js` 都是**生成物**，会被 `--build` 覆盖。
-- `dsh-fairy` 的宿主入口在 `lib/index.js`（与其他包一致）：`package.json` 的 `main`/`exports`
-  都指向那里，改布局时两边要一起改，否则会 `ERR_MODULE_NOT_FOUND`。
-- 主视觉当前是 `mascotVisible: false` + `powerMode: low-power`（上个会话治卡顿留下的），
-  想显示就把 `packages/dsh-fairy/cordis.patch.yml` 里改成 `true`/`normal` 再重建。
+新增定制：MIT。Fairy-DSH 上游：Apache-2.0，保留原 NOTICE。见 [LICENSE](LICENSE)、[NOTICE](NOTICE) 和 [licenses/](licenses/)。

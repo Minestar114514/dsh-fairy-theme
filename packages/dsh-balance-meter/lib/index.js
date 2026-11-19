@@ -312,7 +312,15 @@ export function apply(ctx) {
     ws.effect(() => ws.webServer.register({
       kind: 'exact',
       path: '/balance-meter',
-      handler: async (_req, res) => {
+      handler: async (req, res) => {
+        const remoteAddress = req?.socket?.remoteAddress;
+        if (remoteAddress && !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remoteAddress)) {
+          res.statusCode = 403;
+          res.setHeader('Content-Type', 'application/json');
+          res.setHeader('Cache-Control', 'no-store');
+          res.end(JSON.stringify({ ok: false, error: 'loopback-only' }));
+          return;
+        }
         rollDay();
         const balance = await getBalance();
         if (res.writableEnded || res.destroyed) return;

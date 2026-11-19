@@ -1,0 +1,17 @@
+{
+  "name": "fairy-suite",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reproducible source and release tooling for the single dsh-fairy DSH bundle",
+  "scripts": {
+    "build": "node build/verify.mjs --build --package-only",
+    "test": "node build/test-merged-client.mjs && node build/test-package.mjs && node --test packages/dsh-balance-meter/test/*.test.js",
+    "verify": "node build/verify.mjs --package-only",
+    "verify:desktop": "node build/verify.mjs",
+    "pack:plugin": "node build/pack-release.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,7 +1,7 @@
 # dsh-fairy-visual bundle layer.
 # The row is inserted by the bundle instead of the hand-maintained profile patch,
 # so a DSH update cannot silently drop it (the profile manifest records this
-# package as a dependency, and pnpm reinstalls it from D:\runningfile).
+# package as a dependency, so a package manager can restore it after upgrades).
 #
 # Config values mirror the effective desktop-profile state at packaging time
 # (2026-10-26). Change them here, or from Settings -> "HDD 视觉与 Fairy 身份".

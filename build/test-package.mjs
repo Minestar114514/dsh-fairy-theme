@@ -1,0 +1,56 @@
+// Public-package release gate. This uses only files inside a clean clone.
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const suite = join(here, '..');
+const pkg = join(suite, 'packages', 'dsh-fairy');
+const manifest = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8'));
+
+assert.equal(manifest.name, 'dsh-fairy');
+assert.notEqual(manifest.private, true, 'public package must not be private');
+assert.equal(manifest.license, 'MIT AND Apache-2.0');
+assert.equal(manifest.main, './lib/index.js');
+assert.equal(manifest.exports?.['./client'], './lib/client.js');
+assert.ok(manifest.engines?.dsh, 'declare the tested DSH compatibility range');
+
+const required = [
+  'lib/index.js', 'lib/client.js', 'lib/diagnostics.js',
+  'host/balance.js', 'host/model-balance.js', 'cordis.patch.yml',
+  'locale/en.json', 'locale/zh.json', 'icon.svg',
+  'README.md', 'LICENSE', 'NOTICE',
+  'licenses/Apache-2.0.txt', 'licenses/Fairy-DSH-NOTICE.txt',
+];
+for (const file of required) assert.ok(existsSync(join(pkg, file)), `missing package file: ${file}`);
+for (const file of ['fairy-visual-client.js', 'dsh-balance-meter-client.js', 'client-diagnostics.cjs']) {
+  assert.ok(existsSync(join(suite, 'vendor', file)), `missing vendored build input: ${file}`);
+}
+
+const runtimeFiles = [
+  'package.json', 'cordis.patch.yml', 'lib/index.js', 'lib/client.js',
+  'lib/diagnostics.js', 'host/balance.js', 'host/model-balance.js',
+];
+for (const file of runtimeFiles) {
+  const source = readFileSync(join(pkg, file), 'utf8');
+  assert.doesNotMatch(source, /D:\/runningfile|E:\/deepseek|21051/, `${file} contains a developer-machine path`);
+  assert.doesNotMatch(source, /sk-[A-Za-z0-9]{16,}/, `${file} appears to contain a credential`);
+}
+for (const file of ['lib/index.js', 'lib/diagnostics.js', 'host/balance.js', 'host/model-balance.js']) {
+  execFileSync(process.execPath, ['--check', join(pkg, file)], { stdio: 'ignore' });
+}
+new Function(readFileSync(join(pkg, 'lib/client.js'), 'utf8'));
+
+const patch = readFileSync(join(pkg, 'cordis.patch.yml'), 'utf8');
+for (const setting of ['enabled: true', 'theme: dark', 'mascotVisible: false', 'powerMode: normal', 'composerDockHeight: 132', 'mode: ling']) {
+  assert.ok(patch.includes(setting), `public default missing: ${setting}`);
+}
+const modelHost = readFileSync(join(pkg, 'host/model-balance.js'), 'utf8');
+assert.ok(modelHost.includes("join(DSH_HOME, 'model-balance-snapshot.json')"));
+assert.ok(modelHost.includes('FAIRY_BALANCE_MIRROR_FILE'));
+assert.ok(modelHost.includes('loopback-only'));
+assert.ok(readFileSync(join(pkg, 'host/balance.js'), 'utf8').includes('loopback-only'));
+
+console.log(JSON.stringify({ ok: true, package: manifest.name, version: manifest.version, files: required.length, defaults: 'current-desktop', privatePaths: 0 }, null, 2));

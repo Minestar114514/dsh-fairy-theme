@@ -6911,7 +6911,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					sessionId: void 0
 				};
 				this.lastGoodSettings = this.state.settings;
-				this.listOff = sessions.list.subscribe(() => this.bind());
+				this.listOff = sessions?.list?.subscribe?.(() => this.bind()) || null;
 				this.settingsOff = settings.subscribe(() => {
 					const next = settings.getSnapshot();
 					const normalized = migrateVisualSettings({
@@ -6937,7 +6937,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			}
 			bind() {
 				const id = fairyCurrentSessionId(this.sessions);
-				const next = id == null ? null : this.sessions.binding(id)?.session || null;
+				const next = id == null ? null : this.sessions?.binding?.(id)?.session || null;
 				if (this.hasBoundSession && id !== this.boundSessionId && this.state.settings.enabled) this.sessionTransition.trigger();
 				this.boundSessionId = id;
 				this.hasBoundSession = true;
@@ -7807,9 +7807,9 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			});
 		}
 		
-		// ── dsh-fairy runtime-adaptive compatibility layer (compat v3) ──
+		// ── dsh-fairy runtime-adaptive compatibility layer (compat v4) ──
 		// Every probe below degrades instead of throwing: see build/compat-client.mjs.
-		const FAIRY_COMPAT_VERSION = 3;
+		const FAIRY_COMPAT_VERSION = 4;
 
 		function fairyLog(level, message, error) {
 			try {
@@ -8025,6 +8025,18 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					'.dsh-fairy-hero-brand-copy{display:flex;flex-direction:column;align-items:flex-start;gap:14px}',
 					'.dsh-fairy-hero-brand-title{font-family:"Bahnschrift","Segoe UI Variable Display",system-ui,sans-serif;font-size:44px;font-weight:600;line-height:1;letter-spacing:.14em;color:#eef4fb}',
 					'.dsh-fairy-hero-brand-sub{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-size:14px;font-weight:500;line-height:1;letter-spacing:.14em;color:#8ea6bd}',
+					// Keep the brand legible when the existing light-theme switch is used.
+					// Dark-mode values stay byte-for-byte identical to the approved design.
+					'html[data-dsh-fairy-theme="light"] .dsh-fairy-hero-brand-title{color:#172531}',
+					'html[data-dsh-fairy-theme="light"] .dsh-fairy-hero-brand-sub{color:#526675}',
+					'html[data-dsh-fairy-theme="light"] .dsh-fairy-hero-brand-ripple-wave{stroke:#1688ce}',
+					// Low-power keeps the authored blink + 4s ripple, but stops the five
+					// continuous breathing/spinning timelines. Normal mode is unchanged.
+					'html[data-dsh-fairy-power-mode="low-power"] .dsh-fairy-hero-brand-icon .dsh-fairy-sclera{animation:none!important;transform:scale(.95)}',
+					'html[data-dsh-fairy-power-mode="low-power"] .dsh-fairy-hero-brand-icon .dsh-fairy-layer-three{animation:none!important;transform:scale(.95)}',
+					'html[data-dsh-fairy-power-mode="low-power"] .dsh-fairy-hero-brand-icon .dsh-fairy-layer-two{animation:none!important;transform:scale(.93)}',
+					'html[data-dsh-fairy-power-mode="low-power"] .dsh-fairy-hero-brand-icon .dsh-fairy-layer-one{animation:none!important;transform:scale(.92)}',
+					'html[data-dsh-fairy-power-mode="low-power"] .dsh-fairy-hero-brand-icon .dsh-fairy-corners{animation:none!important}',
 					'@media (max-width:520px){.dsh-fairy-hero-brand{gap:20px}.dsh-fairy-hero-brand-icon{width:88px;height:88px;transform:translateX(-16px)}.dsh-fairy-hero-brand-icon svg{width:88px;height:88px}.dsh-fairy-hero-brand-ripple{width:88px;height:88px}.dsh-fairy-hero-brand-title{font-size:26px;letter-spacing:.1em}.dsh-fairy-hero-brand-sub{font-size:10px;letter-spacing:.18em}}',
 				].join('\n');
 				(document.head || document.documentElement).appendChild(el);
@@ -8059,20 +8071,48 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 
 		function watchFairySessionBinding(controller) {
 			try {
-				let scheduled = false;
+				let disposed = false;
+				let frame = 0;
+				let timer = 0;
 				const schedule = () => {
-					if (scheduled) return;
-					scheduled = true;
-					const run = () => { scheduled = false; try { controller.bind(); } catch (error) { fairyLog('warn', 'session rebind failed', error); } };
-					if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else setTimeout(run, 16);
+					if (disposed || frame || timer) return;
+					const run = () => {
+						frame = 0;
+						timer = 0;
+						if (disposed) return;
+						try { controller.bind(); } catch (error) { fairyLog('warn', 'session rebind failed', error); }
+					};
+					if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(run);
+					else timer = setTimeout(run, 16);
 				};
-				const observer = new MutationObserver(schedule);
+				const observer = new MutationObserver((records) => {
+					// Attribute changes already use the narrow filter below. For child
+					// insertion/removal, react only when a conversation surface is involved;
+					// unrelated plugins updating their own UI must not rebind Fairy.
+					const relevant = records.some((record) => {
+						if (record.type === 'attributes') return true;
+						const nodes = [record.target, ...record.addedNodes, ...record.removedNodes];
+						return nodes.some((node) => node && node.nodeType === 1 && (
+							node.matches?.('[data-conversation-region="chat"],[data-phase],[data-content-phase]')
+							|| node.querySelector?.('[data-conversation-region="chat"][data-conversation-session]')
+						));
+					});
+					if (relevant) schedule();
+				});
 				observer.observe(document.body, {
 					subtree: true,
+					childList: true,
 					attributes: true,
 					attributeFilter: ['data-conversation-session', 'data-phase', 'data-content-phase'],
 				});
-				return () => observer.disconnect();
+				return () => {
+					disposed = true;
+					observer.disconnect();
+					if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+					if (timer) clearTimeout(timer);
+					frame = 0;
+					timer = 0;
+				};
 			} catch (error) {
 				fairyLog('warn', 'session rebind observer unavailable', error);
 				return () => {};
@@ -8093,7 +8133,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		function apply(ctx) {
 			return diagnostics.guard("apply", () => {
 				const settings = createFairySettingsScope(ctx, SETTINGS_NAMESPACE);
-				const identitySettings = createFairySettingsScope(ctx, IDENTITY_SETTINGS_NAMESPACE);
+				const identitySettings = SETTINGS_NAMESPACE === IDENTITY_SETTINGS_NAMESPACE ? settings : createFairySettingsScope(ctx, IDENTITY_SETTINGS_NAMESPACE);
 				syncDocumentMode(settings.getSnapshot());
 				injectStyles();
 				const selectionGuard = createSelectionGuard({ selector: [

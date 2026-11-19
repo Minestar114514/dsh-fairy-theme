@@ -4,10 +4,9 @@
 # `fairy-visual` / `fairy-identity` namespaces into this one document, so the
 # visual fields and the identity fields share one Config schema (below).
 #
-# Values mirror the effective desktop state at packaging time (2026-10-26):
-# the mascot is hidden and the power mode is low-power, which is the config the
-# previous session left behind while investigating sidebar lag. Set
-# mascotVisible: true here to show the mascot again.
+# Public defaults mirror the effective desktop state at packaging time (2026-11-19):
+# dark Fairy UI, hidden sidebar mascot and normal power mode. Every value can be
+# changed from Settings -> "HDD 视觉与 Fairy 身份" without editing this file.
 - insert:
     - id: fairy
       name: 'dsh-fairy'
@@ -19,7 +18,7 @@
         mascotVisible: false
         mascotScale: 1
         mascotAnimationSpeed: 1
-        powerMode: low-power
+        powerMode: normal
         composerDockHeight: 132
         mode: ling
         customName: ''

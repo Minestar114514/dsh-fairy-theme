@@ -17,7 +17,7 @@
  *
  * @module dsh-model-balance
  */
-import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -26,7 +26,10 @@ const SETTINGS = join(DSH_HOME, 'our-free-model', 'settings.json');
 const LEDGER = join(DSH_HOME, 'channel-pack', 'token-ledger.json');
 const STATE = join(DSH_HOME, 'channel-pack', 'state.json');
 const CREDENTIALS = join(DSH_HOME, '.credentials.yaml');
-const SNAPSHOTS = [join(DSH_HOME, 'model-balance-snapshot.json'), 'D:/runningfile/balances.json'];
+// The canonical snapshot lives in the active DSH home. A legacy workspace mirror
+// is opt-in so public installs never read or write a developer-specific path.
+const SNAPSHOTS = [join(DSH_HOME, 'model-balance-snapshot.json')];
+if (process.env.FAIRY_BALANCE_MIRROR_FILE) SNAPSHOTS.push(process.env.FAIRY_BALANCE_MIRROR_FILE);
 const ROUTE = '/model-balance';
 const BALANCE_URL = 'https://api.deepseek.com/user/balance';
 const BALANCE_TTL_MS = 60_000;
@@ -126,7 +129,6 @@ function persist(next) {
   snapshot = next;
   for (const path of SNAPSHOTS) {
     try {
-      if (path.startsWith('D:/') && !existsSync('D:/runningfile')) continue;
       writeFileSync(`${path}.tmp`, JSON.stringify(next, null, 1), 'utf8');
       renameSync(`${path}.tmp`, path);
     } catch {
@@ -183,6 +185,13 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+function allowLoopback(req, res) {
+  const address = req?.socket?.remoteAddress;
+  if (!address || address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1') return true;
+  send(res, 403, { ok: false, error: 'loopback-only' });
+  return false;
+}
+
 /** Host plugin entry: mount the loopback route once a web server exists. */
 export function apply(ctx) {
   ctx.inject(['webServer'], (scoped) => {
@@ -192,6 +201,7 @@ export function apply(ctx) {
         kind: 'exact',
         path: ROUTE,
         handler: async (req, res) => {
+          if (!allowLoopback(req, res)) return;
           const method = String(req.method ?? 'GET').toUpperCase();
           if (method === 'POST') {
             const raw = await readBody(req);

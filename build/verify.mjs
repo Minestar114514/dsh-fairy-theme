@@ -20,10 +20,12 @@ import { execFileSync } from 'node:child_process';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const suite = join(here, '..');
-const repo = join(suite, '..', '..');
+const packageOnly = process.argv.includes('--package-only');
 const dshHome = process.env.DSH_HOME || join(process.env.USERPROFILE || process.env.HOME, '.dsh');
 const profile = process.env.DSH_PROFILE_DIR || join(dshHome, 'profiles', 'desktop');
-const appDir = process.env.DSH_APP_DIR || 'E:/deepseek/DSH Desktop/resources/app';
+// Local runtime inspection is opt-in. Public build/package checks never assume
+// where DSH Desktop is installed; set DSH_APP_DIR when running the local doctor.
+const appDir = process.env.DSH_APP_DIR || '';
 
 const results = [];
 const add = (name, status, detail = '') => results.push({ name, status, detail });
@@ -39,6 +41,7 @@ const BUILD_STEPS = [
   ['patch-balance.mjs', 'rebuild balance-meter client (电量/电费/时段)'],
   ['merge-bundles.mjs', 'merge the three client halves into dsh-fairy'],
   ['test-merged-client.mjs', 'smoke-test the merged client'],
+  ['test-package.mjs', 'check public package files, defaults and private-path leaks'],
 ];
 
 if (process.argv.includes('--build')) {
@@ -109,6 +112,8 @@ try {
 }
 
 // 3) Profile wiring: the single bundle selected, dependency recorded, no duplicate rows.
+// This is a local-desktop doctor, not a requirement for public source archives.
+if (!packageOnly) {
 try {
   const manifest = readJson(join(profile, 'package.json'));
   const bundles = manifest.dsh?.profile?.bundles ?? [];
@@ -128,8 +133,13 @@ try {
 
 try {
   const patch = readFileSync(join(profile, 'cordis.patch.yml'), 'utf8');
-  const duplicates = [...PRIMARY, ...LEGACY].filter((name) => new RegExp(`name:\\s*['"]?${name}`).test(patch));
-  add('profile/patch-ownership', duplicates.length ? 'FAIL' : 'PASS', duplicates.length ? `hand-written rows still present for ${duplicates.join(', ')} — the bundle owns them; a duplicate row is a composition error` : 'rows owned by bundles only');
+  // Only duplicate *insert* rows are a composition error. A root `- id: fairy`
+  // override is the supported way to preserve the user's current settings and
+  // must not be confused with a second bundle-owned insertion.
+  const entries = patch.split(/^-(?= )/m).slice(1).map((entry) => `-${entry}`);
+  const inserts = entries.filter((entry) => /^- insert:\s*$/m.test(entry));
+  const duplicates = [...PRIMARY, ...LEGACY].filter((name) => inserts.some((entry) => new RegExp(`name:\\s*['"]?${name}(?:['"]?\\s*$)`, 'm').test(entry)));
+  add('profile/patch-ownership', duplicates.length ? 'FAIL' : 'PASS', duplicates.length ? `duplicate inserted rows still present for ${duplicates.join(', ')}` : 'bundle rows only; user overrides allowed');
 } catch (error) {
   add('profile/patch-ownership', 'FAIL', String(error.message || error));
 }
@@ -146,12 +156,13 @@ const desktopVersion = readAppVersion('package.json');
 const runtimeVersion = readAppVersion('node_modules/@deepseek-ai/dsh/package.json');
 let baseline;
 try {
-  baseline = readJson(join(repo, 'Fairy-Deploy', 'last-runtime.json'));
+  baseline = readJson(join(suite, '.local', 'last-runtime.json'));
 } catch {
   baseline = undefined;
 }
 add('runtime/desktop', baseline?.desktopVersion && baseline.desktopVersion !== desktopVersion ? 'WARN' : 'PASS', `now ${desktopVersion}, baseline ${baseline?.desktopVersion ?? 'n/a'}`);
 add('runtime/harness', baseline?.runtimeVersion && baseline.runtimeVersion !== runtimeVersion ? 'WARN' : 'PASS', `now ${runtimeVersion}, baseline ${baseline?.runtimeVersion ?? 'n/a'}`);
+}
 
 const failed = results.filter((entry) => entry.status === 'FAIL');
 const warned = results.filter((entry) => entry.status === 'WARN');

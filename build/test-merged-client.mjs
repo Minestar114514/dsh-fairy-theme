@@ -112,8 +112,8 @@ await new Promise((resolve) => setTimeout(resolve, 80));
 
 const failReports = reports.filter((report) => report.level === 'error');
 if (failReports.length) throw new Error(`merged parts reported errors: ${JSON.stringify(failReports)}`);
-if (describeCalls.length < 1) throw new Error('settings.describe() was never called (settings scope dead)');
-for (const slot of ['shell.overlay', 'sidebar.footer.action']) {
+if (describeCalls.length !== 1) throw new Error(`folded fairy settings must share one describe() subscription, got ${describeCalls.length}`);
+for (const slot of ['shell.overlay', 'sidebar.footer.action', 'conversation.session.header.utilities', 'settings.section', 'conversation.hero.brand.mark']) {
   if (!slotCalls.includes(slot)) throw new Error(`merged apply did not reach the slot "${slot}" (a part is missing)`);
 }
 

@@ -28,17 +28,18 @@
 // Usage:  node build/compat-client.mjs [--check]
 // Output: packages/dsh-fairy-visual/lib/client.js
 
-import { readFileSync, writeFileSync, existsSync, copyFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const suite = join(here, '..');
-const PRISTINE = join(suite, '..', 'backup', '20261019-port', 'fairy-visual-client.js');
+// Pristine inputs are vendored inside this repository. A clean clone can rebuild
+// without the original Fairy-Deploy backup/staging directories or any local path.
+const PRISTINE = join(suite, 'vendor', 'fairy-visual-client.js');
 const TARGET = join(suite, 'packages', 'dsh-fairy-visual', 'lib', 'client.js');
-const STASH = join(suite, '..', 'backup', '20261026-pristine-client.js');
 
-export const COMPAT_VERSION = 3;
+export const COMPAT_VERSION = 4;
 
 const COMPAT = String.raw`
 		// ── dsh-fairy runtime-adaptive compatibility layer (compat v${COMPAT_VERSION}) ──
@@ -259,6 +260,18 @@ const COMPAT = String.raw`
 					'.dsh-fairy-hero-brand-copy{display:flex;flex-direction:column;align-items:flex-start;gap:14px}',
 					'.dsh-fairy-hero-brand-title{font-family:"Bahnschrift","Segoe UI Variable Display",system-ui,sans-serif;font-size:44px;font-weight:600;line-height:1;letter-spacing:.14em;color:#eef4fb}',
 					'.dsh-fairy-hero-brand-sub{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-size:14px;font-weight:500;line-height:1;letter-spacing:.14em;color:#8ea6bd}',
+					// Keep the brand legible when the existing light-theme switch is used.
+					// Dark-mode values stay byte-for-byte identical to the approved design.
+					'html[data-dsh-fairy-theme="light"] .dsh-fairy-hero-brand-title{color:#172531}',
+					'html[data-dsh-fairy-theme="light"] .dsh-fairy-hero-brand-sub{color:#526675}',
+					'html[data-dsh-fairy-theme="light"] .dsh-fairy-hero-brand-ripple-wave{stroke:#1688ce}',
+					// Low-power keeps the authored blink + 4s ripple, but stops the five
+					// continuous breathing/spinning timelines. Normal mode is unchanged.
+					'html[data-dsh-fairy-power-mode="low-power"] .dsh-fairy-hero-brand-icon .dsh-fairy-sclera{animation:none!important;transform:scale(.95)}',
+					'html[data-dsh-fairy-power-mode="low-power"] .dsh-fairy-hero-brand-icon .dsh-fairy-layer-three{animation:none!important;transform:scale(.95)}',
+					'html[data-dsh-fairy-power-mode="low-power"] .dsh-fairy-hero-brand-icon .dsh-fairy-layer-two{animation:none!important;transform:scale(.93)}',
+					'html[data-dsh-fairy-power-mode="low-power"] .dsh-fairy-hero-brand-icon .dsh-fairy-layer-one{animation:none!important;transform:scale(.92)}',
+					'html[data-dsh-fairy-power-mode="low-power"] .dsh-fairy-hero-brand-icon .dsh-fairy-corners{animation:none!important}',
 					'@media (max-width:520px){.dsh-fairy-hero-brand{gap:20px}.dsh-fairy-hero-brand-icon{width:88px;height:88px;transform:translateX(-16px)}.dsh-fairy-hero-brand-icon svg{width:88px;height:88px}.dsh-fairy-hero-brand-ripple{width:88px;height:88px}.dsh-fairy-hero-brand-title{font-size:26px;letter-spacing:.1em}.dsh-fairy-hero-brand-sub{font-size:10px;letter-spacing:.18em}}',
 				].join('\n');
 				(document.head || document.documentElement).appendChild(el);
@@ -293,20 +306,48 @@ const COMPAT = String.raw`
 
 		function watchFairySessionBinding(controller) {
 			try {
-				let scheduled = false;
+				let disposed = false;
+				let frame = 0;
+				let timer = 0;
 				const schedule = () => {
-					if (scheduled) return;
-					scheduled = true;
-					const run = () => { scheduled = false; try { controller.bind(); } catch (error) { fairyLog('warn', 'session rebind failed', error); } };
-					if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else setTimeout(run, 16);
+					if (disposed || frame || timer) return;
+					const run = () => {
+						frame = 0;
+						timer = 0;
+						if (disposed) return;
+						try { controller.bind(); } catch (error) { fairyLog('warn', 'session rebind failed', error); }
+					};
+					if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(run);
+					else timer = setTimeout(run, 16);
 				};
-				const observer = new MutationObserver(schedule);
+				const observer = new MutationObserver((records) => {
+					// Attribute changes already use the narrow filter below. For child
+					// insertion/removal, react only when a conversation surface is involved;
+					// unrelated plugins updating their own UI must not rebind Fairy.
+					const relevant = records.some((record) => {
+						if (record.type === 'attributes') return true;
+						const nodes = [record.target, ...record.addedNodes, ...record.removedNodes];
+						return nodes.some((node) => node && node.nodeType === 1 && (
+							node.matches?.('[data-conversation-region="chat"],[data-phase],[data-content-phase]')
+							|| node.querySelector?.('[data-conversation-region="chat"][data-conversation-session]')
+						));
+					});
+					if (relevant) schedule();
+				});
 				observer.observe(document.body, {
 					subtree: true,
+					childList: true,
 					attributes: true,
 					attributeFilter: ['data-conversation-session', 'data-phase', 'data-content-phase'],
 				});
-				return () => observer.disconnect();
+				return () => {
+					disposed = true;
+					observer.disconnect();
+					if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+					if (timer) clearTimeout(timer);
+					frame = 0;
+					timer = 0;
+				};
 			} catch (error) {
 				fairyLog('warn', 'session rebind observer unavailable', error);
 				return () => {};
@@ -346,6 +387,11 @@ function transform(source) {
     return 'createFairySettingsScope(ctx, IDENTITY_SETTINGS_NAMESPACE)';
   });
   if (bindings !== 2) fail(`expected 2 settingsScope bindings, replaced ${bindings}`);
+  const identityScope = 'const identitySettings = createFairySettingsScope(ctx, IDENTITY_SETTINGS_NAMESPACE);';
+  if (!c.includes(identityScope)) fail('identity settings scope anchor not found');
+  // merge-bundles folds both namespaces into `fairy`; share one remote document
+  // and one revision in that layout instead of racing two independent scopes.
+  c = c.replace(identityScope, 'const identitySettings = SETTINGS_NAMESPACE === IDENTITY_SETTINGS_NAMESPACE ? settings : createFairySettingsScope(ctx, IDENTITY_SETTINGS_NAMESPACE);');
 
   // 2) Install the compatibility layer just before apply().
   if (!/function apply\(ctx\) \{/.test(c)) fail('apply() not found');
@@ -364,6 +410,14 @@ function transform(source) {
   c = c.replace(injectRe, 'inject: ["slots", "sessions", "remote", "remote.settings"]');
 
   // 5) Active-session binding for 0.2.x + rebind when the conversation changes.
+  // Session services are optional in reduced/web profiles: absence must degrade
+  // to the DOM resolver instead of preventing the rest of the theme from loading.
+  const listSubscribe = 'this.listOff = sessions.list.subscribe(() => this.bind());';
+  if (!c.includes(listSubscribe)) fail('session list subscribe anchor not found');
+  c = c.replace(listSubscribe, 'this.listOff = sessions?.list?.subscribe?.(() => this.bind()) || null;');
+  const sessionBinding = 'const next = id == null ? null : this.sessions.binding(id)?.session || null;';
+  if (!c.includes(sessionBinding)) fail('session binding anchor not found');
+  c = c.replace(sessionBinding, 'const next = id == null ? null : this.sessions?.binding?.(id)?.session || null;');
   const bindRe = /const id = this\.sessions\.list\.getSnapshot\(\)\.current;/;
   if (!bindRe.test(c)) fail('session bind anchor not found');
   c = c.replace(bindRe, 'const id = fairyCurrentSessionId(this.sessions);');
@@ -408,7 +462,10 @@ function transform(source) {
     ['remote inject declared', c.includes('inject: ["slots", "sessions", "remote", "remote.settings"]')],
     ['envelope unwrap present', c.includes("'ok' in response")],
     ['session DOM fallback present', c.includes('fairyCurrentSessionId(this.sessions)')],
+    ['optional session services', c.includes('sessions?.list?.subscribe?.') && c.includes('this.sessions?.binding?.(id)')],
+    ['shared folded settings scope', c.includes('SETTINGS_NAMESPACE === IDENTITY_SETTINGS_NAMESPACE ? settings')],
     ['rebind observer installed', c.includes('watchFairySessionBinding(controller)')],
+    ['rebind observer disposable', c.includes('cancelAnimationFrame(frame)') && c.includes('childList: true')],
     ['guarded apply exported', c.includes('apply: __fairyGuardedApply')],
     ['compat version marker', c.includes(`const FAIRY_COMPAT_VERSION = ${COMPAT_VERSION};`)],
     ['inert settings fallback', c.includes('feature degrades to defaults')],
@@ -425,10 +482,6 @@ const checkOnly = process.argv.includes('--check');
 if (!existsSync(PRISTINE)) fail(`pristine bundle missing: ${PRISTINE}`);
 if (!checkOnly) {
   mkdirSync(dirname(TARGET), { recursive: true });
-  // Keep a copy of the untouched upstream artifact next to the build output so a
-  // later session can diff "upstream" against "shipped".
-  mkdirSync(dirname(STASH), { recursive: true });
-  if (!existsSync(STASH)) copyFileSync(PRISTINE, STASH);
 }
 
 const { code, before, bindings, durations } = transform(readFileSync(PRISTINE, 'utf8'));

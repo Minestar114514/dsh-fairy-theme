@@ -1,0 +1,46 @@
+# Fairy 与其他 DSH 插件的兼容边界
+
+本文件记录发布时实际检查的归属，避免把其他插件的界面误当成 Fairy，也避免“修兼容”时删掉别的插件。
+
+## Fairy 自有界面
+
+| Slot | Fairy id | 内容 |
+| --- | --- | --- |
+| `shell.overlay` | `dsh-fairy-visual-stage` | HDD 舞台、mascot、背景、滚动条、hero/brand/power hosts |
+| `conversation.session.header.utilities` | `dsh-fairy-session-metrics` | 会话统计；order 80 |
+| 同上 | `dsh-fairy-visual-toggle` | HDD 与明暗切换；order 90 |
+| `settings.section` | `dsh-fairy-visual` | HDD 视觉与 Fairy 身份；order 45 |
+| `conversation.hero.brand.mark` | `dsh-fairy-visual-hero-brand` | 新会话 Fairy 眼睛与字标 |
+| `sidebar.footer.action` | `balance-meter` | 余额 / 电量 / 电费 / 时段 |
+
+渠道余额采集器没有可见 slot，不修改模型选择器。HDD 输入坞由 Fairy 舞台挂载，是当前视觉的一部分，发布时保留。
+
+## 第三方界面（不属于 Fairy）
+
+- `our-free-model`：自己的设置与 onboarding 条目。Fairy 仅可选读取其 `channel-pack` 服务和本地快照，不注册或替换其页面。
+- `dsh-better-sidebar`：自己的设置、底部切换和 context diagnostics。与 Fairy 共享 list 型 overlay/header slot，双方条目可以共存。
+- `dsh-pojia`：自己的设置和 order-85 badge。它会测量 `.dsh-fairy-session-metrics`，所以 Fairy 保留这个类名和 order-80 统计入口。
+- `dsh-context` / MemSearch / 插件市场：独立页面和控件。MemSearch 隐藏自己的 header 控件不是 Fairy 故障。
+- DSH `open-in-app`：原生控件。Fairy 的 `.q3S7JG_*` 规则只修正其图标垂直对齐；哈希类名变化时规则自然失效，不阻断功能。
+
+## 融合方式
+
+Fairy 是全局主题，会有意覆盖 `body` 上的 `--dsw-alias-*` / `--dsw-specific-*` 变量及字体权重。因此第三方页面呈现 Fairy 配色属于预期融合，不是“覆盖了第三方包文件”。插件专属布局、React 组件、slot id 和业务数据仍归各插件所有。
+
+不要同时启用另一套全局 DSH 主题。两个主题争夺相同 CSS 变量时，结果取决于加载顺序。
+
+## 防御与降级
+
+- 设置命名空间合并后只订阅一次，避免两个 revision 互相覆盖。
+- `channel-pack`、凭据或第三方状态文件不存在时，仅对应数据为空，主题不受影响。
+- 会话服务缺失时使用 DOM 回退；与聊天无关的第三方 DOM 更新不会触发 Fairy 重绑定。
+- 卸载时清理 slot、observer、RAF、timer 和控制器订阅。
+- `prefers-reduced-motion` 关闭 hero 动画；低功耗模式只减少连续动画。
+- DSH 的 `corner-shape` 可能把 CSS 圆变成方圆，因此涟漪使用 SVG 圆形几何，不依赖 CSS 圆角。
+- 原生哈希类名、ARIA 文案和结构标记在升级后可能变化；找不到目标时应保持原界面，而不是强行创建替代结构。
+
+## 已验证与未覆盖
+
+已验证：当前 Desktop profile 的 slot 注册、完整合并 smoke、Host/Client 语法、公开包默认值、无私有路径、干净源码构建输入。
+
+仍需在目标机器观察的实际页面组合：浅色主题下的所有第三方设置页、折叠侧栏、Better Sidebar 底部工作台展开、Pojia badge 位置、会话切换和设置持久化。其他 DSH 版本或第三方插件的未来改版不承诺像素级一致；兼容层的目标是保持可用并按功能降级。

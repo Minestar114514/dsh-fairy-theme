@@ -11,15 +11,14 @@
 // renderer boot failure (the thing that drops DSH into safe mode), and any
 // `DSH_FAIRY_LOG` error coming from the client compatibility layer.
 
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const suite = join(here, '..');
-const repo = join(suite, '..', '..');
-const logRoot = join(process.env.APPDATA || '', 'DSH Desktop', 'logs');
-const appDir = process.env.DSH_APP_DIR || 'E:/deepseek/DSH Desktop/resources/app';
+const logRoot = process.env.DSH_DESKTOP_LOG_DIR || join(process.env.APPDATA || '', 'DSH Desktop', 'logs');
+const appDir = process.env.DSH_APP_DIR || '';
 
 const today = new Date();
 const stamp = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -98,7 +97,8 @@ if (!host && !renderer) {
 
   if (process.argv.includes('--record')) {
     const baseline = { desktopVersion, runtimeVersion, recordedAt: new Date().toISOString(), source: 'post-restart-check' };
-    writeFileSync(join(repo, 'Fairy-Deploy', 'last-runtime.json'), `${JSON.stringify(baseline, null, 2)}\n`, 'utf8');
+    mkdirSync(join(suite, '.local'), { recursive: true });
+    writeFileSync(join(suite, '.local', 'last-runtime.json'), `${JSON.stringify(baseline, null, 2)}\n`, 'utf8');
     console.log(`Recorded baseline: DSH Desktop ${desktopVersion} / harness ${runtimeVersion}`);
   }
   process.exitCode = failed.length === 0 ? 0 : 1;

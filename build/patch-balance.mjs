@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const suite = join(here, '..');
-const PRISTINE = join(suite, '..', 'staged-plugins', 'dsh-balance-meter', 'lib', 'client.js');
+const PRISTINE = join(suite, 'vendor', 'dsh-balance-meter-client.js');
 const TARGET = join(suite, 'packages', 'dsh-balance-meter', 'lib', 'client.js');
 
 const fail = (message) => {

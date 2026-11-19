@@ -1,0 +1,18 @@
+dsh-fairy
+Copyright 2026 dsh-fairy contributors.
+
+The single-package merge, compatibility layer, release tooling, custom HDD/hero
+presentation, and other modifications in this distribution are offered under
+the MIT License in LICENSE.
+
+This distribution contains modified and unmodified Fairy-DSH upstream code:
+- Fairy-DSH, Copyright 2026 Chengzhibense, Apache License 2.0.
+- See licenses/Apache-2.0.txt and licenses/Fairy-DSH-NOTICE.txt.
+- Vendored upstream inputs are identified under vendor/. Generated client
+  bundles contain compatibility and presentation modifications made here.
+
+The package icon is an original simple SVG eye created for this bundle; it does
+not embed official game artwork. Fairy, DSH, DeepSeek, Zenless Zone Zero, and
+related names or marks remain the property of their respective owners. No
+official game assets, private world data, credentials, or user corpora are
+included in this distribution.
