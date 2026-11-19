@@ -227,16 +227,21 @@ html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{
   --dsh-sidebar-ridge-cast-right-ambient:transparent;
   border-right:3px solid #000000!important;
 }
+html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{
+  clip-path:none!important;
+  -webkit-clip-path:none!important;
+  --dsh-sidebar-board-clip:none!important;
+}
 html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"]{
   background-color:#282828!important;
   background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
-  border:1px solid #000000!important;
+  border:1px solid #444444!important;
   border-radius:16px!important;
-  box-shadow:0 0 0 3px #000000,0 0 0 9.75px #444444!important;
+  box-shadow:0 4px 16px rgba(0,0,0,.24)!important;
 }
 html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"]::after{
   border-radius:14px!important;
-  box-shadow:inset 0 0 0 1px rgba(0,0,0,.6)!important;
+  box-shadow:none!important;
 }
 html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-sidebar-layer="true"]{
   --dsh-sidebar-board-color:#e6e2d6;
