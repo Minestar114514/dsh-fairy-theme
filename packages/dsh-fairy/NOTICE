@@ -11,9 +11,16 @@ This distribution contains modified and unmodified Fairy-DSH upstream code:
 - Vendored upstream inputs are identified under vendor/. Generated client
   bundles contain compatibility and presentation modifications made here.
 
-The package icon is an original simple SVG eye created for this bundle; it does
-not embed official game artwork. Fairy, DSH, DeepSeek, Zenless Zone Zero, and
-related names or marks remain the property of their respective owners. No
-official game assets, private world data, credentials, user corpora, or font
-files are included in this distribution. Optional inpin hongmengti is a
+The package icon is an original simple SVG eye created for this bundle.
+
+The static ZZZ background watermark and visual measurements are adapted from
+dsh-theme-zzz 0.3.8, Copyright 2026 dsh-theme-zzz contributors:
+https://github.com/AbiTssE6/dsh-theme-zzz
+The upstream MIT notice is preserved in licenses/ZZZ-theme-MIT.txt. Zenless
+Zone Zero names, logos and artwork are not covered by that license and remain
+the property of their respective owners; no official endorsement is implied.
+
+Fairy, DSH, DeepSeek, Zenless Zone Zero, and related names or marks remain the
+property of their respective owners. No private world data, credentials, user
+corpora, or font files are included. Optional inpin hongmengti is a
 user-supplied, non-commercial font from 字体视界; see FONT-LICENSES.md.

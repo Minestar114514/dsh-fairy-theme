@@ -22,10 +22,10 @@ const required = [
   'host/balance.js', 'host/model-balance.js', 'cordis.patch.yml',
   'locale/en.json', 'locale/zh.json', 'icon.svg',
   'README.md', 'FONT-LICENSES.md', 'LICENSE', 'NOTICE',
-  'licenses/Apache-2.0.txt', 'licenses/Fairy-DSH-NOTICE.txt',
+  'licenses/Apache-2.0.txt', 'licenses/Fairy-DSH-NOTICE.txt', 'licenses/ZZZ-theme-MIT.txt',
 ];
 for (const file of required) assert.ok(existsSync(join(pkg, file)), `missing package file: ${file}`);
-for (const file of ['fairy-visual-client.js', 'dsh-balance-meter-client.js', 'client-diagnostics.cjs']) {
+for (const file of ['fairy-visual-client.js', 'dsh-balance-meter-client.js', 'client-diagnostics.cjs', 'zzz-watermark.png']) {
   assert.ok(existsSync(join(suite, 'vendor', file)), `missing vendored build input: ${file}`);
 }
 assert.ok(existsSync(join(suite, 'build', 'zzz-theme.mjs')), 'missing static ZZZ skin source');
@@ -34,6 +34,10 @@ assert.doesNotMatch(zzzSource, /requestAnimationFrame\s*\(|getContext\s*\(|Offsc
 assert.ok(zzzSource.includes('--dsw-specific-menu:#f7f5ee'), 'light menu must keep a light surface');
 assert.ok(zzzSource.includes('--dsh-sidebar-board-color:#e6e2d6'), 'light sidebar palette missing');
 assert.ok(zzzSource.includes('[data-slot="conversation"] > [data-phase]') && zzzSource.includes('background-color:#131313'), 'conversation surface must be painted');
+assert.ok(zzzSource.includes('--dsh-zzz-watermark') && zzzSource.includes('auto 56vh') && zzzSource.includes('background-position:50% 46%'), 'static ZZZ watermark must be painted on the conversation plane');
+assert.ok(zzzSource.includes('--dsh-zzz-weave-size:6px 6px,6px 6px,6px 6px,6px 6px'), 'four-layer 6px halftone sizing missing');
+assert.ok(zzzSource.includes('[data-dsh-fairy-composer-material="true"]{visibility:hidden!important}'), 'old composer material must be hidden without removing its measured DOM');
+assert.ok(zzzSource.includes('--dsh-zzz-green:#00cc0c') && zzzSource.includes(':focus-within::after'), 'ZZZ composer focus ring and send disc missing');
 assert.ok(zzzSource.includes('clip-path:none') && zzzSource.includes('box-shadow:none'), 'history card must not keep the legacy cutout/shadow stack');
 
 const runtimeFiles = [

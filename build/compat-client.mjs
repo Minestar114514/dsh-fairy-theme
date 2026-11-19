@@ -40,7 +40,7 @@ const suite = join(here, '..');
 const PRISTINE = join(suite, 'vendor', 'fairy-visual-client.js');
 const TARGET = join(suite, 'packages', 'dsh-fairy-visual', 'lib', 'client.js');
 
-export const COMPAT_VERSION = 9;
+export const COMPAT_VERSION = 10;
 
 const COMPAT = String.raw`
 		// ── dsh-fairy runtime-adaptive compatibility layer (compat v${COMPAT_VERSION}) ──
@@ -634,7 +634,8 @@ function transform(source) {
     ['code font remains monospace', c.includes('--dsw-font-family-monospace')],
     ['font weight hierarchy', c.includes('font-weight:400!important') && c.includes('font-weight:500!important') && c.includes('font-synthesis:none')],
     ['static ZZZ skin installed', c.includes('dsh-fairy-zzz-style') && c.includes('--dsh-zzz-plate')],
-    ['composer and overlay restored', c.includes('Restore the entire original composer token surface') && c.includes('bottom-right character')],
+    ['static ZZZ watermark installed', c.includes('--dsh-zzz-watermark') && c.includes('auto 56vh')],
+    ['ZZZ composer and overlay installed', c.includes('Static ZZZ composer') && c.includes('--dsh-zzz-green:#00cc0c') && c.includes('bottom-right character')],
     ['native experiment absent', !c.includes('transition.mode.native') && !c.includes('data-dsh-fairy-mode-transition')],
     ['idempotent root mode attributes', c.includes('root.getAttribute(name) !== next') && c.includes('root.hasAttribute(name)')],
     ['guarded apply exported', c.includes('apply: __fairyGuardedApply')],

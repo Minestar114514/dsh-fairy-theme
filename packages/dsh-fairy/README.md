@@ -9,9 +9,10 @@
 - 新会话 Fairy 眼睛、`Fairy` 字标与中文副标题；正常模式包含呼吸、眨眼、旋转和圆形涟漪。
 - 全局界面文字优先使用本机印品鸿蒙体，未安装时回退思源黑体 / Noto Sans SC；代码与工具输出保持等宽字体。
 - 低功耗模式保留眨眼与每 4 秒涟漪，停止连续呼吸和旋转；系统 `prefers-reduced-motion` 会关闭动画。
-- 可隐藏的会话响应式 mascot、HDD 输入坞、侧栏/历史区/滚动条与转场。
+- 可隐藏的会话响应式 mascot、ZZZ 输入坞、侧栏/历史区/滚动条与转场。
 - 完整 HDD 故障切片、彩色条和色彩闪烁；仅取消整屏抖动。快照不读取真实滚动位置，因此惰性快照可能从滚动起点显示，但真实页面滚动不受影响。
-- 输入坞和眼睛显示保持原样；右下角其他插件人物不做改色或接管。
+- 中心会话区带静态 ZZ 水印和真正的 6px 网点；输入框使用灰色厚框、静态黄绿焦点环与绿色发送盘，保留全部输入功能和控件。
+- 眼睛显示与动画保持原样；右下角其他插件人物不做改色或接管。
 - 顶栏 HDD 开关、明暗切换、会话统计。
 - 设置页：HDD 开关、日间模式、mascot 显示、低功耗、身份（铃 / 哲 / 自定义）与家庭成员字段。
 - mascot 缩放 `0.55–1`、速度 `0.7 / 1 / 1.5`、输入坞高度 `132–420` 通过现有控制项持久化。
@@ -29,15 +30,15 @@
 1. 下载 Release 中的 `dsh-fairy-<version>.tgz` 与对应 `.sha256`。先在 PowerShell 核对哈希（路径换成实际下载位置）：
 
    ```powershell
-   Get-FileHash 'C:\path\to\dsh-fairy-1.2.1.tgz' -Algorithm SHA256
-   Get-Content 'C:\path\to\dsh-fairy-1.2.1.tgz.sha256'
+   Get-FileHash 'C:\path\to\dsh-fairy-1.2.2.tgz' -Algorithm SHA256
+   Get-Content 'C:\path\to\dsh-fairy-1.2.2.tgz.sha256'
    ```
 
    两处 SHA-256 必须一致。
 2. 在 DSH 中让代理执行（路径换成实际绝对路径）：
 
    ```text
-   plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-fairy-1.2.1.tgz" })
+   plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-fairy-1.2.2.tgz" })
    ```
 
    若当前版本提供图形化“安装 Bundle / 从磁盘安装”，也可直接选择该 tarball。
@@ -76,4 +77,4 @@ Fairy 只注册自己的 slot id，不替换其他插件的设置页、侧栏入
 
 ## 许可证
 
-新增定制采用 MIT；Fairy-DSH 上游部分保留 Apache-2.0。详见 `LICENSE`、`NOTICE` 与 `licenses/`。Fairy、DSH、DeepSeek、Zenless Zone Zero 等名称和商标归各自所有者。
+新增定制采用 MIT；Fairy-DSH 上游部分保留 Apache-2.0；静态 ZZZ 视觉与水印参考 dsh-theme-zzz，相关 MIT 原文保存在 `licenses/ZZZ-theme-MIT.txt`。详见 `LICENSE`、`NOTICE` 与 `licenses/`。Fairy、DSH、DeepSeek、Zenless Zone Zero 等名称、商标和美术归各自所有者。

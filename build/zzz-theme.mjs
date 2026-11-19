@@ -1,11 +1,27 @@
 // Static ZZZ skin for Fairy. No mouse-following hollow, canvas, or JS animation.
-// The composer, eye artwork and shell-overlay character keep their original colors.
+// The eye artwork and shell-overlay character keep their original colors. The
+// composer follows the user-approved static ZZZ reference without changing its DOM.
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const watermarkBytes = readFileSync(join(here, '..', 'vendor', 'zzz-watermark.png'));
+const watermark = `url("data:image/png;base64,${watermarkBytes.toString('base64')}")`;
+
 export const FAIRY_ZZZ_CSS = String.raw`
 html[data-dsh-fairy-visual] body{
   color-scheme:dark;
   --dsh-zzz-plate:linear-gradient(170deg,#f4ca25 0%,#e8c01a 45%,#c9a300 78%,#8c7101 100%);
-  --dsh-zzz-weave:radial-gradient(circle at 1px 1px,rgba(255,255,255,.030) 0 1.2px,rgba(255,255,255,0) 1.36px);
+  --dsh-zzz-weave-size:6px 6px,6px 6px,6px 6px,6px 6px;
+  --dsh-zzz-weave-position:0 0,3px 3px,3px 0,0 3px;
+  --dsh-zzz-weave:radial-gradient(circle at 50% 50%,rgba(255,255,255,.030) 0 1.2px,rgba(255,255,255,0) 1.36px),radial-gradient(circle at 50% 50%,rgba(255,255,255,.030) 0 1.2px,rgba(255,255,255,0) 1.36px),radial-gradient(circle at 50% 50%,rgba(0,0,0,.150) 0 1.2px,rgba(0,0,0,0) 1.36px),radial-gradient(circle at 50% 50%,rgba(0,0,0,.150) 0 1.2px,rgba(0,0,0,0) 1.36px);
   --dsh-zzz-sheen:linear-gradient(135deg,rgba(255,255,255,.009) 0%,rgba(255,255,255,0) 26%,rgba(255,255,255,.014) 44%,rgba(255,255,255,.040) 60%,rgba(255,255,255,.010) 70%,rgba(255,255,255,0) 76%,rgba(0,0,0,.062) 88%,rgba(0,0,0,.112) 100%);
+  --dsh-zzz-watermark:${watermark};
+  --dsh-zzz-frame:9.75px;
+  --dsh-zzz-ring:#c8cc00;
+  --dsh-zzz-green:#00cc0c;
+  --dsh-zzz-red:#c81800;
   --dsw-alias-bg-base:#131313!important;
   --dsw-alias-bg-layer-1:#1c1c1c!important;
   --dsw-alias-bg-layer-2:#282828!important;
@@ -53,8 +69,9 @@ html[data-dsh-fairy-visual] body{
 html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body{
   color-scheme:light;
   --dsh-zzz-plate:linear-gradient(170deg,#f4ca25 0%,#e8c01a 45%,#c9a300 78%,#8c7101 100%);
-  --dsh-zzz-weave:radial-gradient(circle at 1px 1px,rgba(0,0,0,.045) 0 1.2px,rgba(0,0,0,0) 1.36px);
+  --dsh-zzz-weave:radial-gradient(circle at 50% 50%,rgba(0,0,0,.045) 0 1.2px,rgba(0,0,0,0) 1.36px),radial-gradient(circle at 50% 50%,rgba(0,0,0,.045) 0 1.2px,rgba(0,0,0,0) 1.36px),radial-gradient(circle at 50% 50%,rgba(255,255,255,.20) 0 1.2px,rgba(255,255,255,0) 1.36px),radial-gradient(circle at 50% 50%,rgba(255,255,255,.20) 0 1.2px,rgba(255,255,255,0) 1.36px);
   --dsh-zzz-sheen:linear-gradient(135deg,rgba(255,255,255,.18) 0%,rgba(255,255,255,0) 34%,rgba(255,255,255,.12) 58%,rgba(0,0,0,.028) 100%);
+  --dsh-zzz-ring:#a6ad00;
   --dsw-alias-bg-base:#eeece4!important;
   --dsw-alias-bg-layer-1:#f7f5ee!important;
   --dsw-alias-bg-layer-2:#ffffff!important;
@@ -102,12 +119,14 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body{
 html[data-dsh-fairy-visual] body{
   background-color:#131313!important;
   background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
-  background-size:100% 100%,6px 6px!important;
+  background-size:100% 100%,var(--dsh-zzz-weave-size)!important;
+  background-position:0 0,var(--dsh-zzz-weave-position)!important;
 }
 html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body{
   background-color:#eeece4!important;
   background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
-  background-size:100% 100%,6px 6px!important;
+  background-size:100% 100%,var(--dsh-zzz-weave-size)!important;
+  background-position:0 0,var(--dsh-zzz-weave-position)!important;
 }
 html[data-dsh-fairy-visual] body>#root{background:transparent!important}
 html[data-dsh-fairy-visual] .dsh-hdd-glow{display:none!important}
@@ -115,87 +134,8 @@ html[data-dsh-fairy-visual] .dsh-hdd-fx:before{
   background-image:linear-gradient(rgba(252,221,0,.025) 1.5px,transparent 1.5px),linear-gradient(90deg,rgba(252,221,0,.025) 1.5px,transparent 1.5px)!important;
   opacity:.35!important;
 }
-/* Restore the entire original composer token surface: no ZZZ reskin inside it. */
-html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"]{
-  --dsw-alias-bg-base:#07101c;
-  --dsw-alias-bg-layer-1:#0a1828;
-  --dsw-alias-bg-layer-2:#0e243d;
-  --dsw-alias-bg-layer-3:#143553;
-  --dsw-alias-bg-module-platform:#0b1e34;
-  --dsw-alias-bg-overlay:#102944;
-  --dsw-alias-label-primary:#e8f2fa;
-  --dsw-alias-label-secondary:#a8bac9;
-  --dsw-alias-label-tertiary:#7f93a5;
-  --dsw-alias-icon-primary:#d7e7f3;
-  --dsw-alias-border-l1:rgba(126,220,255,.3);
-  --dsw-alias-border-l2:rgba(126,220,255,.2);
-  --dsw-alias-brand-primary:#62d4ff;
-  --dsw-alias-button-primary-fill:#1688ce;
-  --dsw-alias-button-primary-hover:#2aa9e8;
-  --dsw-specific-sidebar-fill:transparent;
-  --dsw-specific-sidebar-nav-item-hover:#0e243d;
-  --dsw-specific-sidebar-nav-item-active:#143553;
-  --dsw-specific-sidebar-nav-item-active-accent:#267fc4;
-  --dsw-specific-input-major:#0a1c30;
-  --dsw-specific-menu:#0e243d;
-  --dsw-specific-selector:#0e243d;
-  --dsw-specific-bubble:#103052;
-  --dsw-specific-tip:#0e243d;
-  --dsw-alias-button-elevated-fill:#103052;
-  --dsw-alias-button-floating-fill:#103052;
-  --dsw-alias-button-floating-hover:#17456f;
-  --dsw-alias-button-ghost-active-fill:#17456f;
-  --dsw-alias-markdown-citation:#103052;
-  --dsw-alias-markdown-code-block:#0a1c30;
-  --dsw-alias-markdown-code-block-banner:#0a1c30;
-  --dsw-alias-markdown-inline-code:#103052;
-  --dsw-alias-markdown-tag:#103052;
-  --dsw-alias-markdown-code-segment-selected:#103052;
-  --dsw-alias-markdown-code-segment-unselected:#0a1c30;
-  --dsw-alias-markdown-placeholder:#0e243d;
-  --dsw-alias-scrollbar-bg-l2:#143553;
-  --dsw-alias-scrollbar-hover-l2:#267fc4;
-}
-html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-composer-dock="true"]{
-  --dsw-alias-bg-base:#f7fafc;
-  --dsw-alias-bg-layer-1:#fff;
-  --dsw-alias-bg-layer-2:#edf4f8;
-  --dsw-alias-bg-layer-3:#dfebf3;
-  --dsw-alias-bg-module-platform:#f3f7fa;
-  --dsw-alias-bg-overlay:#fff;
-  --dsw-alias-label-primary:#172531;
-  --dsw-alias-label-secondary:#526675;
-  --dsw-alias-label-tertiary:#748694;
-  --dsw-alias-icon-primary:#263b4b;
-  --dsw-alias-border-l1:rgba(32,111,149,.24);
-  --dsw-alias-border-l2:rgba(32,91,122,.14);
-  --dsw-alias-brand-primary:#1688ce;
-  --dsw-alias-button-primary-fill:#1688ce;
-  --dsw-alias-button-primary-hover:#0f78b8;
-  --dsw-specific-sidebar-fill:#f3f7fa;
-  --dsw-specific-sidebar-nav-item-hover:#e9f1f6;
-  --dsw-specific-sidebar-nav-item-active:#dcebf5;
-  --dsw-specific-sidebar-nav-item-active-accent:#1688ce;
-  --dsw-specific-input-major:#fff;
-  --dsw-specific-menu:#fff;
-  --dsw-specific-selector:#fff;
-  --dsw-specific-bubble:#e7f2f9;
-  --dsw-specific-tip:#fff;
-  --dsw-alias-button-elevated-fill:#fff;
-  --dsw-alias-button-floating-fill:#fff;
-  --dsw-alias-button-floating-hover:#e5f0f7;
-  --dsw-alias-button-ghost-active-fill:#dcebf5;
-  --dsw-alias-markdown-citation:#e7f2f9;
-  --dsw-alias-markdown-code-block:#f0f5f8;
-  --dsw-alias-markdown-code-block-banner:#e8f0f5;
-  --dsw-alias-markdown-inline-code:#e7f2f9;
-  --dsw-alias-markdown-tag:#e7f2f9;
-  --dsw-alias-markdown-code-segment-selected:#e1edf5;
-  --dsw-alias-markdown-code-segment-unselected:#f0f5f8;
-  --dsw-alias-markdown-placeholder:#eaf1f5;
-  --dsw-alias-scrollbar-bg-l2:#dfebf3;
-  --dsw-alias-scrollbar-hover-l2:#1688ce;
-}
+/* The user-approved ZZZ composer treatment lives at the end of this sheet so
+   it wins over the upstream metal/material layers without moving its controls. */
 /* The other plugin's bottom-right character is not part of this ZZZ reskin. */
 html[data-dsh-fairy-visual] [data-slot="shell.overlay"]{
   --dsw-alias-label-primary:#e8f2fa;
@@ -345,19 +285,34 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-chat-flow] [clas
   background-color:#ffffff!important;
   border-color:#a9a290!important;
 }
-/* The conversation is an actual painted surface, not just a token alias. Keep
-   the composer, mascot and other-plugin overlays outside these content rules. */
-html[data-dsh-fairy-visual] [data-dsh-fairy-background-surface="true"],
-html[data-dsh-fairy-visual] [data-slot="conversation"] > [data-phase]{
+/* The centre plane carries the same large, static ZZ watermark as the video.
+   It is a background layer below the content, never a mouse-following overlay. */
+html[data-dsh-fairy-visual] [data-dsh-fairy-background-surface="true"]{
   background-color:#131313!important;
   background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
-  background-size:100% 100%,6px 6px!important;
+  background-size:100% 100%,var(--dsh-zzz-weave-size)!important;
+  background-position:0 0,var(--dsh-zzz-weave-position)!important;
+}
+html[data-dsh-fairy-visual] [data-slot="conversation"] > [data-phase]{
+  background-color:#131313!important;
+  background-image:var(--dsh-zzz-watermark),var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
+  background-repeat:no-repeat,no-repeat,repeat,repeat,repeat,repeat!important;
+  background-position:50% 46%,0 0,var(--dsh-zzz-weave-position)!important;
+  background-size:auto 56vh,100% 100%,var(--dsh-zzz-weave-size)!important;
   color:#f7f7f7!important;
 }
-html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-background-surface="true"],
-html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="conversation"] > [data-phase]{
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-background-surface="true"]{
   background-color:#eeece4!important;
   background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
+  background-size:100% 100%,var(--dsh-zzz-weave-size)!important;
+  background-position:0 0,var(--dsh-zzz-weave-position)!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="conversation"] > [data-phase]{
+  background-color:#eeece4!important;
+  background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave),linear-gradient(rgba(238,236,228,.90),rgba(238,236,228,.90)),var(--dsh-zzz-watermark)!important;
+  background-repeat:no-repeat,repeat,repeat,repeat,repeat,no-repeat,no-repeat!important;
+  background-position:0 0,var(--dsh-zzz-weave-position),0 0,50% 46%!important;
+  background-size:100% 100%,var(--dsh-zzz-weave-size),100% 100%,auto 56vh!important;
   color:#101010!important;
 }
 html[data-dsh-fairy-visual] [data-slot="conversation"] [data-slot="conversation.session.header"] > header,
@@ -416,4 +371,116 @@ html[data-dsh-fairy-visual] [data-slot="conversation"] :where([aria-selected="tr
 }
 html[data-dsh-fairy-visual] [data-slot="conversation"] :where([aria-selected="true"],[aria-current="page"]) *{color:#101010!important}
 html[data-dsh-fairy-visual] [data-slot="conversation"] a{color:#fcdd00!important}
+
+/* Every paper surface uses the real four-layer 6px halftone, not a single
+   element-sized radial gradient that collapses to one invisible dot. */
+html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"],
+html[data-dsh-fairy-visual] [data-slot="sidebar.settings"] [role="dialog"],
+html[data-dsh-fairy-visual] [role="menu"],
+html[data-dsh-fairy-visual] [role="tooltip"],
+html[data-dsh-fairy-visual] [data-slot="sidebar.footer.action"] [aria-label^="DeepSeek 余额"],
+html[data-dsh-fairy-visual] [data-chat-flow] [class*="_bubble"]{
+  background-size:100% 100%,var(--dsh-zzz-weave-size)!important;
+  background-position:0 0,var(--dsh-zzz-weave-position)!important;
+  background-clip:padding-box!important;
+}
+
+/* Static ZZZ composer: grey frame, yellow-green focus ring, green send disc.
+   The approved reskin hides only the old painted material; all controls, layout
+   hooks and event handlers stay in place. */
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"]{
+  background-color:rgba(16,16,16,.45)!important;
+  background-image:none!important;
+  border-radius:20px 20px 0 0!important;
+  box-shadow:none!important;
+  backdrop-filter:blur(14px) saturate(180%)!important;
+  -webkit-backdrop-filter:blur(14px) saturate(180%)!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-material="true"]{visibility:hidden!important}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"]{
+  position:relative!important;
+  background-color:#282828!important;
+  background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
+  background-size:100% 100%,var(--dsh-zzz-weave-size)!important;
+  background-position:0 0,var(--dsh-zzz-weave-position)!important;
+  background-clip:padding-box!important;
+  border:var(--dsh-zzz-frame) solid #444444!important;
+  border-radius:22px!important;
+  box-shadow:-1px -1px 0 rgba(255,255,255,.40),1px 1px 0 rgba(0,0,0,.55),0 0 0 3px #000000,inset 0 0 0 .5px rgba(0,0,0,.6),inset 0 0 10px rgba(0,0,0,.35)!important;
+  padding:10px 12px!important;
+  color:#f7f7f7!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"]::before{content:none!important}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"]::after,
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"][data-dsh-fairy-composer-attachments-active="true"]::after{content:none!important}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"]:focus-within{
+  border-color:#444444!important;
+  box-shadow:-1px -1px 0 rgba(255,255,255,.40),1px 1px 0 rgba(0,0,0,.55),0 0 0 5px #000000,inset 0 0 0 .5px rgba(0,0,0,.6),inset 0 0 10px rgba(0,0,0,.35)!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"]:focus-within::after{
+  content:""!important;
+  position:absolute!important;
+  z-index:12!important;
+  inset:calc(-1 * var(--dsh-zzz-frame) - 4px)!important;
+  border:4px solid var(--dsh-zzz-ring)!important;
+  border-radius:26px!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  pointer-events:none!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"] [data-input-scroll],
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"] [data-input-scroll] textarea{
+  background:transparent!important;
+  background-image:none!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+  outline:0!important;
+  color:#f7f7f7!important;
+  caret-color:#fcdd00!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-input-scroll] textarea::placeholder{color:#9e9e9e!important;opacity:1!important}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"] button:not([data-dsh-fairy-send-button]):not([class*="_primary"]){
+  background:#0b0b0b!important;
+  background-image:none!important;
+  color:#dcdcdc!important;
+  border:0!important;
+  border-radius:8px!important;
+  box-shadow:none!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"] button:not([data-dsh-fairy-send-button]):not([class*="_primary"]):hover{background:#1a1a1a!important;color:#f7f7f7!important}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-send-button],
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"] button[class*="_primary"]{
+  background:var(--dsh-zzz-green)!important;
+  background-image:none!important;
+  color:#0b0b0b!important;
+  border:4px solid #0b0b0b!important;
+  border-radius:999px!important;
+  corner-shape:round!important;
+  box-shadow:none!important;
+  width:28px!important;
+  height:28px!important;
+  min-width:28px!important;
+  min-height:28px!important;
+  padding:0!important;
+  box-sizing:border-box!important;
+  display:grid!important;
+  place-items:center!important;
+  line-height:1!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-send-button] svg,
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"] button[class*="_primary"] svg{color:#0b0b0b!important;stroke:currentColor!important}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-send-button]:is([aria-label*="停止"],[aria-label*="Stop"],[aria-label*="stop"],:has(svg rect)),
+html[data-dsh-fairy-visual][data-dsh-fairy-theme] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"] button[class*="_primary"]:is([aria-label*="停止"],[aria-label*="Stop"],[aria-label*="stop"],:has(svg rect)){background:var(--dsh-zzz-red)!important}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body [data-dsh-fairy-composer-dock="true"]{background-color:rgba(247,245,238,.72)!important}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"]{
+  background-color:#f7f5ee!important;
+  border-color:#a9a290!important;
+  color:#101010!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"]:focus-within{border-color:#a9a290!important}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"] [data-input-scroll],
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"] [data-input-scroll] textarea{color:#101010!important;caret-color:#8c8100!important}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body [data-dsh-fairy-composer-dock="true"] [data-input-scroll] textarea::placeholder{color:#55524a!important}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"] button:not([data-dsh-fairy-send-button]):not([class*="_primary"]){background:#ffffff!important;color:#101010!important}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body [data-dsh-fairy-composer-dock="true"] [data-composer-card="true"] button:not([data-dsh-fairy-send-button]):not([class*="_primary"]):hover{background:#e6e2d6!important;color:#101010!important}
 `;
