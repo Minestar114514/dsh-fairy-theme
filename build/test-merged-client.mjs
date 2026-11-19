@@ -64,6 +64,7 @@ if (source.includes('this.frameAnimation = frame.animate(shakeFrames')) throw ne
 if (source.includes('reportFairyModeTrace') || source.includes('__fairy_toggle')) throw new Error('temporary transition diagnostics leaked into release');
 if (!source.includes('dsh-fairy-font-style') || !source.includes('"inpin hongmengti"')) throw new Error('global inpin font stack missing');
 if (!source.includes('--dsw-font-family-monospace')) throw new Error('monospace code font fallback missing');
+if (!source.includes('font-weight:400!important') || !source.includes('font-weight:500!important') || !source.includes('font-synthesis:none')) throw new Error('font weight hierarchy missing');
 if (!source.includes('const stateSources = [...new Set([frame, ...frame.querySelectorAll(stateSelector)])];')) throw new Error('scoped snapshot state sync missing');
 if (source.includes('target.scrollTop = source.scrollTop') || source.includes('target.scrollLeft = source.scrollLeft')) throw new Error('forced scroll layout returned to snapshot capture');
 if (!source.includes('const applyLocal = () => {') || !source.includes('resolve(persist())')) throw new Error('optimistic local settings path missing');

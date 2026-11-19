@@ -1,15 +1,15 @@
-# dsh-fairy 1.1.0 发布终审记录
+# dsh-fairy 1.1.1 发布终审记录
 
 终审日期：2026-11-19。结论：**通过，可作为正式单包发布。** 下列限制已明确写入使用文档。
 
 ## 1. 下载包与安装完整性
 
-- 成品：`release/dsh-fairy-1.1.0.tgz`，共 16 个文件。
-- SHA-256：`10808facccf96dd98815c1e1650cb08505433516559505c9b2a2c9b264e0176d`。
+- 成品：`release/dsh-fairy-1.1.1.tgz`，共 16 个文件。
+- SHA-256：`2a7d8dad4dc3b417240581b39bf17dc28be718da16942bbfd7e5a932a2b29936`。
 - 包内含 Host、Client、两条本机路由、cordis.patch.yml、en/zh metadata、SVG 图标、README、LICENSE、NOTICE 和 Apache-2.0 上游许可。
 - 在独立空目录执行 npm 安装成功；必需文件缺失数为 0；安装后的 `lib/client.js` 与源码构建 SHA-256 一致。
-- `package.json`：公开包、`private: false`、版本 1.1.0、`MIT AND Apache-2.0`、无运行时 npm 依赖。
-- 旧 1.0.0–1.0.3 试验包已移出发布目录并保留在备份中，避免误下载。
+- `package.json`：公开包、`private: false`、版本 1.1.1、`MIT AND Apache-2.0`、无运行时 npm 依赖。
+- 旧 1.0.0–1.1.0 试验包已移出发布目录并保留在备份中，避免误下载。
 
 ## 2. 自动化与本机验证
 
@@ -71,6 +71,7 @@
 - 全局界面文字优先使用本机 `inpin hongmengti` / `印品鸿蒙体`，覆盖品牌、HDD 控制、侧栏、设置、标题和正文。
 - 未安装时回退 Source Han Sans SC / Noto Sans SC，再回退系统无衬线；`pre` / `code` / `kbd` / `samp` 及其子元素保持等宽。
 - 公开包共 16 个文件，包含 FONT-LICENSES.md；TTF / OTF / TTC 字体二进制数量为 0，无私有字体路径。
+- 1.1.1 使用正文/按钮/导航 400、标题/品牌 500，并关闭合成加粗，避免 Regular 字体在高字重下再次发糊。
 - 本机安装后，新启动 Chromium 返回 `INPIN_FONT_AVAILABLE=true`；副标题、常用中文与标点 cmap 检查无缺字。
 
 ## 9. 已知限制
@@ -80,4 +81,4 @@
 - 未来 DSH DOM、哈希类名、slot 服务或其他插件升级可能改变布局；兼容层目标是功能降级而不是启动失败。
 - 不使用另一套全局主题同时覆盖相同 DSW 变量。
 
-回滚点：`fairy-pre-final-audit-20261119`。用户指定回滚点：`1`、`2`、`3`。
+回滚点：`fairy-pre-final-audit-20261119`、`fairy-pre-font-weight-20261119`。用户指定回滚点：`1`、`2`、`3`。

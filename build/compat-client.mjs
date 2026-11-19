@@ -39,7 +39,7 @@ const suite = join(here, '..');
 const PRISTINE = join(suite, 'vendor', 'fairy-visual-client.js');
 const TARGET = join(suite, 'packages', 'dsh-fairy-visual', 'lib', 'client.js');
 
-export const COMPAT_VERSION = 7;
+export const COMPAT_VERSION = 8;
 
 const COMPAT = String.raw`
 		// ── dsh-fairy runtime-adaptive compatibility layer (compat v${COMPAT_VERSION}) ──
@@ -175,10 +175,14 @@ const COMPAT = String.raw`
 					// Global interface text uses the locally installed inpin hongmengti.
 					// No font file or local path is bundled; non-commercial user-supplied
 					// fonts stay on the user's machine and degrade to Source Han Sans.
-					'html[data-dsh-fairy-visual] body,html[data-dsh-fairy-visual] body :where(:not(pre):not(code):not(kbd):not(samp)){font-family:' + STACK + '!important}',
+					'html[data-dsh-fairy-visual] body,html[data-dsh-fairy-visual] body :where(:not(pre):not(code):not(kbd):not(samp)){font-family:' + STACK + '!important;font-weight:400!important;font-synthesis:none}',
+					// Keep hierarchy through weight rather than the upstream 800-everything
+					// rule: body/buttons 400, headings/brand 500. No synthetic bold.
+					'html[data-dsh-fairy-visual] body :where(button,[role="button"],[role="tab"],.dsh-fairy-toggle,.dsh-fairy-hero-brand-sub){font-weight:400!important;font-synthesis:none}',
+					'html[data-dsh-fairy-visual] body :where(h1,h2,h3,h4,h5,h6,strong,b,.dsh-fairy-hero-brand-title,.dsh-fairy-hero-main,.dsh-fairy-mark-title){font-weight:500!important;font-synthesis:none}',
 					// Keep code, tool output and numeric program text aligned. Their
 					// descendants must be reset too because syntax highlighting adds spans.
-					'html[data-dsh-fairy-visual] :where(pre,code,kbd,samp),html[data-dsh-fairy-visual] :where(pre,code,kbd,samp) *{font-family:var(--dsw-font-family-monospace,"Cascadia Code",Consolas,monospace)!important}',
+					'html[data-dsh-fairy-visual] :where(pre,code,kbd,samp),html[data-dsh-fairy-visual] :where(pre,code,kbd,samp) *{font-family:var(--dsw-font-family-monospace,"Cascadia Code",Consolas,monospace)!important;font-weight:400!important;font-synthesis:none}',
 				].join('\n');
 				(document.head || document.documentElement).appendChild(el);
 			} catch (error) { void error; }
@@ -614,6 +618,7 @@ function transform(source) {
     ['temporary diagnostics absent', !c.includes('reportFairyModeTrace') && !c.includes('__fairy_toggle')],
     ['global inpin font stack', c.includes('dsh-fairy-font-style') && c.includes('"inpin hongmengti"')],
     ['code font remains monospace', c.includes('--dsw-font-family-monospace')],
+    ['font weight hierarchy', c.includes('font-weight:400!important') && c.includes('font-weight:500!important') && c.includes('font-synthesis:none')],
     ['native experiment absent', !c.includes('transition.mode.native') && !c.includes('data-dsh-fairy-mode-transition')],
     ['idempotent root mode attributes', c.includes('root.getAttribute(name) !== next') && c.includes('root.hasAttribute(name)')],
     ['guarded apply exported', c.includes('apply: __fairyGuardedApply')],

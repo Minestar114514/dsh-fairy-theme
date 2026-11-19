@@ -24,6 +24,10 @@ Fairy 1.1.0 起，全局界面文字优先使用本机安装的：
 2. `Microsoft YaHei` / `PingFang SC`（操作系统字体）
 3. `system-ui` / 系统无衬线
 
+## 字重层级（1.1.1）
+
+为避免上游全局 800 字重造成整屏过粗，Fairy 1.1.1 在不更换字体文件、不改变字号的前提下使用：正文/按钮/导航 400、标题/品牌 500，并关闭合成加粗，避免 Regular 字体在较高字重下再次发糊。代码和工具输出使用 400。该显示层级不表示安装或包含 D40 细体。
+
 ## 等宽内容
 
 `pre`、`code`、`kbd`、`samp` 及其子元素继续使用等宽字体，优先 DSW 的 `--dsw-font-family-monospace`，再回退 Cascadia Code / Consolas / monospace，避免代码和工具输出错位。
