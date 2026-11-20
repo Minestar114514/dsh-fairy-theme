@@ -53,6 +53,8 @@ assert.ok(zzzSource.includes('[role="treeitem"][aria-selected="true"]') && zzzSo
 assert.ok(zzzSource.includes('[class*="_panelRow"]'), 'sidebar nav rows must be restyled');
 assert.ok(zzzSource.includes('border:var(--dsh-zzz-frame) solid #3a3a3a!important') && zzzSource.includes('border-radius:22px!important'), 'history container must reuse the composer frame');
 assert.ok(zzzSource.includes('margin-right:0!important') && zzzSource.includes('margin-left:0!important'), 'history container must sit flush with the sidebar content inset, not overhang it');
+assert.ok(zzzSource.includes('[class*="_fade"]') && zzzSource.includes('linear-gradient(rgba(40,40,40,0),#282828)'), 'list fade must end on the paper colour, not the host old page colour');
+assert.ok(zzzSource.includes('[data-dsh-fairy-history-surface="true"]::after{\n  content:none!important'), 'host inner ring must be removed from the history frame');
 assert.ok(zzzSource.includes('clip-path:none') && zzzSource.includes('box-shadow:none'), 'history card must not keep the legacy cutout/shadow stack');
 
 const runtimeFiles = [

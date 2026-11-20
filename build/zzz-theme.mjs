@@ -185,26 +185,60 @@ html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{
   --dsh-sidebar-board-clip:none!important;
 }
 /* The history container borrows the composer's frame: same 9.75px grey band and
-   22px radius, so both ZZZ surfaces are the same object at different sizes. Two
-   sidebar-specific corrections keep it seated in the board instead of floating:
-   equal left/right inset (the host leaves 8px vs 18px), and a soft cast shadow
-   instead of the composer's hard 3px black keyline, which read as a stiff seam
-   against the #282828 board. */
+   22px radius, so both ZZZ surfaces are the same object at different sizes. Three
+   corrections keep it seated without pixel seams against the board:
+   1. equal left/right inset (the host leaves 8px vs 18px);
+   2. a soft cast shadow instead of the composer's hard 3px black keyline;
+   3. one single radius everywhere - the host's inner ::after ring and the scroll
+      list's 16px bottom padding used to draw a second, mismatched arc over the
+      22px frame, which is what read as a stitched seam at the bottom corners. */
 html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"]{
   background-color:#282828!important;
-  background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
-  background-size:100% 100%,var(--dsh-zzz-weave-size)!important;
-  background-position:0 0,var(--dsh-zzz-weave-position)!important;
-  background-clip:padding-box!important;
+  /* Halftone only. The composer's 135deg sheen ends in rgba(0,0,0,.112), which on a
+     short 292px card lands right on the bottom edge (measured #1d1d1d against the
+     #282828 paper) and produced the hard strip the frame band met. On the tall
+     composer that tail is invisible, so only this surface drops it. */
+  background-image:var(--dsh-zzz-weave)!important;
+  background-size:var(--dsh-zzz-weave-size)!important;
+  background-position:var(--dsh-zzz-weave-position)!important;
+  /* Paint to the border edge, not the padding edge: with padding-box the
+     antialiased curve leaks a 1px line of the board underneath, which is the
+     stitched look at the corners. */
+  background-clip:border-box!important;
   border:var(--dsh-zzz-frame) solid #3a3a3a!important;
   border-radius:22px!important;
   margin-left:0!important;
   margin-right:0!important;
-  box-shadow:-1px -1px 0 rgba(255,255,255,.16),1px 1px 0 rgba(0,0,0,.42),0 3px 12px rgba(0,0,0,.42),inset 0 0 0 .5px rgba(0,0,0,.55),inset 0 0 10px rgba(0,0,0,.30)!important;
+  padding-bottom:0!important;
+  /* No inset shadow: its dark ring drew a second, inner edge at the same corners. */
+  box-shadow:-1px -1px 0 rgba(255,255,255,.14),1px 1px 0 rgba(0,0,0,.40),0 3px 10px rgba(0,0,0,.38)!important;
 }
+/* The host's decorative inner ring drew a second arc just inside the frame; with a
+   thick ZZZ band that reads as a stitched outline. Remove the pseudo element's
+   painting entirely instead of trying to match radius to it. */
 html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"]::after{
-  border-radius:12px!important;
+  content:none!important;
+  border:0!important;
   box-shadow:none!important;
+  background:none!important;
+}
+/* Kill the scroll list's bottom padding so the paper reaches the frame instead
+   of leaving a bare strip under the last row. */
+html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"] [role="tree"]{
+  padding-bottom:4px!important;
+}
+html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"] [role="tree"] [role="treeitem"]:last-child{
+  margin-bottom:0!important;
+}
+/* The host fades the list out with a hard-coded gradient to #1c1c1c, its old page
+   colour. On the #282828 paper that endpoint is a dark band - measured 40 -> 28 over
+   the last 21px, meeting the #3a3a3a frame band as the visible stitch. Re-point the
+   fade at the paper colour so it fades invisibly instead of drawing an edge. */
+html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"] [class*="_fade"]{
+  background-image:linear-gradient(rgba(40,40,40,0),#282828)!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-history-surface="true"] [class*="_fade"]{
+  background-image:linear-gradient(rgba(247,245,238,0),#f7f5ee)!important;
 }
 /* Session and nav rows are painted by their own classes, not by a token, so the
    board colour alone leaves the selected row in the old blue-grey. Selected is a
