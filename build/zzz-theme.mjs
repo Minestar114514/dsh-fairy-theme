@@ -470,25 +470,35 @@ html[data-dsh-fairy-visual] [data-slot="conversation"] [class*="_header"]{
    #4a4a4a. At DPR 1.89 that half-pixel paints a 2px #4a4a4a line right under the
    tab strip - the rule that sliced the header off from the watermark plane.
    This element is NOT inside [data-slot="conversation"] (verified: closest() returns
-   null), so the rule must not be namespaced under that slot. */
+   null) and it has NO inner <header> child (verified), so earlier rules targeting
+   '... > header' could never paint here. The fade must go on this element itself. */
 html[data-dsh-fairy-visual] [class*="_727C8a_header"],
 html[data-dsh-fairy-visual] [class*="_727C8a_headerBlank"]{
   border-bottom:0!important;
   border-bottom-color:transparent!important;
 }
-html[data-dsh-fairy-visual] [data-slot="conversation"] [data-slot="conversation.session.header"] > header,
-html[data-dsh-fairy-visual] [data-slot="conversation"] [data-slot="conversation.header"] > header{
+/* Measured: the header box is [280,32,1073,76] and the tab strip (y=82..108) sits
+   INSIDE it, so title and tabs are one block. That block painted its own fill
+   (measured 27.2 mean) while the title-bar strip above it is the frame colour
+   (19.0) and the message area below is 22.8 - two hard steps, one at each edge,
+   which is the "stiff seam" that survived every earlier attempt to fade the fill.
+   The fix is not a smoother gradient: the header must not be a slab at all. It is
+   fully transparent, so the conversation paper (and its watermark) runs unbroken
+   from the top of the column to the composer. */
+html[data-dsh-fairy-visual] [class*="_727C8a_header"],
+html[data-dsh-fairy-visual] [class*="_727C8a_headerBlank"]{
   background-color:transparent!important;
-  background-image:linear-gradient(180deg,rgba(28,28,28,.96) 0%,rgba(24,24,24,.72) 46%,rgba(19,19,19,.30) 78%,rgba(19,19,19,0) 100%)!important;
-  border-bottom:0!important;
-  box-shadow:none!important;
-}
-html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="conversation"] [data-slot="conversation.session.header"] > header,
-html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="conversation"] [data-slot="conversation.header"] > header{
-  background-image:linear-gradient(180deg,rgba(247,245,238,.96) 0%,rgba(240,237,229,.72) 46%,rgba(238,236,228,.30) 78%,rgba(238,236,228,0) 100%)!important;
+  background-image:none!important;
   border-bottom:0!important;
   border-bottom-color:transparent!important;
+  box-shadow:none!important;
 }
+html[data-dsh-fairy-visual] [class*="_727C8a_header"]::after{
+  content:none!important;
+}
+/* The inner ':scope > header' does not exist in this shell (verified: the container
+   has no header child), so the old fill rules for it were dead code that could also
+   resurrect the slab if the DOM ever changed. Removed deliberately. */
 html[data-dsh-fairy-visual] [data-slot="conversation"] [data-conversation-scroll]{
   background-color:transparent!important;
   background-image:none!important;
