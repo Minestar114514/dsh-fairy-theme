@@ -97,6 +97,10 @@ window.__ModuleLoader__.load({
     const module = { exports: {} };
     const exports = module.exports;
     const __fairyParts = [];
+    try {
+      console.error('DSH_FAIRY_LOG ' + JSON.stringify({ level: 'error', message: 'merged client module loaded', detail: 'build=zzz-diag-1;compat=10' }));
+      if (typeof document !== 'undefined' && document.documentElement) document.documentElement.setAttribute('data-dsh-fairy-client-build', 'zzz-diag-1');
+    } catch (ignored) { void ignored; }
     const __fairyReport = (level, message, detail) => {
       try {
         (level === 'error' ? console.error : console.warn)('DSH_FAIRY_LOG ' + JSON.stringify({ level, message, detail: detail || undefined }));

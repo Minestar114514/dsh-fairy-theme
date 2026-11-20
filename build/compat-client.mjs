@@ -199,7 +199,24 @@ const COMPAT = String.raw`
 				}
 				el.textContent = ${JSON.stringify(FAIRY_ZZZ_CSS)};
 				(document.head || document.documentElement).appendChild(el);
-			} catch (error) { void error; }
+				const diagnostic = {
+					cssLength: el.textContent.length,
+					styleRuleCount: (() => {
+						try { return el.sheet ? el.sheet.cssRules.length : -1; }
+						catch (sheetError) { void sheetError; return -2; }
+					})(),
+					backgroundSurface: document.querySelectorAll('[data-dsh-fairy-background-surface="true"]').length,
+					phase: document.querySelectorAll('[data-slot="conversation"] > [data-phase]').length,
+					composerDock: document.querySelectorAll('[data-dsh-fairy-composer-dock="true"]').length,
+					composerMaterial: document.querySelectorAll('[data-dsh-fairy-composer-material="true"]').length,
+					composerCard: document.querySelectorAll('[data-composer-card="true"]').length
+				};
+				document.documentElement.setAttribute('data-dsh-fairy-zzz-css', String(diagnostic.cssLength));
+				diagnostic.clientBuild = 'zzz-diag-1';
+				fairyLog('error', 'ZZZ install diagnostic', diagnostic);
+			} catch (error) {
+				fairyLog('error', 'ZZZ style install failed', error);
+			}
 		}
 
 		// New-session hero mark. The native hero renders a whale through the public
