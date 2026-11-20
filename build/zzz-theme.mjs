@@ -502,6 +502,17 @@ html[data-dsh-fairy-visual] [class*="_727C8a_header"]::after{
    (std 2.1-4.3). That hard edge between a flat strip and textured paper is the seam
    - the session header below it was already transparent. Clear this row so the paper
    and its watermark reach the top of the window. */
+/* The 32px strip above the conversation surface had no halftone, and that missing
+   texture was the visible line: measured geometry is caption row [280,0,1073,32]
+   (already transparent) then conversation surface starting at y=32 with the paper
+   and watermark. The opaque layer filling that strip is .dshDesktopFrame
+   (rgb(19,19,19) flat). Its own fill is redundant - body and html already paint the
+   ZZZ paper and halftone underneath - so clearing it lets the texture run from the
+   window top edge down. */
+html[data-dsh-fairy-visual] [class*="dshDesktopFrame"]{
+  background-color:transparent!important;
+  background-image:none!important;
+}
 html[data-dsh-fairy-visual] [class*="dshDesktopWindowsCaptionRow"]{
   background-color:transparent!important;
   background-image:none!important;

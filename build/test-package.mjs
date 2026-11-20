@@ -67,6 +67,9 @@ assert.ok(!zzzSource.includes('linear-gradient(180deg,rgba(28,28,28,.96)'), 'ses
 // The opaque Windows caption row covered rows 0..58 with flat #131313 (texture
 // variance 0.00) while the paper below is textured - that edge was the seam.
 assert.ok(zzzSource.includes('dshDesktopWindowsCaptionRow'), 'Windows caption row must be cleared so the paper reaches the window top');
+// The 32px strip above the conversation surface showed no halftone because
+// .dshDesktopFrame painted a flat rgb(19,19,19) over the textured body.
+assert.ok(zzzSource.includes('[class*="dshDesktopFrame"]'), 'shell frame must not paint over the halftone above the conversation surface');
 
 const runtimeFiles = [
   'package.json', 'cordis.patch.yml', 'lib/index.js', 'lib/client.js',
