@@ -247,16 +247,36 @@ html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"]{
   background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
   background-size:100% 100%,var(--dsh-zzz-weave-size)!important;
   background-position:0 0,var(--dsh-zzz-weave-position)!important;
-  /* Paint to the border edge, not the padding edge: with padding-box the
-     antialiased curve leaks a 1px line of the board underneath, which is the
-     stitched look at the corners. */
-  background-clip:border-box!important;
+  /* background-clip MUST be padding-box, not border-box. With border-box the fill is
+     painted across the whole rectangle, so at the 22px corners the paper still covers
+     the area outside the curve and the corner renders as a hard square notch instead
+     of a rounded one - measured as flat 58-level triangles at the card's corners.
+     padding-box makes the fill follow the inner curve. overflow:hidden clips any
+     child that would otherwise paint past it. */
+  background-clip:padding-box!important;
+  overflow:hidden!important;
   border:var(--dsh-zzz-frame) solid #3a3a3a!important;
   border-radius:22px!important;
   margin-left:0!important;
   margin-right:0!important;
-  padding-bottom:0!important;
-  box-shadow:-1px -1px 0 rgba(255,255,255,.16),1px 1px 0 rgba(0,0,0,.42),0 3px 12px rgba(0,0,0,.42),inset 0 0 0 .5px rgba(0,0,0,.55),inset 0 0 10px rgba(0,0,0,.30)!important;
+  /* The last row's own background reaches the very bottom edge and, being a square
+     element, overrides the 22px curve there - the hard notch that survives every
+     radius fix on the ancestors. Give the card a bottom inset so no child can sit on
+     the curve at all. */
+  padding-bottom:10px!important;
+  box-sizing:border-box!important;
+  box-shadow:-1px -1px 0 rgba(255,255,255,.16),1px 1px 0 rgba(0,0,0,.42),0 3px 12px rgba(0,0,0,.42)!important;
+  /* Custom scrollbar: the default one paints a square track on top of the rounded
+     corner. Hide it entirely on this container and keep the list's own scrolling. */
+  scrollbar-width:none!important;
+  -ms-overflow-style:none!important;
+}
+html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"]::-webkit-scrollbar,
+html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"] *::-webkit-scrollbar{
+  width:0!important;
+  height:0!important;
+  display:none!important;
+  background:transparent!important;
 }
 /* The host's decorative inner ring drew a second arc just inside the frame; with a
    thick ZZZ band that reads as a stitched outline. Remove the pseudo element's
@@ -267,28 +287,38 @@ html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"]::after{
   box-shadow:none!important;
   background:none!important;
 }
-/* The scroll list paints a rectangular surface of its own. Inside the 22px rounded
-   container its bottom-right corner showed as a hard square patch over the curve -
-   the visible blemish. Make the list transparent and clip it to the frame's inner
-   radius, so only the container's own paper and curve are ever visible. */
-html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"] [role="tree"],
-html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"] [class*="_treeBody"],
-html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"] [class*="_list"]{
+/* A hard square patch sits on the card's bottom-right curve. Measured stack at that
+   corner: cIzfCa_treeBody (radius 12.25px, overflow hidden) inside cIzfCa_listArea
+   (radius 22px). The inner radius does not match the frame, and a square surface
+   inside it still paints over the curve. Flatten every inner layer to transparent
+   and give them the frame's inner radius, so the card's own 22px paper and curve are
+   the only thing drawn. */
+html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"] :is(
+  [role="tree"],
+  [class*="_treeBody"],
+  [class*="_list"],
+  [class*="_groupSection"],
+  [class*="_scroll"]
+){
   background-color:transparent!important;
   background-image:none!important;
+  border:0!important;
+  box-shadow:none!important;
   border-radius:calc(22px - var(--dsh-zzz-frame))!important;
   overflow:hidden!important;
+}
+html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"] [role="tree"]{
   padding-bottom:4px!important;
 }
 html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"] [role="tree"] [role="treeitem"]:last-child{
   margin-bottom:0!important;
 }
-/* The host fades the list out with a hard-coded gradient to #1c1c1c, its old page
-   colour. On the #282828 paper that endpoint is a dark band - measured 40 -> 28 over
-   the last 21px, meeting the #3a3a3a frame band as the visible stitch. Re-point the
-   fade at the paper colour so it fades invisibly instead of drawing an edge. */
+/* The host fades the list out with a hard-coded gradient to its own page colour.
+   This must track the card's actual paper (#1b1b1b since the tone alignment); the
+   stale #282828 endpoint sat brighter than the card and rendered as a square patch
+   at the bottom of the list, over the frame's rounded corner. */
 html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"] [class*="_fade"]{
-  background-image:linear-gradient(rgba(40,40,40,0),#282828)!important;
+  background-image:linear-gradient(rgba(27,27,27,0),#1b1b1b)!important;
 }
 html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-history-surface="true"] [class*="_fade"]{
   background-image:linear-gradient(rgba(247,245,238,0),#f7f5ee)!important;
