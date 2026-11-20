@@ -515,7 +515,14 @@ html[data-dsh-fairy-visual] [class*="dshDesktopFrame"]{
 }
 html[data-dsh-fairy-visual] [class*="dshDesktopWindowsCaptionRow"]{
   background-color:transparent!important;
-  background-image:none!important;
+  /* Paint the same halftone here, anchored at the viewport origin like body, so the
+     6px grid is in phase across the caption/surface boundary. Without this the strip
+     was flat while everything below it was textured, and that phase break showed as a
+     hairline right where the caption strip ends (CSS y=32). */
+  background-image:var(--dsh-zzz-weave)!important;
+  background-size:var(--dsh-zzz-weave-size)!important;
+  background-position:var(--dsh-zzz-weave-position)!important;
+  background-attachment:fixed!important;
   border-bottom:0!important;
   border-top:0!important;
   box-shadow:none!important;
