@@ -178,7 +178,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="shell.over
    drop the hairline; separation comes from the value step, not from a rule. */
 html[data-dsh-fairy-visual] aside.dshDesktopSidebarSurface,
 html[data-dsh-fairy-visual] [class*="dshDesktopSidebarSurface"]{
-  background-color:#282828!important;
+  background-color:#131313!important;
   border-right:0!important;
   box-shadow:none!important;
 }
@@ -188,8 +188,13 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [class*="dshDesktopSid
 }
 /* Sidebar board and history card. */
 html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{
-  --dsh-sidebar-board-color:#282828;
-  --dsh-sidebar-board-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave);
+  /* The board paints from THESE variables, not from background-color: board-color
+     #282828 plus a sheen+weave image is what measured 41-45 in the sidebar while the
+     conversation paper measured 21-25. Point them at the conversation plane's own
+     recipe (#131313 + watermark + sheen + weave) so both columns are literally the
+     same rendering, not two shades that happen to sit next to each other. */
+  --dsh-sidebar-board-color:#131313;
+  --dsh-sidebar-board-image:var(--dsh-zzz-watermark),var(--dsh-zzz-sheen),var(--dsh-zzz-weave);
   --dsh-sidebar-elevation-contact:transparent;
   --dsh-sidebar-elevation-ambient:transparent;
   --dsh-sidebar-ridge-contact:#444444;
@@ -207,7 +212,17 @@ html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{
      the layer closes the 10px strip the host leaves uncovered, and the paper simply
      meets the conversation plane by value. */
   border-right:0!important;
-  background-color:#282828!important;
+  /* Match the conversation plane exactly (#131313), not the #282828 card tone.
+     Measured before: the sidebar board averaged 41-45 while the conversation paper
+     averaged 21-26 per halftone period - an 18-level gap that made the two columns
+     read as separate materials instead of one rendered surface. Same base colour,
+     same weave, same watermark layer = one paper across the whole window. */
+  background-color:#131313!important;
+  background-image:var(--dsh-zzz-watermark),var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
+  background-repeat:no-repeat,no-repeat,repeat,repeat,repeat!important;
+  background-size:auto 40vh,100% 100%,var(--dsh-zzz-weave-size)!important;
+  background-position:50% 46%,0 0,var(--dsh-zzz-weave-position)!important;
+  background-attachment:fixed!important;
   box-shadow:none!important;
 }
 html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{
@@ -249,9 +264,17 @@ html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"]::after{
   box-shadow:none!important;
   background:none!important;
 }
-/* Kill the scroll list's bottom padding so the paper reaches the frame instead
-   of leaving a bare strip under the last row. */
-html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"] [role="tree"]{
+/* The scroll list paints a rectangular surface of its own. Inside the 22px rounded
+   container its bottom-right corner showed as a hard square patch over the curve -
+   the visible blemish. Make the list transparent and clip it to the frame's inner
+   radius, so only the container's own paper and curve are ever visible. */
+html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"] [role="tree"],
+html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"] [class*="_treeBody"],
+html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"] [class*="_list"]{
+  background-color:transparent!important;
+  background-image:none!important;
+  border-radius:calc(22px - var(--dsh-zzz-frame))!important;
+  overflow:hidden!important;
   padding-bottom:4px!important;
 }
 html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"] [role="tree"] [role="treeitem"]:last-child{
