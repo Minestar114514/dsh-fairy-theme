@@ -450,17 +450,22 @@ html[data-dsh-fairy-visual] [data-slot="conversation"] > [data-phase]{
 }
 html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="main.conversation"] > [class*="_root"],
 html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="conversation"] > [data-phase]{color:#101010!important}
+/* The session header used to be a solid #1c1c1c slab closed by a 1px #444444 rule,
+   so it ended on a hard line against the #131313 conversation plane with no
+   transition. It now fades into the plane: the fill, the halftone and the sheen all
+   dissolve to transparent by the bottom edge, and the rule is gone. */
 html[data-dsh-fairy-visual] [data-slot="conversation"] [data-slot="conversation.session.header"] > header,
 html[data-dsh-fairy-visual] [data-slot="conversation"] [data-slot="conversation.header"] > header{
-  background-color:#1c1c1c!important;
-  background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
-  border-bottom:1px solid #444444!important;
+  background-color:transparent!important;
+  background-image:linear-gradient(180deg,rgba(28,28,28,.96) 0%,rgba(24,24,24,.72) 46%,rgba(19,19,19,.30) 78%,rgba(19,19,19,0) 100%)!important;
+  border-bottom:0!important;
   box-shadow:none!important;
 }
 html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="conversation"] [data-slot="conversation.session.header"] > header,
 html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="conversation"] [data-slot="conversation.header"] > header{
-  background-color:#f7f5ee!important;
-  border-bottom-color:#cfc9b9!important;
+  background-image:linear-gradient(180deg,rgba(247,245,238,.96) 0%,rgba(240,237,229,.72) 46%,rgba(238,236,228,.30) 78%,rgba(238,236,228,0) 100%)!important;
+  border-bottom:0!important;
+  border-bottom-color:transparent!important;
 }
 html[data-dsh-fairy-visual] [data-slot="conversation"] [data-conversation-scroll]{
   background-color:transparent!important;

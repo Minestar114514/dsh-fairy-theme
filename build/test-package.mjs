@@ -57,7 +57,8 @@ assert.ok(zzzSource.includes('[class*="_fade"]') && zzzSource.includes('linear-g
 assert.ok(zzzSource.includes('[data-dsh-fairy-history-surface="true"]::after{\n  content:none!important'), 'host inner ring must be removed from the history frame');
 assert.ok(zzzSource.includes('dshDesktopSidebarSurface'), 'shell sidebar plate must be retinted, not left on the host #1c1c1c page colour');
 assert.ok(zzzSource.includes('--dsh-zzz-sheen),var(--dsh-zzz-weave)!important') && zzzSource.includes('inset 0 0 10px rgba(0,0,0,.30)'), 'history sheen and inner shadow must stay');
-assert.ok(zzzSource.includes('clip-path:none') && zzzSource.includes('box-shadow:none'), 'history card must not keep the legacy cutout/shadow stack');
+assert.ok(zzzSource.includes('linear-gradient(180deg,rgba(28,28,28,.96) 0%,rgba(24,24,24,.72) 46%,rgba(19,19,19,.30) 78%,rgba(19,19,19,0) 100%)'), 'session header must fade into the conversation plane');
+assert.ok(!zzzSource.includes('border-bottom:1px solid #444444!important'), 'session header must not close with a hard rule');
 
 const runtimeFiles = [
   'package.json', 'cordis.patch.yml', 'lib/index.js', 'lib/client.js',
