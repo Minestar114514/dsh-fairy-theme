@@ -56,7 +56,12 @@ assert.ok(zzzSource.includes('margin-right:0!important') && zzzSource.includes('
 assert.ok(zzzSource.includes('[class*="_fade"]') && zzzSource.includes('linear-gradient(rgba(27,27,27,0),#1b1b1b)'), 'list fade must end on the card paper colour, not a lighter stale tone');
 // A stale fade endpoint sat brighter than the card and rendered as a square patch
 // over the frame's rounded corner - the corner must stay rounded.
-assert.ok(zzzSource.includes('background-clip:padding-box!important') && zzzSource.includes('padding-bottom:10px!important'), 'history card must clip content off its rounded corners');
+// The corners stay round via padding-box, NOT via clipping the card: overflow:hidden
+// on the container disabled the history list's scrolling. The scroll container must
+// keep overflow-y:auto and the card must not clip it.
+assert.ok(zzzSource.includes('background-clip:padding-box!important'), 'history card must keep the rounded-corner clip mode');
+assert.ok(!/"true"\]\{[^}]*overflow:hidden/.test(zzzSource.slice(zzzSource.indexOf('[data-dsh-fairy-history-surface="true"]{'), zzzSource.indexOf('[data-dsh-fairy-history-surface="true"]{') + 900)), 'history card must not clip its own scroll container');
+assert.ok(zzzSource.includes('overflow-y:auto!important'), 'history list must stay scrollable');
 assert.ok(/\[data-dsh-fairy-history-surface="true"\]::after\{[\s\S]{0,80}content:none!important/.test(zzzSource), 'host inner ring must be removed from the history frame');
 assert.ok(zzzSource.includes('dshDesktopSidebarSurface'), 'shell sidebar plate must be retinted, not left on the host #1c1c1c page colour');
 // Sheen stays (it is what makes the card read as paper). The inset shadow was removed
