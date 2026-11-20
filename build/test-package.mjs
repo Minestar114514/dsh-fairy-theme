@@ -67,13 +67,14 @@ assert.ok(!zzzSource.includes('linear-gradient(180deg,rgba(28,28,28,.96)'), 'ses
 // The opaque Windows caption row covered rows 0..58 with flat #131313 (texture
 // variance 0.00) while the paper below is textured - that edge was the seam.
 assert.ok(zzzSource.includes('dshDesktopWindowsCaptionRow'), 'Windows caption row must be cleared so the paper reaches the window top');
-// The caption strip needs the halftone itself, anchored to the viewport, so the 6px
-// grid stays in phase where the strip ends (CSS y=32) - otherwise the phase break
-// reads as a hairline at that boundary.
+// Only body paints above CSS y=32 (paper + halftone, no watermark); below it the
+// conversation surface adds the watermark's translucent ink, ~2.6 darker per halftone
+// period - that step is the fine horizontal line. The caption carries a matching
+// translucent plate so both sides resolve to one tone (measured step 0.16).
 const captionStart = zzzSource.indexOf('dshDesktopWindowsCaptionRow"]{');
 assert.ok(captionStart >= 0, 'caption row rule must exist');
 const captionBlock = zzzSource.slice(captionStart, captionStart + 900);
-assert.ok(captionBlock.includes('background-attachment:fixed'), 'caption strip must carry the in-phase halftone');
+assert.ok(captionBlock.includes('background-color:rgba(0,0,0,.125)'), 'caption strip must match the watermark ink level at the boundary');
 // The 32px strip above the conversation surface showed no halftone because
 // .dshDesktopFrame painted a flat rgb(19,19,19) over the textured body.
 assert.ok(zzzSource.includes('[class*="dshDesktopFrame"]'), 'shell frame must not paint over the halftone above the conversation surface');

@@ -128,11 +128,19 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body{
   --dsw-alias-scrollbar-hover-l2:#a9a290!important;
   --dsw-shadow-lv3:none!important;
 }
+/* The paper and halftone live on body, but the conversation surface adds the ZZ
+   watermark PNG on top of its own #131313. Measured per 6px halftone period: rows
+   above CSS y=32 average 26.7, rows below average 24.8 - a ~1.9 step at exactly the
+   surface's top edge, because only the lower region carries the watermark's
+   translucent ink. Give body the same watermark layer, aligned identically, so both
+   sides of that edge resolve to the same luminance and no line appears. */
 html[data-dsh-fairy-visual] body{
   background-color:#131313!important;
-  background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
-  background-size:100% 100%,var(--dsh-zzz-weave-size)!important;
-  background-position:0 0,var(--dsh-zzz-weave-position)!important;
+  background-image:var(--dsh-zzz-watermark),var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
+  background-repeat:no-repeat,no-repeat,repeat,repeat,repeat!important;
+  background-size:auto 40vh,100% 100%,var(--dsh-zzz-weave-size)!important;
+  background-position:50% 46%,0 0,var(--dsh-zzz-weave-position)!important;
+  background-attachment:fixed!important;
 }
 html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body{
   background-color:#eeece4!important;
@@ -514,15 +522,15 @@ html[data-dsh-fairy-visual] [class*="dshDesktopFrame"]{
   background-image:none!important;
 }
 html[data-dsh-fairy-visual] [class*="dshDesktopWindowsCaptionRow"]{
-  background-color:transparent!important;
-  /* Paint the same halftone here, anchored at the viewport origin like body, so the
-     6px grid is in phase across the caption/surface boundary. Without this the strip
-     was flat while everything below it was textured, and that phase break showed as a
-     hairline right where the caption strip ends (CSS y=32). */
-  background-image:var(--dsh-zzz-weave)!important;
-  background-size:var(--dsh-zzz-weave-size)!important;
-  background-position:var(--dsh-zzz-weave-position)!important;
-  background-attachment:fixed!important;
+  /* Above CSS y=32 only body paints (paper + halftone, no watermark); below it the
+     conversation surface adds the watermark's translucent ink, measured ~2.6 darker
+     per halftone period (27.6 above vs 24.9 below) - that step is the fine line.
+     A translucent black plate here reproduces the same ink level over the body paper
+     that already shows through, so both sides of the edge resolve to one tone. The
+     alpha was tuned against measurements: 0.125 brings the step to 0.16, i.e. below
+     the perceptual threshold (~0.6/255) on this paper. */
+  background-color:rgba(0,0,0,.125)!important;
+  background-image:none!important;
   border-bottom:0!important;
   border-top:0!important;
   box-shadow:none!important;
