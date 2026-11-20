@@ -35,7 +35,7 @@ assert.ok(zzzSource.includes('--dsw-specific-menu:#f7f5ee'), 'light menu must ke
 assert.ok(zzzSource.includes('--dsh-sidebar-board-color:#e6e2d6'), 'light sidebar palette missing');
 assert.ok(zzzSource.includes('[class*="_centerCol"]') && zzzSource.includes('background-color:#131313'), 'shell centre column must be painted');
 assert.ok(zzzSource.includes('[data-slot="main.conversation"] > [class*="_root"]') && zzzSource.includes('background-color:transparent!important'), 'opaque conversation root must reveal the watermark');
-assert.ok(zzzSource.includes('--dsh-zzz-watermark') && zzzSource.includes('auto 56vh') && zzzSource.includes('background-position:50% 46%'), 'static ZZZ watermark must be painted on the shell centre plane');
+assert.ok(zzzSource.includes('--dsh-zzz-watermark') && zzzSource.includes('auto 40vh') && zzzSource.includes('background-position:50% 46%'), 'static ZZZ watermark must be painted on the shell centre plane');
 // The asset ships the ZZ glyph only: the wordmark lines (绝·区·零, ZENLESS ZONE
 // ZERO) were cropped out at the user's request, so the aspect ratio is the guard
 // that the text bands never come back through a careless asset swap.
@@ -51,7 +51,8 @@ assert.ok(zzzSource.includes('[data-dsh-fairy-composer-material="true"]{visibili
 assert.ok(zzzSource.includes('--dsh-zzz-green:#00cc0c') && zzzSource.includes(':focus-within::after'), 'ZZZ composer focus ring and send disc missing');
 assert.ok(zzzSource.includes('[role="treeitem"][aria-selected="true"]') && zzzSource.includes('[class*="_selected"]'), 'selected session row must be restyled, not left on the host blue-grey');
 assert.ok(zzzSource.includes('[class*="_panelRow"]'), 'sidebar nav rows must be restyled');
-assert.ok(zzzSource.includes('border:var(--dsh-zzz-frame) solid #444444!important') && zzzSource.includes('border-radius:22px!important'), 'history container must reuse the composer frame');
+assert.ok(zzzSource.includes('border:var(--dsh-zzz-frame) solid #3a3a3a!important') && zzzSource.includes('border-radius:22px!important'), 'history container must reuse the composer frame');
+assert.ok(zzzSource.includes('margin-right:0!important') && zzzSource.includes('margin-left:0!important'), 'history container must sit flush with the sidebar content inset, not overhang it');
 assert.ok(zzzSource.includes('clip-path:none') && zzzSource.includes('box-shadow:none'), 'history card must not keep the legacy cutout/shadow stack');
 
 const runtimeFiles = [

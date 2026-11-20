@@ -65,7 +65,7 @@ if (source.includes('reportFairyModeTrace') || source.includes('__fairy_toggle')
 if (!source.includes('dsh-fairy-font-style') || !source.includes('"inpin hongmengti"')) throw new Error('global inpin font stack missing');
 if (!source.includes('--dsw-font-family-monospace')) throw new Error('monospace code font fallback missing');
 if (!source.includes('dsh-fairy-zzz-style') || !source.includes('--dsh-zzz-plate')) throw new Error('static ZZZ skin missing');
-if (!source.includes('--dsh-zzz-watermark') || !source.includes('auto 56vh') || !source.includes('data:image/png;base64,')) throw new Error('static ZZZ background watermark missing');
+if (!source.includes('--dsh-zzz-watermark') || !source.includes('auto 40vh') || !source.includes('data:image/png;base64,')) throw new Error('static ZZZ background watermark missing');
 if (!source.includes('Static ZZZ composer') || !source.includes('--dsh-zzz-green:#00cc0c') || !source.includes('data-dsh-fairy-composer-material') || !source.includes('visibility:hidden!important')) throw new Error('ZZZ composer material override missing');
 if (!source.includes('bottom-right character')) throw new Error('shell-overlay restoration missing');
 if (!source.includes('--dsw-specific-menu:#f7f5ee') || !source.includes('--dsh-sidebar-board-color:#e6e2d6')) throw new Error('light ZZZ palette missing');

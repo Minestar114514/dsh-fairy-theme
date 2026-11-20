@@ -184,18 +184,23 @@ html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{
   -webkit-clip-path:none!important;
   --dsh-sidebar-board-clip:none!important;
 }
-/* The history container borrows the composer's frame verbatim: same 9.75px grey
-   band, 22px radius, black keyline and inner shadow, so the two big ZZZ surfaces
-   in the UI are the same object at different sizes. */
+/* The history container borrows the composer's frame: same 9.75px grey band and
+   22px radius, so both ZZZ surfaces are the same object at different sizes. Two
+   sidebar-specific corrections keep it seated in the board instead of floating:
+   equal left/right inset (the host leaves 8px vs 18px), and a soft cast shadow
+   instead of the composer's hard 3px black keyline, which read as a stiff seam
+   against the #282828 board. */
 html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"]{
   background-color:#282828!important;
   background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
   background-size:100% 100%,var(--dsh-zzz-weave-size)!important;
   background-position:0 0,var(--dsh-zzz-weave-position)!important;
   background-clip:padding-box!important;
-  border:var(--dsh-zzz-frame) solid #444444!important;
+  border:var(--dsh-zzz-frame) solid #3a3a3a!important;
   border-radius:22px!important;
-  box-shadow:-1px -1px 0 rgba(255,255,255,.40),1px 1px 0 rgba(0,0,0,.55),0 0 0 3px #000000,inset 0 0 0 .5px rgba(0,0,0,.6),inset 0 0 10px rgba(0,0,0,.35)!important;
+  margin-left:0!important;
+  margin-right:0!important;
+  box-shadow:-1px -1px 0 rgba(255,255,255,.16),1px 1px 0 rgba(0,0,0,.42),0 3px 12px rgba(0,0,0,.42),inset 0 0 0 .5px rgba(0,0,0,.55),inset 0 0 10px rgba(0,0,0,.30)!important;
 }
 html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"]::after{
   border-radius:12px!important;
@@ -367,7 +372,7 @@ html[data-dsh-fairy-visual] :where([class*="_centerCol"],main.dshDesktopConversa
   background-image:var(--dsh-zzz-watermark),var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
   background-repeat:no-repeat,no-repeat,repeat,repeat,repeat,repeat!important;
   background-position:50% 46%,0 0,var(--dsh-zzz-weave-position)!important;
-  background-size:auto 56vh,100% 100%,var(--dsh-zzz-weave-size)!important;
+  background-size:auto 40vh,100% 100%,var(--dsh-zzz-weave-size)!important;
   color:#f7f7f7!important;
 }
 html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-background-surface="true"]{
@@ -381,7 +386,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] :where([class*="_cente
   background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave),linear-gradient(rgba(238,236,228,.90),rgba(238,236,228,.90)),var(--dsh-zzz-watermark)!important;
   background-repeat:no-repeat,repeat,repeat,repeat,repeat,no-repeat,no-repeat!important;
   background-position:0 0,var(--dsh-zzz-weave-position),0 0,50% 46%!important;
-  background-size:100% 100%,var(--dsh-zzz-weave-size),100% 100%,auto 56vh!important;
+  background-size:100% 100%,var(--dsh-zzz-weave-size),100% 100%,auto 40vh!important;
   color:#101010!important;
 }
 html[data-dsh-fairy-visual] [data-slot="main.conversation"] > [class*="_root"],

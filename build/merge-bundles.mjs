@@ -1,4 +1,4 @@
-// Merge the three Fairy client bundles into ONE client module for the single
+﻿// Merge the three Fairy client bundles into ONE client module for the single
 // `dsh-fairy` package.
 //
 // Why: DSH derives client modules per *package* (`dsh.client` + `exports["./client"]`),

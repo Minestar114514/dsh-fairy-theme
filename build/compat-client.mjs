@@ -636,7 +636,7 @@ function transform(source) {
     ['code font remains monospace', c.includes('--dsw-font-family-monospace')],
     ['font weight hierarchy', c.includes('font-weight:400!important') && c.includes('font-weight:500!important') && c.includes('font-synthesis:none')],
     ['static ZZZ skin installed', c.includes('dsh-fairy-zzz-style') && c.includes('--dsh-zzz-plate')],
-    ['static ZZZ watermark installed', c.includes('--dsh-zzz-watermark') && c.includes('auto 56vh')],
+    ['static ZZZ watermark installed', c.includes('--dsh-zzz-watermark') && c.includes('auto 40vh')],
     ['ZZZ composer and overlay installed', c.includes('Static ZZZ composer') && c.includes('--dsh-zzz-green:#00cc0c') && c.includes('bottom-right character')],
     ['native experiment absent', !c.includes('transition.mode.native') && !c.includes('data-dsh-fairy-mode-transition')],
     ['idempotent root mode attributes', c.includes('root.getAttribute(name) !== next') && c.includes('root.hasAttribute(name)')],
