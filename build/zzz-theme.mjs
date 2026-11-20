@@ -240,7 +240,10 @@ html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{
    The sheen and inner shadow stay: the dark band was never caused by them, it was
    the host fade ending on #1c1c1c while the paper is #282828. */
 html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"]{
-  background-color:#282828!important;
+  /* Same base tone as the conversation plane (#131313) plus a gentle lift, so the card
+     reads as the same paper raised slightly - not a lighter material on a dark page.
+     Measured before: card #282828 (median 42-46) against conversation 22-29. */
+  background-color:#1b1b1b!important;
   background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
   background-size:100% 100%,var(--dsh-zzz-weave-size)!important;
   background-position:0 0,var(--dsh-zzz-weave-position)!important;
