@@ -55,6 +55,8 @@ assert.ok(zzzSource.includes('border:var(--dsh-zzz-frame) solid #3a3a3a!importan
 assert.ok(zzzSource.includes('margin-right:0!important') && zzzSource.includes('margin-left:0!important'), 'history container must sit flush with the sidebar content inset, not overhang it');
 assert.ok(zzzSource.includes('[class*="_fade"]') && zzzSource.includes('linear-gradient(rgba(40,40,40,0),#282828)'), 'list fade must end on the paper colour, not the host old page colour');
 assert.ok(zzzSource.includes('[data-dsh-fairy-history-surface="true"]::after{\n  content:none!important'), 'host inner ring must be removed from the history frame');
+assert.ok(zzzSource.includes('dshDesktopSidebarSurface'), 'shell sidebar plate must be retinted, not left on the host #1c1c1c page colour');
+assert.ok(zzzSource.includes('--dsh-zzz-sheen),var(--dsh-zzz-weave)!important') && zzzSource.includes('inset 0 0 10px rgba(0,0,0,.30)'), 'history sheen and inner shadow must stay');
 assert.ok(zzzSource.includes('clip-path:none') && zzzSource.includes('box-shadow:none'), 'history card must not keep the legacy cutout/shadow stack');
 
 const runtimeFiles = [

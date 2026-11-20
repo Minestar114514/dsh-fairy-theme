@@ -163,6 +163,21 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="shell.over
   --dsw-alias-icon-primary:#263b4b;
   --dsw-alias-brand-primary:#1688ce;
 }
+/* The shell's own sidebar plate. The board inside it is #282828, but this ASIDE
+   still paints the host default #1c1c1c plus a 0.5px border-right, and it is the
+   element that actually touches the conversation plane - so the two values met as a
+   2-physical-pixel dark run that read as a black crack. Match it to the board and
+   drop the hairline; separation comes from the value step, not from a rule. */
+html[data-dsh-fairy-visual] aside.dshDesktopSidebarSurface,
+html[data-dsh-fairy-visual] [class*="dshDesktopSidebarSurface"]{
+  background-color:#282828!important;
+  border-right:0!important;
+  box-shadow:none!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] aside.dshDesktopSidebarSurface,
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [class*="dshDesktopSidebarSurface"]{
+  background-color:#e6e2d6!important;
+}
 /* Sidebar board and history card. */
 html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{
   --dsh-sidebar-board-color:#282828;
@@ -177,7 +192,15 @@ html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{
   --dsh-sidebar-ridge-cast-left:transparent;
   --dsh-sidebar-ridge-cast-right-contact:transparent;
   --dsh-sidebar-ridge-cast-right-ambient:transparent;
-  border-right:3px solid #000000!important;
+  /* No rule and no cast shadow on this edge. Measured causes, in order: the host's
+     border-right:.5px (rasterised to a bright band), then any replacement border,
+     then the soft shadow added to "hide" it - every one of them parks a 2px dark
+     run at the boundary that reads as a black crack. The board colour painted on
+     the layer closes the 10px strip the host leaves uncovered, and the paper simply
+     meets the conversation plane by value. */
+  border-right:0!important;
+  background-color:#282828!important;
+  box-shadow:none!important;
 }
 html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{
   clip-path:none!important;
@@ -188,19 +211,16 @@ html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{
    22px radius, so both ZZZ surfaces are the same object at different sizes. Three
    corrections keep it seated without pixel seams against the board:
    1. equal left/right inset (the host leaves 8px vs 18px);
-   2. a soft cast shadow instead of the composer's hard 3px black keyline;
-   3. one single radius everywhere - the host's inner ::after ring and the scroll
-      list's 16px bottom padding used to draw a second, mismatched arc over the
-      22px frame, which is what read as a stitched seam at the bottom corners. */
+   2. one single radius everywhere - the host's inner ::after ring used to draw a
+      second, mismatched arc just inside the 22px frame;
+   3. the list fade is re-pointed at the paper colour (below).
+   The sheen and inner shadow stay: the dark band was never caused by them, it was
+   the host fade ending on #1c1c1c while the paper is #282828. */
 html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"]{
   background-color:#282828!important;
-  /* Halftone only. The composer's 135deg sheen ends in rgba(0,0,0,.112), which on a
-     short 292px card lands right on the bottom edge (measured #1d1d1d against the
-     #282828 paper) and produced the hard strip the frame band met. On the tall
-     composer that tail is invisible, so only this surface drops it. */
-  background-image:var(--dsh-zzz-weave)!important;
-  background-size:var(--dsh-zzz-weave-size)!important;
-  background-position:var(--dsh-zzz-weave-position)!important;
+  background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
+  background-size:100% 100%,var(--dsh-zzz-weave-size)!important;
+  background-position:0 0,var(--dsh-zzz-weave-position)!important;
   /* Paint to the border edge, not the padding edge: with padding-box the
      antialiased curve leaks a 1px line of the board underneath, which is the
      stitched look at the corners. */
@@ -210,8 +230,7 @@ html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"]{
   margin-left:0!important;
   margin-right:0!important;
   padding-bottom:0!important;
-  /* No inset shadow: its dark ring drew a second, inner edge at the same corners. */
-  box-shadow:-1px -1px 0 rgba(255,255,255,.14),1px 1px 0 rgba(0,0,0,.40),0 3px 10px rgba(0,0,0,.38)!important;
+  box-shadow:-1px -1px 0 rgba(255,255,255,.16),1px 1px 0 rgba(0,0,0,.42),0 3px 12px rgba(0,0,0,.42),inset 0 0 0 .5px rgba(0,0,0,.55),inset 0 0 10px rgba(0,0,0,.30)!important;
 }
 /* The host's decorative inner ring drew a second arc just inside the frame; with a
    thick ZZZ band that reads as a stitched outline. Remove the pseudo element's
