@@ -54,7 +54,7 @@ assert.ok(zzzSource.includes('[class*="_panelRow"]'), 'sidebar nav rows must be 
 assert.ok(zzzSource.includes('border:var(--dsh-zzz-frame) solid #3a3a3a!important') && zzzSource.includes('border-radius:22px!important'), 'history container must reuse the composer frame');
 assert.ok(zzzSource.includes('margin-right:0!important') && zzzSource.includes('margin-left:0!important'), 'history container must sit flush with the sidebar content inset, not overhang it');
 assert.ok(zzzSource.includes('[class*="_fade"]') && zzzSource.includes('linear-gradient(rgba(40,40,40,0),#282828)'), 'list fade must end on the paper colour, not the host old page colour');
-assert.ok(zzzSource.includes('[data-dsh-fairy-history-surface="true"]::after{\n  content:none!important'), 'host inner ring must be removed from the history frame');
+assert.ok(/\[data-dsh-fairy-history-surface="true"\]::after\{[\s\S]{0,80}content:none!important/.test(zzzSource), 'host inner ring must be removed from the history frame');
 assert.ok(zzzSource.includes('dshDesktopSidebarSurface'), 'shell sidebar plate must be retinted, not left on the host #1c1c1c page colour');
 assert.ok(zzzSource.includes('--dsh-zzz-sheen),var(--dsh-zzz-weave)!important') && zzzSource.includes('inset 0 0 10px rgba(0,0,0,.30)'), 'history sheen and inner shadow must stay');
 assert.ok(!zzzSource.includes('border-bottom:1px solid #444444!important'), 'session header must not close with a hard rule');
