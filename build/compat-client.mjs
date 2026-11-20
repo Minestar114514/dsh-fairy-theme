@@ -40,7 +40,7 @@ const suite = join(here, '..');
 const PRISTINE = join(suite, 'vendor', 'fairy-visual-client.js');
 const TARGET = join(suite, 'packages', 'dsh-fairy-visual', 'lib', 'client.js');
 
-export const COMPAT_VERSION = 10;
+export const COMPAT_VERSION = 11;
 
 const COMPAT = String.raw`
 		// ── dsh-fairy runtime-adaptive compatibility layer (compat v${COMPAT_VERSION}) ──
@@ -49,7 +49,7 @@ const COMPAT = String.raw`
 
 		function fairyLog(level, message, error) {
 			try {
-				const detail = error && (error.code || error.message || String(error));
+				const detail = error && (error.code || error.message || (typeof error === 'object' ? JSON.stringify(error) : String(error)));
 				const line = 'DSH_FAIRY_LOG ' + JSON.stringify({ compat: FAIRY_COMPAT_VERSION, level, message: String(message), detail: detail || undefined });
 				const sink = (level === 'error' && console.error) || (level === 'warn' && console.warn) || console.log;
 				sink.call(console, line);
@@ -199,21 +199,6 @@ const COMPAT = String.raw`
 				}
 				el.textContent = ${JSON.stringify(FAIRY_ZZZ_CSS)};
 				(document.head || document.documentElement).appendChild(el);
-				const diagnostic = {
-					cssLength: el.textContent.length,
-					styleRuleCount: (() => {
-						try { return el.sheet ? el.sheet.cssRules.length : -1; }
-						catch (sheetError) { void sheetError; return -2; }
-					})(),
-					backgroundSurface: document.querySelectorAll('[data-dsh-fairy-background-surface="true"]').length,
-					phase: document.querySelectorAll('[data-slot="conversation"] > [data-phase]').length,
-					composerDock: document.querySelectorAll('[data-dsh-fairy-composer-dock="true"]').length,
-					composerMaterial: document.querySelectorAll('[data-dsh-fairy-composer-material="true"]').length,
-					composerCard: document.querySelectorAll('[data-composer-card="true"]').length
-				};
-				document.documentElement.setAttribute('data-dsh-fairy-zzz-css', String(diagnostic.cssLength));
-				diagnostic.clientBuild = 'zzz-diag-1';
-				fairyLog('error', 'ZZZ install diagnostic', diagnostic);
 			} catch (error) {
 				fairyLog('error', 'ZZZ style install failed', error);
 			}
