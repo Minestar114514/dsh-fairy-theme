@@ -184,15 +184,21 @@ html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{
   -webkit-clip-path:none!important;
   --dsh-sidebar-board-clip:none!important;
 }
+/* The history container borrows the composer's frame verbatim: same 9.75px grey
+   band, 22px radius, black keyline and inner shadow, so the two big ZZZ surfaces
+   in the UI are the same object at different sizes. */
 html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"]{
   background-color:#282828!important;
   background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
-  border:1px solid #444444!important;
-  border-radius:16px!important;
-  box-shadow:0 4px 16px rgba(0,0,0,.24)!important;
+  background-size:100% 100%,var(--dsh-zzz-weave-size)!important;
+  background-position:0 0,var(--dsh-zzz-weave-position)!important;
+  background-clip:padding-box!important;
+  border:var(--dsh-zzz-frame) solid #444444!important;
+  border-radius:22px!important;
+  box-shadow:-1px -1px 0 rgba(255,255,255,.40),1px 1px 0 rgba(0,0,0,.55),0 0 0 3px #000000,inset 0 0 0 .5px rgba(0,0,0,.6),inset 0 0 10px rgba(0,0,0,.35)!important;
 }
 html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"]::after{
-  border-radius:14px!important;
+  border-radius:12px!important;
   box-shadow:none!important;
 }
 /* Session and nav rows are painted by their own classes, not by a token, so the
@@ -252,7 +258,10 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-sideba
   --dsh-sidebar-ridge-shade:#e6e2d6;
   --dsh-sidebar-ridge-edge:#a9a290;
 }
-html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-history-surface="true"]{background-color:#f7f5ee!important}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-history-surface="true"]{
+  background-color:#f7f5ee!important;
+  border-color:#a9a290!important;
+}
 /* Yellow is a state, not a page background. */
 html[data-dsh-fairy-visual] [data-dsh-fairy-native-new-session="true"]{
   background-color:#e2bb27!important;
