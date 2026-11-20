@@ -64,6 +64,9 @@ assert.ok(zzzSource.includes('[class*="_727C8a_header"]') && zzzSource.includes(
 // The header must not be a painted slab: any fill there re-creates the two hard
 // steps (title strip 19.0 above, message field 22.8 below) that read as a seam.
 assert.ok(!zzzSource.includes('linear-gradient(180deg,rgba(28,28,28,.96)'), 'session header must not paint its own fill slab');
+// The opaque Windows caption row covered rows 0..58 with flat #131313 (texture
+// variance 0.00) while the paper below is textured - that edge was the seam.
+assert.ok(zzzSource.includes('dshDesktopWindowsCaptionRow'), 'Windows caption row must be cleared so the paper reaches the window top');
 
 const runtimeFiles = [
   'package.json', 'cordis.patch.yml', 'lib/index.js', 'lib/client.js',

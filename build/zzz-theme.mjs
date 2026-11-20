@@ -496,9 +496,19 @@ html[data-dsh-fairy-visual] [class*="_727C8a_headerBlank"]{
 html[data-dsh-fairy-visual] [class*="_727C8a_header"]::after{
   content:none!important;
 }
-/* The inner ':scope > header' does not exist in this shell (verified: the container
-   has no header child), so the old fill rules for it were dead code that could also
-   resurrect the slab if the DOM ever changed. Removed deliberately. */
+/* The Windows caption row is an opaque rgb(19,19,19) strip covering the very top of
+   the window. Measured in the conversation column: rows 0..58 are flat #131313 with
+   ZERO texture variance (std 0.00), while from y=60 down the halftone starts
+   (std 2.1-4.3). That hard edge between a flat strip and textured paper is the seam
+   - the session header below it was already transparent. Clear this row so the paper
+   and its watermark reach the top of the window. */
+html[data-dsh-fairy-visual] [class*="dshDesktopWindowsCaptionRow"]{
+  background-color:transparent!important;
+  background-image:none!important;
+  border-bottom:0!important;
+  border-top:0!important;
+  box-shadow:none!important;
+}
 html[data-dsh-fairy-visual] [data-slot="conversation"] [data-conversation-scroll]{
   background-color:transparent!important;
   background-image:none!important;
