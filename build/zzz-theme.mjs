@@ -339,7 +339,13 @@ html[data-dsh-fairy-visual] [role="treeitem"][class*="_selected"]{
   background-color:#e2bb27!important;
   background-image:var(--dsh-zzz-plate)!important;
   color:#101010!important;
-  box-shadow:0 0 0 1.5px #000000!important;
+  /* The selected row is laid out flush with the scrolling tree's clip edge, so an
+     OUTER ring (0 0 0 1.5px) lost its left and right sides to overflow-x:hidden:
+     the plate showed black capping only on the top and bottom arcs, and the two
+     vertical sides were bare yellow. Draw the ring INSIDE the box instead - an
+     inset ring is never clipped by the ancestor's scroll box, needs no margin
+     (so selecting a row does not shift the text), and keeps the same weight. */
+  box-shadow:inset 0 0 0 1.5px #000000!important;
 }
 html[data-dsh-fairy-visual] [role="treeitem"]:is([aria-selected="true"],[aria-current="page"],[class*="_selected"]) *{
   color:#101010!important;

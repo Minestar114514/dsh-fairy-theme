@@ -50,6 +50,12 @@ assert.ok(zzzSource.includes('--dsh-zzz-weave-size:6px 6px,6px 6px,6px 6px,6px 6
 assert.ok(zzzSource.includes('[data-dsh-fairy-composer-material="true"]{visibility:hidden!important}'), 'old composer material must be hidden without removing its measured DOM');
 assert.ok(zzzSource.includes('--dsh-zzz-green:#00cc0c') && zzzSource.includes(':focus-within::after'), 'ZZZ composer focus ring and send disc missing');
 assert.ok(zzzSource.includes('[role="treeitem"][aria-selected="true"]') && zzzSource.includes('[class*="_selected"]'), 'selected session row must be restyled, not left on the host blue-grey');
+// The selected row sits flush with the scrolling tree's clip edge. An OUTER ring
+// (box-shadow 0 0 0 1.5px) had its left and right sides clipped away by the
+// container's overflow-x, leaving black capping on the top/bottom arcs only - the
+// yellow plate looked like it was missing its left and right edges.
+assert.ok(zzzSource.includes('box-shadow:inset 0 0 0 1.5px #000000!important'), 'selected row ring must be inset so overflow clipping cannot eat its sides');
+assert.ok(!/box-shadow:0 0 0 1\.5px #000000/.test(zzzSource), 'selected row must not use an outer ring that the scroll container clips');
 assert.ok(zzzSource.includes('[class*="_panelRow"]'), 'sidebar nav rows must be restyled');
 assert.ok(zzzSource.includes('border:var(--dsh-zzz-frame) solid #3a3a3a!important') && zzzSource.includes('border-radius:22px!important'), 'history container must reuse the composer frame');
 assert.ok(zzzSource.includes('margin-right:0!important') && zzzSource.includes('margin-left:0!important'), 'history container must sit flush with the sidebar content inset, not overhang it');
