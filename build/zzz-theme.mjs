@@ -453,7 +453,29 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="conversati
 /* The session header used to be a solid #1c1c1c slab closed by a 1px #444444 rule,
    so it ended on a hard line against the #131313 conversation plane with no
    transition. It now fades into the plane: the fill, the halftone and the sheen all
-   dissolve to transparent by the bottom edge, and the rule is gone. */
+   dissolve to transparent by the bottom edge, and the rule is gone.
+   The host also puts border-bottom:.5px solid var(--dsw-alias-border-l3) on the
+   outer header container, not on the inner <header>; that half-pixel rasterises to
+   a visible 2px rule across the column (measured at DPR 1.89), so the container is
+   cleared here as well. */
+html[data-dsh-fairy-visual] [data-slot="conversation"] [data-slot="conversation.session.header"],
+html[data-dsh-fairy-visual] [data-slot="conversation"] [data-slot="conversation.header"],
+html[data-dsh-fairy-visual] [data-slot="conversation"] [class*="_header"]{
+  border-bottom:0!important;
+  border-bottom-color:transparent!important;
+  box-shadow:none!important;
+}
+/* The measured culprit: the host's ._727C8a_header carries
+   border-bottom:.5px solid var(--dsw-alias-border-l3), which this theme binds to
+   #4a4a4a. At DPR 1.89 that half-pixel paints a 2px #4a4a4a line right under the
+   tab strip - the rule that sliced the header off from the watermark plane.
+   This element is NOT inside [data-slot="conversation"] (verified: closest() returns
+   null), so the rule must not be namespaced under that slot. */
+html[data-dsh-fairy-visual] [class*="_727C8a_header"],
+html[data-dsh-fairy-visual] [class*="_727C8a_headerBlank"]{
+  border-bottom:0!important;
+  border-bottom-color:transparent!important;
+}
 html[data-dsh-fairy-visual] [data-slot="conversation"] [data-slot="conversation.session.header"] > header,
 html[data-dsh-fairy-visual] [data-slot="conversation"] [data-slot="conversation.header"] > header{
   background-color:transparent!important;

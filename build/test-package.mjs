@@ -59,6 +59,9 @@ assert.ok(zzzSource.includes('dshDesktopSidebarSurface'), 'shell sidebar plate m
 assert.ok(zzzSource.includes('--dsh-zzz-sheen),var(--dsh-zzz-weave)!important') && zzzSource.includes('inset 0 0 10px rgba(0,0,0,.30)'), 'history sheen and inner shadow must stay');
 assert.ok(zzzSource.includes('linear-gradient(180deg,rgba(28,28,28,.96) 0%,rgba(24,24,24,.72) 46%,rgba(19,19,19,.30) 78%,rgba(19,19,19,0) 100%)'), 'session header must fade into the conversation plane');
 assert.ok(!zzzSource.includes('border-bottom:1px solid #444444!important'), 'session header must not close with a hard rule');
+// The host header rule lives on ._727C8a_header, which is NOT inside
+// [data-slot="conversation"]; the override must stay un-namespaced or it never matches.
+assert.ok(zzzSource.includes('[class*="_727C8a_header"]') && zzzSource.includes('[class*="_727C8a_headerBlank"]'), 'host session-header border must be cleared on the real element');
 
 const runtimeFiles = [
   'package.json', 'cordis.patch.yml', 'lib/index.js', 'lib/client.js',
