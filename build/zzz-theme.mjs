@@ -171,12 +171,6 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="shell.over
 html[data-dsh-fairy-visual] aside.dshDesktopSidebarSurface,
 html[data-dsh-fairy-visual] [class*="dshDesktopSidebarSurface"]{
   background-color:#282828!important;
-  /* The inner board has the weave but this outer plate did not, and it is the
-     element whose right edge touches the conversation plane - so the boundary was
-     textured-vs-flat and read as a vertical seam. */
-  background-image:var(--dsh-zzz-weave)!important;
-  background-size:var(--dsh-zzz-weave-size)!important;
-  background-position:var(--dsh-zzz-weave-position)!important;
   border-right:0!important;
   box-shadow:none!important;
 }
@@ -185,21 +179,16 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [class*="dshDesktopSid
   background-color:#e6e2d6!important;
 }
 /* Sidebar board and history card. */
-/* The board's right-hand "ridge" decoration is what the eye reads as a seam here:
-   --dsh-sidebar-ridge-face #444444 painted the bright rail (measured rgb 68) and
-   --dsh-sidebar-ridge-edge #000000 painted the pure-black column (measured rgb 0,
-   running the full window height). Both are decoration, not structure, so the whole
-   ridge stack collapses to the paper colour and the two columns meet cleanly. */
 html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{
   --dsh-sidebar-board-color:#282828;
   --dsh-sidebar-board-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave);
   --dsh-sidebar-elevation-contact:transparent;
   --dsh-sidebar-elevation-ambient:transparent;
-  --dsh-sidebar-ridge-contact:#282828;
-  --dsh-sidebar-ridge-highlight:#282828;
-  --dsh-sidebar-ridge-face:#282828;
+  --dsh-sidebar-ridge-contact:#444444;
+  --dsh-sidebar-ridge-highlight:#525252;
+  --dsh-sidebar-ridge-face:#444444;
   --dsh-sidebar-ridge-shade:#282828;
-  --dsh-sidebar-ridge-edge:#282828;
+  --dsh-sidebar-ridge-edge:#000000;
   --dsh-sidebar-ridge-cast-left:transparent;
   --dsh-sidebar-ridge-cast-right-contact:transparent;
   --dsh-sidebar-ridge-cast-right-ambient:transparent;
@@ -211,13 +200,6 @@ html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{
      meets the conversation plane by value. */
   border-right:0!important;
   background-color:#282828!important;
-  /* The conversation plane carries the 6px halftone; the sidebar board was flat
-     #282828. Where the two columns meet, that is a texture boundary - a visible
-     vertical seam even though both sides share the same base colour. Give the board
-     the same weave so the paper is continuous across the boundary. */
-  background-image:var(--dsh-zzz-weave)!important;
-  background-size:var(--dsh-zzz-weave-size)!important;
-  background-position:var(--dsh-zzz-weave-position)!important;
   box-shadow:none!important;
 }
 html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{
@@ -514,61 +496,6 @@ html[data-dsh-fairy-visual] [class*="_727C8a_headerBlank"]{
 html[data-dsh-fairy-visual] [class*="_727C8a_header"]::after{
   content:none!important;
 }
-/* The shell draws an 8px drag handle right on the sidebar/conversation boundary.
-   Macro-measured at the boundary: a bright #444444 strip (rgb 68) then a hard black
-   column, while both columns are #282828 paper - so the handle presented itself as a
-   lit rail plus a black crack. Keep the hit area (it is functional) but stop painting
-   it AND its descendants: the visible rail comes from children, not the root. */
-html[data-dsh-fairy-visual] [class*="dshDesktopResizeHandle"],
-html[data-dsh-fairy-visual] [class*="dshDesktopResizeHandle"] *{
-  background:transparent!important;
-  background-color:transparent!important;
-  background-image:none!important;
-  border:0!important;
-  box-shadow:none!important;
-  outline:0!important;
-}
-html[data-dsh-fairy-visual] [class*="dshDesktopResizeHandle"]::before,
-html[data-dsh-fairy-visual] [class*="dshDesktopResizeHandle"]::after,
-html[data-dsh-fairy-visual] [class*="dshDesktopResizeHandle"] *::before,
-html[data-dsh-fairy-visual] [class*="dshDesktopResizeHandle"] *::after{
-  content:none!important;
-  background:none!important;
-  border:0!important;
-  box-shadow:none!important;
-}
-/* The hard black edge immediately right of the rail: it belongs to the join between
-   the two promoted columns. Overlap the conversation plane 1px under the sidebar so
-   the seam always has paper behind it. */
-html[data-dsh-fairy-visual] main.dshDesktopConversationSurface{
-  margin-left:-1px!important;
-  padding-left:1px!important;
-}
-/* The 1px black edge under the handle: clear any right border on the sidebar
-   surfaces so no dark line separates the two columns. */
-html[data-dsh-fairy-visual] [class*="dshDesktopUpstreamSidebar"],
-html[data-dsh-fairy-visual] [class*="dshDesktopSidebarSurface"]{
-  border-right:0!important;
-  box-shadow:none!important;
-}
-
-/* The 2px pure-black column spanning the FULL window height (y=0..1437 at device
-   pixels 528..529) is a compositing seam, not a painted rule: every element at that
-   column is transparent or #282828, yet the gap renders rgb(0,0,0) because the
-   sidebar is 280 CSS wide and 280 * 1.8927083 = 529.96, leaving the 1px join between
-   the two promoted layers with nothing painted behind it. Overlap the conversation
-   plane under the sidebar edge by 1px so the seam always has paper behind it; the
-   sidebar keeps its own stacking order, so nothing visible shifts. */
-html[data-dsh-fairy-visual] main.dshDesktopConversationSurface{
-  margin-left:-1px!important;
-  padding-left:1px!important;
-}
-html[data-dsh-fairy-visual] [class*="dshDesktopSidebarSurface"],
-html[data-dsh-fairy-visual] [class*="dshDesktopUpstreamSidebar"]{
-  position:relative!important;
-  z-index:1!important;
-}
-
 /* The Windows caption row is an opaque rgb(19,19,19) strip covering the very top of
    the window. Measured in the conversation column: rows 0..58 are flat #131313 with
    ZERO texture variance (std 0.00), while from y=60 down the halftone starts
