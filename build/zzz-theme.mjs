@@ -195,6 +195,54 @@ html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"]::after{
   border-radius:14px!important;
   box-shadow:none!important;
 }
+/* Session and nav rows are painted by their own classes, not by a token, so the
+   board colour alone leaves the selected row in the old blue-grey. Selected is a
+   state: ZZZ marks it with the yellow plate, everything else stays on paper. */
+html[data-dsh-fairy-visual] [role="treeitem"]{
+  border-radius:10px!important;
+  color:#f7f7f7!important;
+}
+html[data-dsh-fairy-visual] [role="treeitem"][aria-selected="true"],
+html[data-dsh-fairy-visual] [role="treeitem"][aria-current="page"],
+html[data-dsh-fairy-visual] [role="treeitem"][class*="_selected"]{
+  background-color:#e2bb27!important;
+  background-image:var(--dsh-zzz-plate)!important;
+  color:#101010!important;
+  box-shadow:0 0 0 1.5px #000000!important;
+}
+html[data-dsh-fairy-visual] [role="treeitem"]:is([aria-selected="true"],[aria-current="page"],[class*="_selected"]) *{
+  color:#101010!important;
+}
+html[data-dsh-fairy-visual] [role="treeitem"]:not([aria-selected="true"]):not([aria-current="page"]):not([class*="_selected"]):hover{
+  background-color:#202020!important;
+  background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
+}
+html[data-dsh-fairy-visual] [data-dsh-fairy-history-surface="true"] [role="treeitem"]:not([aria-selected="true"]):not([aria-current="page"]):not([class*="_selected"]){
+  background-color:transparent!important;
+  background-image:none!important;
+}
+html[data-dsh-fairy-visual] [data-slot="sidebar"] [class*="_panelRow"],
+html[data-dsh-fairy-visual] [data-slot="sidebar"] [class*="_panelRow"] *{
+  color:#f7f7f7!important;
+}
+html[data-dsh-fairy-visual] [data-slot="sidebar"] [class*="_panelRow"]{
+  border-radius:10px!important;
+}
+html[data-dsh-fairy-visual] [data-slot="sidebar"] [class*="_panelRow"]:hover{
+  background-color:#202020!important;
+  background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [role="treeitem"]{color:#101010!important}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [role="treeitem"]:not([aria-selected="true"]):not([aria-current="page"]):not([class*="_selected"]):hover{
+  background-color:#ded8c9!important;
+  background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
+}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="sidebar"] [class*="_panelRow"],
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="sidebar"] [class*="_panelRow"] *{color:#101010!important}
+html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-slot="sidebar"] [class*="_panelRow"]:hover{
+  background-color:#ded8c9!important;
+  background-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave)!important;
+}
 html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-sidebar-layer="true"]{
   --dsh-sidebar-board-color:#e6e2d6;
   --dsh-sidebar-board-image:var(--dsh-zzz-sheen),var(--dsh-zzz-weave);

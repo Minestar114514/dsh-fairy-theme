@@ -39,6 +39,8 @@ assert.ok(zzzSource.includes('--dsh-zzz-watermark') && zzzSource.includes('auto 
 assert.ok(zzzSource.includes('--dsh-zzz-weave-size:6px 6px,6px 6px,6px 6px,6px 6px'), 'four-layer 6px halftone sizing missing');
 assert.ok(zzzSource.includes('[data-dsh-fairy-composer-material="true"]{visibility:hidden!important}'), 'old composer material must be hidden without removing its measured DOM');
 assert.ok(zzzSource.includes('--dsh-zzz-green:#00cc0c') && zzzSource.includes(':focus-within::after'), 'ZZZ composer focus ring and send disc missing');
+assert.ok(zzzSource.includes('[role="treeitem"][aria-selected="true"]') && zzzSource.includes('[class*="_selected"]'), 'selected session row must be restyled, not left on the host blue-grey');
+assert.ok(zzzSource.includes('[class*="_panelRow"]'), 'sidebar nav rows must be restyled');
 assert.ok(zzzSource.includes('clip-path:none') && zzzSource.includes('box-shadow:none'), 'history card must not keep the legacy cutout/shadow stack');
 
 const runtimeFiles = [
