@@ -56,6 +56,7 @@
 ## 素材与许可
 
 - `vendor/zzz-watermark.png` 来自 dsh-theme-zzz 0.3.8 的客户端内联 PNG，在构建时重新内联到 Fairy 客户端。
+- 该素材仅保留 ZZ 标志（390×436）。原图下方的「绝·区·零」与「ZENLESS ZONE ZERO」字样已按用户要求裁除，背景只留图形，不含文字；发布断言会校验素材高度，防止误换回含字版本。
 - 上游 MIT 许可保存在 `packages/dsh-fairy/licenses/ZZZ-theme-MIT.txt`。
 - Zenless Zone Zero 名称、标志和美术归各自所有者；上游许可不覆盖这些素材，也不表示官方认可。
 - 印品鸿蒙体仍由用户本机提供，包内没有字体二进制。

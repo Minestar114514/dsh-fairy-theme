@@ -36,6 +36,16 @@ assert.ok(zzzSource.includes('--dsh-sidebar-board-color:#e6e2d6'), 'light sideba
 assert.ok(zzzSource.includes('[class*="_centerCol"]') && zzzSource.includes('background-color:#131313'), 'shell centre column must be painted');
 assert.ok(zzzSource.includes('[data-slot="main.conversation"] > [class*="_root"]') && zzzSource.includes('background-color:transparent!important'), 'opaque conversation root must reveal the watermark');
 assert.ok(zzzSource.includes('--dsh-zzz-watermark') && zzzSource.includes('auto 56vh') && zzzSource.includes('background-position:50% 46%'), 'static ZZZ watermark must be painted on the shell centre plane');
+// The asset ships the ZZ glyph only: the wordmark lines (绝·区·零, ZENLESS ZONE
+// ZERO) were cropped out at the user's request, so the aspect ratio is the guard
+// that the text bands never come back through a careless asset swap.
+const watermarkSize = (() => {
+  const bytes = readFileSync(join(suite, 'vendor', 'zzz-watermark.png'));
+  if (bytes.toString('ascii', 1, 4) !== 'PNG') throw new Error('watermark must be a PNG');
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+})();
+assert.ok(watermarkSize.height <= 460, `watermark must contain the glyph only, got height ${watermarkSize.height}`);
+assert.ok(watermarkSize.width < watermarkSize.height, `watermark must be the portrait glyph, got ${watermarkSize.width}x${watermarkSize.height}`);
 assert.ok(zzzSource.includes('--dsh-zzz-weave-size:6px 6px,6px 6px,6px 6px,6px 6px'), 'four-layer 6px halftone sizing missing');
 assert.ok(zzzSource.includes('[data-dsh-fairy-composer-material="true"]{visibility:hidden!important}'), 'old composer material must be hidden without removing its measured DOM');
 assert.ok(zzzSource.includes('--dsh-zzz-green:#00cc0c') && zzzSource.includes(':focus-within::after'), 'ZZZ composer focus ring and send disc missing');
