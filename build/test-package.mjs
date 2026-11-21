@@ -36,6 +36,14 @@ assert.ok(zzzSource.includes('--dsh-sidebar-board-color:#e6e2d6'), 'light sideba
 assert.ok(zzzSource.includes('[class*="_centerCol"]') && zzzSource.includes('background-color:#131313'), 'shell centre column must be painted');
 assert.ok(zzzSource.includes('[data-slot="main.conversation"] > [class*="_root"]') && zzzSource.includes('background-color:transparent!important'), 'opaque conversation root must reveal the watermark');
 assert.ok(zzzSource.includes('--dsh-zzz-watermark') && zzzSource.includes('auto 40vh') && zzzSource.includes('background-position:50% 46%'), 'static ZZZ watermark must be painted on the shell centre plane');
+// Performance: the body fills the viewport and never scrolls, so a
+// viewport-fixed background paints exactly like the default while forcing Chrome
+// to keep a fixed background layer and re-composite it. Only the sidebar board
+// (a narrow left column, where fixed vs element-relative watermark placement
+// differ) must keep background-attachment:fixed.
+const bodyRule = zzzSource.slice(zzzSource.indexOf('html[data-dsh-fairy-visual] body{'), zzzSource.indexOf('html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body{'));
+assert.ok(!bodyRule.includes('background-attachment:fixed'), 'body rule must not keep a viewport-fixed background layer');
+assert.ok(/\[data-dsh-fairy-sidebar-layer="true"\][^{]*\{[^}]*background-attachment:fixed/.test(zzzSource), 'sidebar board must keep its viewport-fixed watermark placement');
 // The asset ships the ZZ glyph only: the wordmark lines (绝·区·零, ZENLESS ZONE
 // ZERO) were cropped out at the user's request, so the aspect ratio is the guard
 // that the text bands never come back through a careless asset swap.

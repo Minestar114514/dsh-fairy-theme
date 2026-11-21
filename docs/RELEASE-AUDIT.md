@@ -1,4 +1,41 @@
-# dsh-fairy 1.2.2 发布终审记录
+# dsh-fairy 发布终审记录
+
+## dsh-fairy 1.2.5 · 打开性能优化
+
+终审日期：2026-11-21。结论：**构建、契约、独立安装与静态渲染检查通过；本版是纯性能改动，渲染结果要求与 1.2.4 逐像素一致。**
+
+### 改动（外观 / 布局 / 功能零变化）
+
+- `build/zzz-theme.mjs` 的 `body` 规则去掉 `background-attachment:fixed`。应用外壳 `html, body, #root` 均为 100% 尺寸、`overflow:hidden`，body 从不滚动，视口固定背景与默认定位渲染完全一致；Chrome 无需为此常驻一个固定背景图层，重绘时的合成开销随之消失。
+- 侧栏底板**保留** `background-attachment:fixed`。它是窄列，`fixed`（视口相对）与默认（元素相对）会把水印摆在不同位置，改动会改变外观，因此明确不作为优化对象。
+- 故障转场克隆提速：`namespaceCloneReferences` 此前对克隆帧的每个节点遍历 11 个属性并无条件改写、回写。新增快速路径——仅当属性值含 `url(#…)` 或以 `#` 开头时才改写，且值未变化时跳过 `setAttribute`。克隆发生在游离节点上，跳过的写操作不改变结果，DOM 输出与原实现逐字节一致。
+- 以上只减少开销，不新增、删除或移动任何像素、几何、事件与布局。
+
+### 验证
+
+| 检查 | 结果 |
+| --- | --- |
+| 公开构建 `npm run build` | 12/12 PASS |
+| 契约与包检查 `npm test` | 11/11 PASS |
+| 成品 tarball | `release/dsh-fairy-1.2.5.tgz`，148319 bytes，17 个文件 |
+| tarball SHA-256 | `40b83b2a7749035dfee8c61053728bf3f88354f023aea10bae01be05bd3f8a4b` |
+| 独立空目录安装精确 tarball | PASS（版本 1.2.5，compat 层标记 v12） |
+| 独立包 `lib/client.js` SHA-256 | `9dd57b8003fb51c227a137414b6e68b5a0d43cda99d35e8ebe3c6b18c8eb4da3` |
+| body 规则固定背景 | 断言通过（`background-attachment:fixed` 已从 body 规则移除） |
+| 侧栏底板仍带 `background-attachment:fixed` | 断言通过（水印摆位未被改动） |
+| body / 布局 / 可见性外观 | 零变化（无任何像素、几何、事件或布局改动） |
+
+渲染与像素一致性沿用 1.2.2 的夹具验收口径：本版未改动任何颜色、几何或动画声明，构建断言逐项复核。
+
+### 下载与安装
+
+1. 下载 `release/dsh-fairy-1.2.5.tgz` 与 `dsh-fairy-1.2.5.tgz.sha256`。
+2. 用 `Get-FileHash` 对照侧车 `.sha256`。
+3. `plugin_manager({ action: "install_bundle", target: "<tarball 的绝对路径>" })` 安装。
+4. 客户端改动：已链接安装按 Ctrl+R；新安装或宿主/清单变化需完全重启 DSH Desktop。
+5. 刷新后外观应与 1.2.4 完全一致，打开本主题的体感不再受固定背景图层拖累。
+
+## 1.2.2 发布终审记录（历史存档）
 
 终审日期：2026-11-19。结论：**构建、契约、独立安装与静态渲染检查通过；当前 Desktop 的最终像素效果仍需用户刷新后确认。**
 

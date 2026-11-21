@@ -140,7 +140,10 @@ html[data-dsh-fairy-visual] body{
   background-repeat:no-repeat,no-repeat,repeat,repeat,repeat!important;
   background-size:auto 40vh,100% 100%,var(--dsh-zzz-weave-size)!important;
   background-position:50% 46%,0 0,var(--dsh-zzz-weave-position)!important;
-  background-attachment:fixed!important;
+  /* No background-attachment:fixed: this surface never scrolls (the app frame
+     is overflow:hidden), so a viewport-fixed background paints exactly like the
+     default while forcing Chrome to keep a fixed background layer and
+     re-composite it. Dropping it is visually identical and removes the cost. */
 }
 html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body{
   background-color:#eeece4!important;
@@ -222,6 +225,10 @@ html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{
   background-repeat:no-repeat,no-repeat,repeat,repeat,repeat!important;
   background-size:auto 40vh,100% 100%,var(--dsh-zzz-weave-size)!important;
   background-position:50% 46%,0 0,var(--dsh-zzz-weave-position)!important;
+  /* Keep background-attachment:fixed here: this board is a narrow left column,
+     so a viewport-fixed background and the default element-relative one position
+     the watermark differently. The body rule above is the only surface where
+     fixed is truly equivalent, because the body fills the viewport. */
   background-attachment:fixed!important;
   box-shadow:none!important;
 }

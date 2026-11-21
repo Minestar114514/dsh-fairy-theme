@@ -30,15 +30,15 @@
 1. 下载 Release 中的 `dsh-fairy-<version>.tgz` 与对应 `.sha256`。先在 PowerShell 核对哈希（路径换成实际下载位置）：
 
    ```powershell
-   Get-FileHash 'C:\path\to\dsh-fairy-1.2.4.tgz' -Algorithm SHA256
-   Get-Content 'C:\path\to\dsh-fairy-1.2.4.tgz.sha256'
+   Get-FileHash 'C:\path\to\dsh-fairy-1.2.5.tgz' -Algorithm SHA256
+   Get-Content 'C:\path\to\dsh-fairy-1.2.5.tgz.sha256'
    ```
 
    两处 SHA-256 必须一致。
 2. 在 DSH 中让代理执行（路径换成实际绝对路径）：
 
    ```text
-   plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-fairy-1.2.4.tgz" })
+   plugin_manager({ action: "install_bundle", target: "C:\\path\\to\\dsh-fairy-1.2.5.tgz" })
    ```
 
    若当前版本提供图形化“安装 Bundle / 从磁盘安装”，也可直接选择该 tarball。

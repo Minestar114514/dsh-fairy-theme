@@ -40,7 +40,7 @@ const suite = join(here, '..');
 const PRISTINE = join(suite, 'vendor', 'fairy-visual-client.js');
 const TARGET = join(suite, 'packages', 'dsh-fairy-visual', 'lib', 'client.js');
 
-export const COMPAT_VERSION = 11;
+export const COMPAT_VERSION = 12;
 
 const COMPAT = String.raw`
 		// ── dsh-fairy runtime-adaptive compatibility layer (compat v${COMPAT_VERSION}) ──
@@ -611,6 +611,20 @@ function transform(source) {
   if (!exportRe.test(c)) fail('module.exports apply anchor not found');
   c = c.replace(exportRe, 'module.exports = {\n\t\t\tapply: __fairyGuardedApply,');
 
+  // 9) Glitch-transition clone cost. Every session/mode switch deep-clones the
+  //    whole frame (up to four clones) and then rewrites SVG fragment references.
+  //    The rewrite only ever changes a value that contains `url(#…)` or starts
+  //    with `#`; for every other attribute the regex returns the input unchanged
+  //    and the follow-up setAttribute writes the same value straight back. Both
+  //    passes run on a freshly detached clone, so skip them when nothing can
+  //    change. The resulting DOM is identical.
+  const rewriteGuardRe = /(if \(!value\) return value;)(\s+)(let next = value\.replace\(.*\/g)/;
+  if (!rewriteGuardRe.test(c)) fail('clone rewrite fast-path anchor not found');
+  c = c.replace(rewriteGuardRe, (_match, head, _ws, tail) => `${head}\n\t\t\t\t\tif (!value.includes("url(#") && !value.startsWith("#")) return value;\n\t\t\t\t\t${tail}`);
+  const setAttrRe = /if \(value\) node\.setAttribute\(attribute, rewrite\(value\)\);/;
+  if (!setAttrRe.test(c)) fail('clone setAttribute anchor not found');
+  c = c.replace(setAttrRe, 'if (value) { const next = rewrite(value); if (next !== value) node.setAttribute(attribute, next); }');
+
   // 8) Assert the artifact carries what we think it carries.
   const assertions = [
     ['settingsScope namespaced call sites gone', !/ctx\.settingsScope\.bind\(\{\s*namespace:\s*(SETTINGS|IDENTITY_SETTINGS)_NAMESPACE/.test(c)],
@@ -628,6 +642,9 @@ function transform(source) {
     ['original mode capture preserved', c.includes('transition.mode.capture') && c.includes('const duration = 720;')],
     ['full glitch slices preserved', c.includes('addSlice(0, capturedFrame)') && c.includes('data-dsh-transition-layer", "bar"')],
     ['offscreen layout reads removed', !c.includes('clonedElementLists.set(clone, pruneOffscreenSubtrees')],
+    ['clone rewrite fast-path', c.includes('if (!value.includes("url(#") && !value.startsWith("#")) return value;')],
+    ['clone setAttribute skips no-ops', c.includes('if (next !== value) node.setAttribute(attribute, next);')],
+    ['original clone setAttribute gone', !c.includes('if (value) node.setAttribute(attribute, rewrite(value));')],
     ['scoped transition state sync', c.includes('const stateSources = [...new Set([frame, ...frame.querySelectorAll(stateSelector)])];')],
     ['transition avoids forced scroll layout', !c.includes('target.scrollTop = source.scrollTop') && !c.includes('target.scrollLeft = source.scrollLeft')],
     ['whole-frame shake removed', !c.includes('this.frameAnimation = frame.animate(shakeFrames')],
