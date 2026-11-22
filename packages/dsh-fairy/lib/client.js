@@ -377,7 +377,22 @@ window.__ModuleLoader__.load({
 
 //#endregion
 //#region src/client/style.js
-	var style_exports = /* @__PURE__ */ __exportAll({ injectStyles: () => injectStyles });
+	var style_exports = /* @__PURE__ */ __exportAll({ injectStyles: () => injectStyles, reshuffleEousAction: () => reshuffleEousAction });
+	/**
+	 * Pick one of the Eous running-icon actions for this session.
+	 * Called from injectStyles (first paint) and from the controller's bind()
+	 * whenever the bound session id changes, so a new session re-rolls instead
+	 * of keeping the page-load value for the whole SPA lifetime.
+	 */
+	function reshuffleEousAction(seedText) {
+		try {
+			const root = document.documentElement;
+			if (!root) return;
+			let pick = Math.floor(Math.random() * 2);
+			if (pick < 0 || pick > 1) pick = 0;
+			root.dataset.dshFairyEous = String(pick);
+		} catch (e) {}
+	}
 	function injectStyles() {
 		if (document.getElementById("dsh-fairy-visual-style")) return;
 		const el = document.createElement("style");
@@ -497,7 +512,7 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
 		try {
 			const root = document.documentElement;
 			if (root && root.dataset.dshFairyEous === void 0) {
-				root.dataset.dshFairyEous = String(Math.floor(Math.random() * 2));
+				reshuffleEousAction();
 			}
 		} catch (e) {}
 
@@ -6864,7 +6879,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		const { SETTINGS_NAMESPACE, STYLE_ID, MODE_ATTR, POWER_MODE_ATTR, THEME_ATTR, POWER_TOGGLE_WIDTH, POWER_TOGGLE_HEIGHT, DEFAULT } = (init_constants(), __toCommonJS(constants_exports));
 		const IDENTITY_SETTINGS_NAMESPACE = "fairy";
 		const { deriveSessionActivity, syncDocumentMode } = (init_utils(), __toCommonJS(utils_exports));
-		const { injectStyles } = (init_style(), __toCommonJS(style_exports));
+		const { injectStyles, reshuffleEousAction } = (init_style(), __toCommonJS(style_exports));
 		const { mountComposerDock } = require_composer_dock();
 		const { createLifecycleScope, claimSingleton } = require_lifecycle();
 		const { createManagedMutationObserver, getDomObserverManager } = require_dom_observer_manager();
@@ -6949,7 +6964,10 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			bind() {
 				const id = fairyCurrentSessionId(this.sessions);
 				const next = id == null ? null : this.sessions?.binding?.(id)?.session || null;
-				if (this.hasBoundSession && id !== this.boundSessionId && this.state.settings.enabled) this.sessionTransition.trigger();
+				if (this.hasBoundSession && id !== this.boundSessionId && this.state.settings.enabled) {
+					this.sessionTransition.trigger();
+					if (id != null) reshuffleEousAction(id);
+				}
 				this.boundSessionId = id;
 				this.hasBoundSession = true;
 				if (next === this.session) return this.update();
