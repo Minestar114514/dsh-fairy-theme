@@ -6986,6 +6986,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					activity = deriveSessionActivity(snap);
 				}
 				if (this.state.activity === activity && this.state.lifecycle === lifecycle && this.state.sessionId === sessionId) return;
+				if (lifecycle === "running" && this.state.lifecycle !== "running") reshuffleEousAction(sessionId);
 				this.state = {
 					...this.state,
 					activity,
