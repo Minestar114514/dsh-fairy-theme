@@ -5137,7 +5137,16 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				selectedSessionItems(tree).forEach((node) => mark(node, "data-dsh-fairy-selected-session"));
 				const newSessionControls = newSessionButtons(side);
 				const brandCandidate = sidebarBrandButton(side);
-				const ownedBrand = !(Boolean(openSidebarControl) || !sidebarCollapseControl(document)) ? brandCandidate : null;
+				/*
+				 * The shell keeps the WIDE brand button mounted for the whole collapse/expand width
+				 * animation, but flips the rail toggle's aria-label to "打开侧边栏" the moment the
+				 * animation starts. The old `openSidebarControl` test therefore dropped the brand
+				 * anchor for those frames, the button fell through to the native-new-session branch
+				 * below, and the user saw the DeepSeek wordmark flash on a yellow plate mid-shrink.
+				 * The brand's own name slot identifies it without depending on the toggle state.
+				 */
+				const brandIsWide = Boolean(brandCandidate && brandCandidate.querySelector('[data-slot="sidebar.brand.name"]'));
+				const ownedBrand = brandIsWide || (!openSidebarControl && Boolean(sidebarCollapseControl(document))) ? brandCandidate : null;
 				mark(ownedBrand, "data-dsh-fairy-brand-anchor");
 				newSessionControls.filter((button) => button !== ownedBrand).forEach((button) => mark(button, "data-dsh-fairy-native-new-session"));
 				const stage = conversation(document);
