@@ -459,6 +459,54 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
 		appendSection("hero", `.dsh-fairy-hero-native-headline{min-height:74px;visibility:visible!important;opacity:1;transition:opacity 460ms cubic-bezier(.16,1,.3,1),visibility 0s}.dsh-fairy-hero-native-headline.dsh-fairy-hero-native-headline-hidden{visibility:hidden!important;opacity:0;transition:opacity 280ms cubic-bezier(.7,0,.84,0),visibility 0s linear 280ms}.dsh-fairy-hero-host{position:fixed;z-index:0!important;top:clamp(96px,calc(90px + min(36vh,450px)),calc(100dvh - 220px));display:flex;flex-direction:column;align-items:center;gap:2px;width:max-content;max-width:none;pointer-events:none;transform:translateX(-50%);white-space:nowrap;opacity:0;visibility:hidden;transition:none!important}.dsh-fairy-hero-host[data-active=true]{opacity:1;visibility:visible;transition:none!important}.dsh-fairy-hero-main{position:relative;z-index:0;isolation:isolate;color:#f4f7fb;font-family:"Avenir Next","Arial Narrow","DIN Condensed","Microsoft YaHei",sans-serif;font-size:52px;font-weight:750;line-height:1;letter-spacing:0}.dsh-fairy-hero-sub{position:relative;display:flex;align-items:center;gap:44px;color:#aebbc9;font-family:var(--dsw-font-family);font-size:15px;font-weight:500;line-height:1}.dsh-fairy-hero-sub::before,.dsh-fairy-hero-sub::after{content:'';position:absolute;top:50%;width:240px;height:1px;background:currentColor;transform:translateY(-50%);pointer-events:none}.dsh-fairy-hero-sub::before{right:calc(100% + 12px)}.dsh-fairy-hero-sub::after{left:calc(100% + 12px)}.dsh-fairy-hero-sub-char{display:block}@media(max-width:520px){.dsh-fairy-hero-native-headline{min-height:45px}.dsh-fairy-hero-host{top:clamp(86px,calc(90px + min(31vh,324px)),calc(100dvh - 190px));gap:2px}.dsh-fairy-hero-main{font-size:30px}.dsh-fairy-hero-sub{gap:18px;font-size:12px}.dsh-fairy-hero-sub::before,.dsh-fairy-hero-sub::after{width:84px}.dsh-fairy-hero-sub::before{right:calc(100% + 7px)}.dsh-fairy-hero-sub::after{left:calc(100% + 7px)}}@media(prefers-reduced-motion:reduce){.dsh-fairy-hero-native-headline,.dsh-fairy-hero-host{transition:none!important}}`);
 		appendSection("composer", `html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"],html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body{color-scheme:light}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body{background:#f7fafc!important;--dsw-alias-bg-base:#f7fafc!important;--dsw-alias-bg-layer-1:#fff!important;--dsw-alias-bg-layer-2:#edf4f8!important;--dsw-alias-bg-layer-3:#dfebf3!important;--dsw-alias-bg-module-platform:#f3f7fa!important;--dsw-alias-bg-overlay:#fff!important;--dsw-alias-label-primary:#172531!important;--dsw-alias-label-secondary:#526675!important;--dsw-alias-label-tertiary:#748694!important;--dsw-alias-icon-primary:#263b4b!important;--dsw-alias-border-l1:rgba(32,111,149,.24)!important;--dsw-alias-border-l2:rgba(32,91,122,.14)!important;--dsw-alias-brand-primary:#1688ce!important;--dsw-alias-button-primary-fill:#1688ce!important;--dsw-alias-button-primary-hover:#0f78b8!important;--dsw-specific-sidebar-fill:#f3f7fa!important;--dsw-specific-sidebar-nav-item-hover:#e9f1f6!important;--dsw-specific-sidebar-nav-item-active:#dcebf5!important;--dsw-specific-sidebar-nav-item-active-accent:#1688ce!important;--dsw-specific-input-major:#fff!important;--dsw-specific-menu:#fff!important;--dsw-specific-selector:#fff!important;--dsw-specific-bubble:#e7f2f9!important;--dsw-specific-tip:#fff!important;--dsw-alias-button-elevated-fill:#fff!important;--dsw-alias-button-floating-fill:#fff!important;--dsw-alias-button-floating-hover:#e5f0f7!important;--dsw-alias-button-ghost-active-fill:#dcebf5!important;--dsw-alias-markdown-citation:#e7f2f9!important;--dsw-alias-markdown-code-block:#f0f5f8!important;--dsw-alias-markdown-code-block-banner:#e8f0f5!important;--dsw-alias-markdown-inline-code:#e7f2f9!important;--dsw-alias-markdown-tag:#e7f2f9!important;--dsw-alias-markdown-code-segment-selected:#e1edf5!important;--dsw-alias-markdown-code-segment-unselected:#f0f5f8!important;--dsw-alias-markdown-placeholder:#eaf1f5!important;--dsw-alias-scrollbar-bg-l2:#d2e0e9!important;--dsw-alias-scrollbar-hover-l2:#a8bfce!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-composer-card="true"]{background:#fff!important;border-color:rgba(32,111,149,.22)!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-composer-card="true"] textarea{color:#172531!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-hdd-fx:before{background-image:linear-gradient(rgba(34,126,166,.055) 1.5px,transparent 1.5px),linear-gradient(90deg,rgba(34,126,166,.055) 1.5px,transparent 1.5px)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-hdd-glow-a{background:radial-gradient(ellipse 56vmax 29vh at 46% 48%,rgba(48,180,229,.12),rgba(54,184,255,.055) 52%,transparent 100%)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-hdd-glow-b{background:radial-gradient(ellipse 53vmax 37vh at 55% 52%,rgba(139,115,241,.09),rgba(119,91,255,.04) 53%,transparent 100%)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-hdd-glow-c{background:radial-gradient(ellipse 50vmax 26vh at 54% 49%,rgba(154,91,233,.085),rgba(143,94,255,.035) 53%,transparent 100%)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-hero-main{color:#172531}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-hero-sub{color:#607585}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-mark-title{color:#1b2b38}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-mark-sub{color:#667b8b}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-sidebar-open-control="true"]:before{background:radial-gradient(circle at 64% 66%,currentColor 0 2.1px,transparent 2.5px),radial-gradient(circle at 50% 50%,#f7fafc 0 4.4px,transparent 4.8px),radial-gradient(circle at 50% 50%,currentColor 0 7px,transparent 7.4px),radial-gradient(circle at 50% 50%,#f7fafc 0 10px,transparent 10.4px)}`);
 		appendSection("shared-surfaces", `.dsh-fairy-toggle-group{box-sizing:border-box}`);
+		appendSection("settings-page", `.dsh-fairy-set{display:flex;flex-direction:column;gap:18px;padding:4px 2px 8px;font-family:var(--dsw-font-family,"system-ui,sans-serif")}
+.dsh-fairy-set-section{border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1);overflow:hidden}
+.dsh-fairy-set-section-head{padding:12px 14px 10px;border-bottom:1px solid color-mix(in srgb,var(--dsw-alias-border-l2) 60%,transparent)}
+.dsh-fairy-set-section-title{margin:0;font-size:13px;font-weight:600;line-height:18px;letter-spacing:.04em;color:var(--dsw-alias-label-primary)}
+.dsh-fairy-set-section-hint{margin:4px 0 0;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}
+.dsh-fairy-set-section-body{display:flex;flex-direction:column}
+.dsh-fairy-set-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 14px}
+.dsh-fairy-set-row+.dsh-fairy-set-row{border-top:1px solid color-mix(in srgb,var(--dsw-alias-border-l2) 38%,transparent)}
+.dsh-fairy-set-row[data-wide=true]{flex-direction:column;align-items:stretch;gap:10px}
+.dsh-fairy-set-row[data-disabled=true] .dsh-fairy-set-row-text{opacity:.45}
+.dsh-fairy-set-row-text{display:flex;flex-direction:column;gap:3px;min-width:0}
+.dsh-fairy-set-row-label{font-size:12.5px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-primary)}
+.dsh-fairy-set-row-hint{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary);max-width:52ch}
+.dsh-fairy-set-row-control{display:flex;align-items:center;flex:none}
+.dsh-fairy-set-row[data-wide=true] .dsh-fairy-set-row-control{width:100%}
+/* switch — the only toggle shape on the page */
+.dsh-fairy-set-switch{position:relative;flex:none;width:40px;height:22px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;cursor:pointer;transition:background .16s ease,border-color .16s ease}
+.dsh-fairy-set-switch:hover{border-color:var(--dsw-alias-label-tertiary)}
+.dsh-fairy-set-switch:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.dsh-fairy-set-switch-knob{position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--dsw-alias-label-tertiary);transition:transform .16s ease,background .16s ease}
+.dsh-fairy-set-switch[data-on=true]{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}
+.dsh-fairy-set-switch[data-on=true] .dsh-fairy-set-switch-knob{transform:translateX(18px);background:var(--dsw-alias-brand-primary-inverted,#101010)}
+/* segmented — every either/or choice */
+.dsh-fairy-set-segmented{display:inline-flex;flex:none;padding:2px;gap:2px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 70%,#000 6%)}
+.dsh-fairy-set-segmented-option{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 11px;border:0;border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1;cursor:pointer;white-space:nowrap;transition:background .14s ease,color .14s ease}
+.dsh-fairy-set-segmented-option:hover{color:var(--dsw-alias-label-primary)}
+.dsh-fairy-set-segmented-option:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+.dsh-fairy-set-segmented-option[data-active=true]{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary-inverted,#101010);font-weight:600}
+.dsh-fairy-set-segmented-dot{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:0;transition:opacity .14s ease}
+.dsh-fairy-set-segmented-option[data-active=true] .dsh-fairy-set-segmented-dot{opacity:.85}
+.dsh-fairy-set-row[data-wide=true] .dsh-fairy-set-segmented{align-self:flex-start}
+/* slider */
+.dsh-fairy-set-slider{display:flex;align-items:center;gap:12px;width:100%}
+.dsh-fairy-set-slider-input{--dsh-fairy-set-fill:0%;flex:1 1 auto;min-width:0;height:22px;margin:0;appearance:none;-webkit-appearance:none;background:transparent;cursor:pointer}
+.dsh-fairy-set-slider-input::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:linear-gradient(to right,var(--dsw-alias-brand-primary) 0 var(--dsh-fairy-set-fill),color-mix(in srgb,var(--dsw-alias-border-l2) 78%,transparent) var(--dsh-fairy-set-fill) 100%)}
+.dsh-fairy-set-slider-input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;border:2px solid var(--dsw-alias-bg-layer-1);background:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1px var(--dsw-alias-border-l2);cursor:grab}
+.dsh-fairy-set-slider-input:active::-webkit-slider-thumb{cursor:grabbing}
+.dsh-fairy-set-slider-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:3px;border-radius:6px}
+.dsh-fairy-set-slider-input::-moz-range-track{height:4px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-border-l2) 78%,transparent)}
+.dsh-fairy-set-slider-input::-moz-range-progress{height:4px;border-radius:999px;background:var(--dsw-alias-brand-primary)}
+.dsh-fairy-set-slider-input::-moz-range-thumb{width:12px;height:12px;border:2px solid var(--dsw-alias-bg-layer-1);border-radius:50%;background:var(--dsw-alias-brand-primary)}
+.dsh-fairy-set-slider-value{flex:none;min-width:56px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
+/* text input */
+.dsh-fairy-set-input{box-sizing:border-box;width:100%;height:32px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 88%,#000 4%);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px}
+.dsh-fairy-set-input::placeholder{color:var(--dsw-alias-label-tertiary)}
+.dsh-fairy-set-input:focus-visible{outline:none;border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 28%,transparent)}
+@media(prefers-reduced-motion:reduce){.dsh-fairy-set-switch,.dsh-fairy-set-switch-knob,.dsh-fairy-set-segmented-option{transition:none}}
+@media(max-width:520px){.dsh-fairy-set-row{flex-direction:column;align-items:stretch;gap:8px}.dsh-fairy-set-row-control{justify-content:flex-start}}`);
 		appendSection("render-mode", `.dsh-fairy-render-mode{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px}
 .dsh-fairy-render-mode-label{font:var(--dsw-font-xs-strong-13,12px system-ui);color:var(--dsw-alias-label-primary)}
 .dsh-fairy-render-mode-group{display:inline-flex;align-self:flex-start;height:28px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 72%,transparent)}
@@ -7890,6 +7938,94 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				}) : null]
 			});
 		}
+		// ── settings page primitives ──────────────────────────────────────
+		// One visual system for every control so dark/light follow the ZZZ tokens
+		// automatically. Each primitive is presentational only: state and persistence
+		// stay in Settings below.
+		function SettingsSection({ title, hint, children }) {
+			return jsxs("section", {
+				className: "dsh-fairy-set-section",
+				children: [
+					jsxs("div", {
+						className: "dsh-fairy-set-section-head",
+						children: [
+							jsx("h3", { className: "dsh-fairy-set-section-title", children: title }),
+							hint ? jsx("p", { className: "dsh-fairy-set-section-hint", children: hint }) : null
+						]
+					}),
+					jsx("div", { className: "dsh-fairy-set-section-body", children })
+				]
+			});
+		}
+		function SettingsRow({ label, hint, children, wide, disabled }) {
+			return jsxs("div", {
+				className: "dsh-fairy-set-row",
+				"data-wide": wide ? "true" : void 0,
+				"data-disabled": disabled ? "true" : void 0,
+				children: [
+					jsxs("div", {
+						className: "dsh-fairy-set-row-text",
+						children: [
+							jsx("span", { className: "dsh-fairy-set-row-label", children: label }),
+							hint ? jsx("span", { className: "dsh-fairy-set-row-hint", children: hint }) : null
+						]
+					}),
+					jsx("div", { className: "dsh-fairy-set-row-control", children })
+				]
+			});
+		}
+		function SettingsSwitch({ checked, onChange, label }) {
+			return jsx("button", {
+				type: "button",
+				role: "switch",
+				"aria-checked": String(Boolean(checked)),
+				"aria-label": label,
+				className: "dsh-fairy-set-switch",
+				"data-on": String(Boolean(checked)),
+				onClick: () => onChange(!checked),
+				children: jsx("span", { className: "dsh-fairy-set-switch-knob" })
+			});
+		}
+		function SettingsSegmented({ value, options, onChange, label }) {
+			return jsx("div", {
+				className: "dsh-fairy-set-segmented",
+				role: "radiogroup",
+				"aria-label": label,
+				children: options.map(([optionValue, text]) => jsxs("button", {
+					type: "button",
+					role: "radio",
+					"aria-checked": String(value === optionValue),
+					"data-active": String(value === optionValue),
+					className: "dsh-fairy-set-segmented-option",
+					onClick: () => onChange(optionValue),
+					children: [
+						jsx("span", { className: "dsh-fairy-set-segmented-dot" }),
+						text
+					]
+				}, optionValue))
+			});
+		}
+		function SettingsSlider({ value, min, max, step, onChange, label, format }) {
+			const shown = format ? format(value) : String(value);
+			return jsxs("div", {
+				className: "dsh-fairy-set-slider",
+				children: [
+					jsx("input", {
+						type: "range",
+						className: "dsh-fairy-set-slider-input",
+						"aria-label": label,
+						"aria-valuetext": shown,
+						min,
+						max,
+						step,
+						value,
+						style: { "--dsh-fairy-set-fill": `${Math.round(((value - min) / (max - min)) * 100)}%` },
+						onChange: (event) => onChange(Number(event.target.value))
+					}),
+					jsx("span", { className: "dsh-fairy-set-slider-value", children: shown })
+				]
+			});
+		}
 		function Settings({ controller, identitySettings }) {
 			const state = useController(controller);
 			const readIdentity = () => identitySettings.getSnapshot()?.value || {};
@@ -7900,101 +8036,201 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				return identitySettings.subscribe(refresh);
 			}, [identitySettings]);
 			const mode = identityValue.mode || "ling";
+			const settings = state.settings;
+			const enabled = Boolean(settings.enabled);
+			const theme = settings.theme === "light" ? "light" : "dark";
+			const renderMode = settings.renderMode === "performance" ? "performance" : "quality";
+			const powerMode = settings.powerMode === "low-power" ? "low-power" : "normal";
+			// Values the theme already owns; the page just exposes them.
+			const mascotScale = Number(settings.mascotScale) || 1;
+			const speed = Number(settings.mascotAnimationSpeed) || 1;
+			const dockHeight = Number(settings.composerDockHeight) || 132;
 			return jsxs("div", {
-				style: {
-					display: "grid",
-					gap: 12,
-					padding: 16
-				},
+				className: "dsh-fairy-set",
 				children: [
-					jsx("label", { children: [jsx("input", {
-						type: "checkbox",
-						checked: state.settings.enabled,
-						onChange: (event) => save(controller, "enabled", event.target.checked)
-					}), " 启用 HDD 视觉"] }),
-					jsx("label", { children: [jsx("input", {
-						type: "checkbox",
-						checked: state.settings.theme === "light",
-						onChange: (event) => save(controller, "theme", event.target.checked ? "light" : "dark")
-					}), " HDD 日间模式"] }),
-					jsx("label", { children: [jsx("input", {
-						type: "checkbox",
-						checked: state.settings.mascotVisible,
-						onChange: (event) => save(controller, "mascotVisible", event.target.checked)
-					}), " 显示 Fairy 主视觉"] }),
-					jsx("label", { children: [jsx("input", {
-						type: "checkbox",
-						checked: state.settings.powerMode === "low-power",
-						onChange: (event) => save(controller, "powerMode", event.target.checked ? "low-power" : "normal")
-					}), " 低功耗模式"] }),
-					jsx("div", {
-						className: "dsh-fairy-render-mode",
+					// ── 外观 ──────────────────────────────────────────────
+					jsxs(SettingsSection, {
+						title: "外观",
+						hint: "控制 HDD 皮肤本身。关闭总开关后，所有美化都会退回 DSH 原生界面。",
 						children: [
-							jsx("span", {
-								className: "dsh-fairy-render-mode-label",
-								children: "渲染模式"
+							jsx(SettingsRow, {
+								label: "启用 HDD 视觉",
+								hint: "总开关：主题、吉祥物、自定义排版同时生效或同时停用。",
+								children: jsx(SettingsSwitch, {
+									checked: enabled,
+									label: "启用 HDD 视觉",
+									onChange: (next) => save(controller, "enabled", next)
+								})
 							}),
-							jsx("div", {
-								className: "dsh-fairy-render-mode-group",
-								role: "radiogroup",
-								"aria-label": "渲染模式",
-								children: [
-									["performance", "性能模式"],
-									["quality", "质量模式"]
-								].map(([value, text]) => jsx("button", {
-									type: "button",
-									role: "radio",
-									"aria-checked": String((state.settings.renderMode || "quality") === value),
-									"data-active": String((state.settings.renderMode || "quality") === value),
-									className: "dsh-fairy-render-mode-option",
-									onClick: () => save(controller, "renderMode", value),
-									children: text
-								}, value))
-						}),
-						jsx("span", {
-							className: "dsh-fairy-render-mode-hint",
-							children: "性能模式保留基础界面与格式，关闭背景光晕、毛玻璃与动效。"
-						})
-						]
-					}),
-					jsx("hr", {}),
-					jsx("label", { children: ["Fairy 当前将我识别为：", jsx("select", {
-						value: mode,
-						onChange: (event) => save(identitySettings, "mode", event.target.value),
-						children: [
-							jsx("option", {
-								value: "ling",
-								children: "铃"
-							}),
-							jsx("option", {
-								value: "zhe",
-								children: "哲"
-							}),
-							jsx("option", {
-								value: "custom",
-								children: "自定义"
+							jsx(SettingsRow, {
+								label: "配色",
+								hint: "日间模式用于强光环境；两套配色共用同一套布局。",
+								disabled: !enabled,
+								children: jsx(SettingsSegmented, {
+									value: theme,
+									label: "配色",
+									options: [["dark", "深色"], ["light", "日间"]],
+									onChange: (next) => save(controller, "theme", next)
+								})
 							})
 						]
-					})] }),
-					mode === "custom" ? jsx("label", { children: ["自定义称呼：", jsx("input", {
-						value: identityValue.customName || "",
-						maxLength: 40,
-						onChange: (event) => save(identitySettings, "customName", event.target.value)
-					})] }) : null,
-					mode === "custom" ? jsx("label", { children: ["第二助手（可选）：", jsx("input", {
-						value: identityValue.secondAssistant || "",
-						maxLength: 40,
-						onChange: (event) => save(identitySettings, "secondAssistant", event.target.value)
-					})] }) : null,
-					mode === "custom" ? jsx("label", { children: ["家庭成员（可选，逗号分隔）：", jsx("input", {
-						value: Array.isArray(identityValue.household) ? identityValue.household.join("、") : "",
-						maxLength: 240,
-						onChange: (event) => save(identitySettings, "household", event.target.value.split(/[、,，]/).map((value) => value.trim()).filter(Boolean).slice(0, 12))
-					})] }) : null
+					}),
+					// ── 渲染 ──────────────────────────────────────────────
+					jsxs(SettingsSection, {
+						title: "渲染",
+						hint: "性能模式保留基础界面与全部文本格式，只关闭装饰性开销。",
+						children: [
+							jsx(SettingsRow, {
+								label: "渲染模式",
+								hint: "质量模式：背景光晕、毛玻璃与动效全开。性能模式：关闭这些装饰，滚动条与布局不变。",
+								wide: true,
+								disabled: !enabled,
+								children: jsx(SettingsSegmented, {
+									value: renderMode,
+									label: "渲染模式",
+									options: [["quality", "质量模式"], ["performance", "性能模式"]],
+									onChange: (next) => save(controller, "renderMode", next)
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "省电模式",
+								hint: "降低吉祥物的光晕与动画频率；与性能模式互不冲突，可以同时开启。",
+								disabled: !enabled,
+								children: jsx(SettingsSwitch, {
+									checked: powerMode === "low-power",
+									label: "省电模式",
+									onChange: (next) => save(controller, "powerMode", next ? "low-power" : "normal")
+								})
+							})
+						]
+					}),
+					// ── 主视觉 ────────────────────────────────────────────
+					jsxs(SettingsSection, {
+						title: "主视觉",
+						hint: "新对话页中央的那只眼睛。位置始终跟随会话列居中。",
+						children: [
+							jsx(SettingsRow, {
+								label: "显示 Fairy 主视觉",
+								hint: "关闭后主视觉与它的光晕一起隐藏，其余界面不受影响。",
+								disabled: !enabled,
+								children: jsx(SettingsSwitch, {
+									checked: Boolean(settings.mascotVisible),
+									label: "显示 Fairy 主视觉",
+									onChange: (next) => save(controller, "mascotVisible", next)
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "主视觉大小",
+								hint: "55% – 100%，只影响主视觉自身。",
+								wide: true,
+								disabled: !enabled || !settings.mascotVisible,
+								children: jsx(SettingsSlider, {
+									value: mascotScale,
+									min: 0.55,
+									max: 1,
+									step: 0.01,
+									label: "主视觉大小",
+									format: (value) => `${Math.round(value * 100)}%`,
+									onChange: (next) => save(controller, "mascotScale", next)
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "主视觉动效速度",
+								hint: "静止不动会显得生硬，建议保留慢速。",
+								disabled: !enabled || !settings.mascotVisible,
+								children: jsx(SettingsSegmented, {
+									value: speed,
+									label: "主视觉动效速度",
+									options: [[0.7, "慢"], [1, "标准"], [1.5, "快"]],
+									onChange: (next) => save(controller, "mascotAnimationSpeed", next)
+								})
+							})
+						]
+					}),
+					// ── 输入框 ────────────────────────────────────────────
+					jsxs(SettingsSection, {
+						title: "输入框",
+						hint: "输入区高度直接决定对话可视区域，按自己的屏幕调整。",
+						children: [
+							jsx(SettingsRow, {
+								label: "输入框高度",
+								hint: "132 – 420 px。拖动后立即生效，没有确认步骤。",
+								wide: true,
+								disabled: !enabled,
+								children: jsx(SettingsSlider, {
+									value: dockHeight,
+									min: 132,
+									max: 420,
+									step: 1,
+									label: "输入框高度",
+									format: (value) => `${Math.round(value)} px`,
+									onChange: (next) => save(controller, "composerDockHeight", next)
+								})
+							})
+						]
+					}),
+					// ── 身份 ──────────────────────────────────────────────
+					jsxs(SettingsSection, {
+						title: "Fairy 身份",
+						hint: "Fairy 如何称呼你。选择「自定义」后可以填写称呼与同行者。",
+						children: [
+							jsx(SettingsRow, {
+								label: "Fairy 对我的称呼",
+								children: jsx(SettingsSegmented, {
+									value: mode,
+									label: "Fairy 对我的称呼",
+									options: [["ling", "铃"], ["zhe", "哲"], ["custom", "自定义"]],
+									onChange: (next) => save(identitySettings, "mode", next)
+								})
+							}),
+							mode === "custom" ? jsx(SettingsRow, {
+								label: "自定义称呼",
+								hint: "留空则使用默认称呼。",
+								wide: true,
+								children: jsx("input", {
+									type: "text",
+									className: "dsh-fairy-set-input",
+									"aria-label": "自定义称呼",
+									value: identityValue.customName || "",
+									maxLength: 40,
+									placeholder: "例如：管理员",
+									onChange: (event) => save(identitySettings, "customName", event.target.value)
+								})
+							}) : null,
+							mode === "custom" ? jsx(SettingsRow, {
+								label: "第二助手",
+								hint: "可选。会与主称呼一同出现在 Fairy 的台词里。",
+								wide: true,
+								children: jsx("input", {
+									type: "text",
+									className: "dsh-fairy-set-input",
+									"aria-label": "第二助手",
+									value: identityValue.secondAssistant || "",
+									maxLength: 40,
+									placeholder: "可选",
+									onChange: (event) => save(identitySettings, "secondAssistant", event.target.value)
+								})
+							}) : null,
+							mode === "custom" ? jsx(SettingsRow, {
+								label: "家庭成员",
+								hint: "可选。用逗号或顿号分隔，最多 12 个。",
+								wide: true,
+								children: jsx("input", {
+									type: "text",
+									className: "dsh-fairy-set-input",
+									"aria-label": "家庭成员",
+									value: Array.isArray(identityValue.household) ? identityValue.household.join("、") : "",
+									maxLength: 240,
+									placeholder: "例如：铃、哲",
+									onChange: (event) => save(identitySettings, "household", event.target.value.split(/[、,，]/).map((value) => value.trim()).filter(Boolean).slice(0, 12))
+								})
+							}) : null
+						]
+					})
 				]
 			});
 		}
-		
+
 		// ── dsh-fairy runtime-adaptive compatibility layer (compat v12) ──
 		// Every probe below degrades instead of throwing: see build/compat-client.mjs.
 		const FAIRY_COMPAT_VERSION = 12;
