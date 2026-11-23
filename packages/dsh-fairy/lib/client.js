@@ -554,6 +554,10 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 		appendSection("themes", `html[data-dsh-fairy-theme-transition]{view-transition-name:dsh-fairy-theme}@keyframes dsh-fairy-theme-out{to{opacity:0}}@keyframes dsh-fairy-theme-in{from{opacity:0}}::view-transition-group(dsh-fairy-theme){animation-duration:480ms}::view-transition-old(dsh-fairy-theme){animation:dsh-fairy-theme-out 400ms cubic-bezier(.4,0,1,1) both;mix-blend-mode:normal}::view-transition-new(dsh-fairy-theme){animation:dsh-fairy-theme-in 480ms cubic-bezier(0,0,.2,1) both;mix-blend-mode:normal}@media(prefers-reduced-motion:reduce){::view-transition-old(dsh-fairy-theme),::view-transition-new(dsh-fairy-theme){animation:none}}`);
 		appendSection("transitions", `.dsh-fairy-theme-fade-transition{position:fixed;inset:0;z-index:2147482999;overflow:hidden;pointer-events:none;contain:strict}.dsh-fairy-theme-fade-transition>[data-dsh-transition-frame]{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;pointer-events:none!important;user-select:none!important}.dsh-fairy-theme-fade-transition>[data-dsh-transition-frame] *{pointer-events:none!important;animation-play-state:paused!important}`);
 		appendSection("stage-and-mascot", `.dsh-fairy-stage>[data-dsh-fairy-mascot-root="true"]{top:-20px}`);
+		// The new-session page locks the big eye. The brand mark keeps its exact
+		// look (no dimming, no cursor swap beyond default) but stops taking input,
+		// so the hero can no longer be split between the mark and the stage.
+		appendSection("stage-and-mascot", `.dsh-fairy-mark[data-hero-locked="true"]{cursor:default;color:inherit;opacity:1}.dsh-fairy-mark[data-hero-locked="true"],.dsh-fairy-mark[data-hero-locked="true"] *{pointer-events:none!important}.dsh-fairy-mark[data-hero-locked="true"]:focus-visible{outline:0}`);
 		appendSection("hero", `html[data-dsh-fairy-visual] body :where(pre,code,kbd,samp),html[data-dsh-fairy-visual] body :where(pre,code,kbd,samp) *{font-weight:400!important}html[data-dsh-fairy-visual] body :where(.dsh-fairy-hero-main,.dsh-fairy-mark-title,.dsh-fairy-toggle){font-weight:750!important}`);
 		appendSection("sidebar", `html[data-dsh-fairy-visual] .dsh-history-overlay-scrollbar{width:12px!important;transition:opacity 180ms cubic-bezier(.22,.61,.36,1)}html[data-dsh-fairy-visual] .dsh-history-overlay-scrollbar-thumb{width:6px!important}html[data-dsh-fairy-visual] .dsh-history-overlay-scrollbar[data-idle="true"]{opacity:0;pointer-events:none;transition-timing-function:cubic-bezier(.4,0,.2,1)}`);
 		appendSection("sidebar", `html[data-dsh-fairy-visual] body>#root{position:relative!important;z-index:1!important}html[data-dsh-fairy-visual] [data-dsh-fairy-background-surface="true"],html[data-dsh-fairy-visual] [data-slot="conversation"]>[data-phase]{background:transparent!important;background-color:transparent!important;background-image:none!important}html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]{position:relative!important;z-index:2!important;isolation:isolate!important;overflow:visible!important;width:100%!important;min-width:0!important;height:100%!important;border-right:0!important;background:transparent!important;background-color:transparent!important;background-image:none!important;--dsh-sidebar-ridge-width:10px;--dsh-sidebar-board-color:#3b4148;--dsh-sidebar-board-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.022) 0 .75px,transparent 1px),radial-gradient(circle at 2px 3px,rgba(0,0,0,.028) 0 .8px,transparent 1.1px),radial-gradient(ellipse 115% 48% at 18% 4%,rgba(255,255,255,.022),transparent 64%),linear-gradient(180deg,#3d434b 0%,#3a4047 52%,#373d44 100%);--dsh-sidebar-elevation-contact:rgba(0,0,0,.58);--dsh-sidebar-elevation-ambient:rgba(0,0,0,.48);--dsh-sidebar-ridge-contact:#3b434b;--dsh-sidebar-ridge-highlight:#5e6973;--dsh-sidebar-ridge-face:#4d5660;--dsh-sidebar-ridge-shade:#424b54;--dsh-sidebar-ridge-edge:#353d45;--dsh-sidebar-ridge-cast-left:rgba(0,0,0,.18);--dsh-sidebar-ridge-cast-right-contact:rgba(0,0,0,.44);--dsh-sidebar-ridge-cast-right-ambient:rgba(0,0,0,.24)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-sidebar-layer="true"]{--dsh-sidebar-board-color:#d9dde1;--dsh-sidebar-board-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.22) 0 .75px,transparent 1.1px),radial-gradient(circle at 2px 3px,rgba(64,74,84,.055) 0 .8px,transparent 1.1px),radial-gradient(ellipse 115% 48% at 18% 4%,rgba(255,255,255,.18),transparent 64%),linear-gradient(180deg,#dde1e5 0%,#d9dde1 52%,#d4d8dc 100%);--dsh-sidebar-elevation-contact:rgba(49,58,67,.28);--dsh-sidebar-elevation-ambient:rgba(58,68,78,.24);--dsh-sidebar-ridge-contact:#cbd1d6;--dsh-sidebar-ridge-highlight:#f8fafb;--dsh-sidebar-ridge-face:#d7dde1;--dsh-sidebar-ridge-edge:#bec5cb;--dsh-sidebar-ridge-cast-left:rgba(64,74,84,.10);--dsh-sidebar-ridge-cast-right-contact:rgba(49,58,67,.28);--dsh-sidebar-ridge-cast-right-ambient:rgba(49,58,67,.14)}html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]::before{content:'';position:absolute;z-index:0;inset:0;pointer-events:none;background-color:var(--dsh-sidebar-board-color);background-image:var(--dsh-sidebar-board-image);background-size:5px 5px,9px 9px,100% 100%,100% 100%;background-position:0 0,1px 2px,0 0,0 0;background-repeat:repeat,repeat,no-repeat,no-repeat;clip-path:var(--dsh-sidebar-board-clip,inset(0));box-shadow:4px 0 10px -7px var(--dsh-sidebar-elevation-contact),16px 0 36px -22px var(--dsh-sidebar-elevation-ambient)}html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-layer="true"]::after{content:'';position:absolute;z-index:5;top:0;right:0;bottom:0;width:var(--dsh-sidebar-ridge-width);pointer-events:none;border-radius:0;background:linear-gradient(90deg,var(--dsh-sidebar-ridge-contact) 0 1px,var(--dsh-sidebar-ridge-highlight) 1px 2px,var(--dsh-sidebar-ridge-face) 2px 8px,var(--dsh-sidebar-ridge-shade) 8px 9px,var(--dsh-sidebar-ridge-edge) 9px 10px);background-size:var(--dsh-sidebar-ridge-width) 100%;background-repeat:no-repeat;box-shadow:-2px 0 4px -1px var(--dsh-sidebar-ridge-cast-left),3px 0 6px -1px var(--dsh-sidebar-ridge-cast-right-contact),20px 0 52px -16px var(--dsh-sidebar-ridge-cast-right-ambient)}html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-content="true"]{position:relative!important;z-index:1!important;isolation:isolate!important;width:calc(100% - var(--dsh-sidebar-ridge-width))!important;background:transparent!important;background-color:transparent!important;background-image:none!important}html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-collapsed-content="true"]{padding-left:5px!important;padding-right:5px!important}html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-content="true"]>*{background:transparent!important;background-color:transparent!important;background-image:none!important}`);
@@ -7069,6 +7073,20 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		});
 		const mascotRuntime = createMascotRuntime();
 		const diagnostics = createFairyDiagnostics("dsh-fairy-visual");
+		// New-session page detection. DSH keeps the conversation column on
+		// [data-phase="hero"] until a turn starts and only then swaps it to
+		// [data-phase="active"]. On the hero page the Fairy brand mark owns the
+		// centre, so the big eye stands down and both of its switches lock.
+		function fairyIsHeroPhase() {
+			try {
+				if (typeof document === "undefined" || !document.querySelector) return false;
+				if (document.querySelector(OFFICIAL_SELECTORS.phaseActive)) return false;
+				return Boolean(document.querySelector(OFFICIAL_SELECTORS.phaseHero));
+			} catch (error) {
+				void error;
+				return false;
+			}
+		}
 		var Controller = class {
 			constructor(settings, sessions) {
 				_defineProperty(this, "subscribe", (listener) => {
@@ -7092,7 +7110,8 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					}),
 					activity: "normal",
 					lifecycle: "idle",
-					sessionId: void 0
+					sessionId: void 0,
+					heroPhase: fairyIsHeroPhase()
 				};
 				this.lastGoodSettings = this.state.settings;
 				this.listOff = sessions?.list?.subscribe?.(() => this.bind()) || null;
@@ -7139,11 +7158,12 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				let activity = "normal";
 				let lifecycle = "idle";
 				const sessionId = this.session?.sessionId;
+				const heroPhase = fairyIsHeroPhase();
 				if (snap) {
 					lifecycle = snap.running ? "running" : snap.blank ? "idle" : "completed";
 					activity = deriveSessionActivity(snap);
 				}
-				if (this.state.activity === activity && this.state.lifecycle === lifecycle && this.state.sessionId === sessionId) return;
+				if (this.state.activity === activity && this.state.lifecycle === lifecycle && this.state.sessionId === sessionId && this.state.heroPhase === heroPhase) return;
 				if (lifecycle === "running" && this.state.lifecycle !== "running") {
 					injectRunningEousStyles();
 					reshuffleEousAction(sessionId);
@@ -7152,7 +7172,8 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					...this.state,
 					activity,
 					lifecycle,
-					sessionId
+					sessionId,
+					heroPhase
 				};
 				this.emit();
 			}
@@ -7306,6 +7327,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		function FairyMark({ controller }) {
 			const state = useController(controller);
 			const on = state.settings.enabled;
+			const heroPhase = state.heroPhase === true;
 			const markRef = React.useRef(null);
 			const glitchTimers = React.useRef(/* @__PURE__ */ new Set());
 			const glitchToken = React.useRef(0);
@@ -7394,13 +7416,17 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				"data-enabled": String(on),
 				"data-on": String(state.settings.mascotVisible),
 				"aria-pressed": String(state.settings.mascotVisible),
-				"aria-label": state.settings.mascotVisible ? "隐藏 Fairy 主视觉" : "显示 Fairy 主视觉",
+				"data-hero-locked": heroPhase ? "true" : void 0,
+				"aria-disabled": heroPhase ? "true" : void 0,
+				"title": heroPhase ? "新会话页由 Fairy 标识接管，进入对话后可切换主视觉" : void 0,
+				"aria-label": heroPhase ? "新会话页由 Fairy 标识接管，主视觉自动收起" : state.settings.mascotVisible ? "隐藏 Fairy 主视觉" : "显示 Fairy 主视觉",
 				onPointerDown: (event) => event.stopPropagation(),
 				onMouseDown: (event) => event.stopPropagation(),
 				onTouchStart: (event) => event.stopPropagation(),
 				onClick: (event) => {
 					event.preventDefault();
 					event.stopPropagation();
+					if (heroPhase) return;
 					const nextVisible = !state.settings.mascotVisible;
 					triggerGlitch();
 					save(controller, "mascotVisible", nextVisible);
@@ -7435,7 +7461,11 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			const stageRef = React.useRef(null);
 			const mascotOwnerRef = React.useRef(null);
 			const enabled = state.settings.enabled;
-			const visible = enabled && state.settings.mascotVisible;
+			// The hero page belongs to the Fairy brand mark: the big eye stands down
+			// there without touching the stored preference, so walking back into a
+			// conversation restores whatever the user had chosen.
+			const heroPhase = state.heroPhase === true;
+			const visible = enabled && state.settings.mascotVisible && !heroPhase;
 			const visibleRef = React.useRef(visible);
 			const fadeLifecycleRef = React.useRef(null);
 			visibleRef.current = visible;
@@ -8092,6 +8122,8 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			const mode = identityValue.mode || "ling";
 			const settings = state.settings;
 			const enabled = Boolean(settings.enabled);
+			const heroPhase = state.heroPhase === true;
+			const mascotVisibleNow = Boolean(settings.mascotVisible) && !heroPhase;
 			const theme = settings.theme === "light" ? "light" : "dark";
 			const renderMode = settings.renderMode === "performance" ? "performance" : "quality";
 			const powerMode = settings.powerMode === "low-power" ? "low-power" : "normal";
@@ -8165,10 +8197,10 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						children: [
 							jsx(SettingsRow, {
 								label: "显示 Fairy 主视觉",
-								hint: "关闭后主视觉与它的光晕一起隐藏，其余界面不受影响。",
-								disabled: !enabled,
+								hint: heroPhase ? "新会话页由 Fairy 标识接管，主视觉在这里自动收起；进入对话后可再次切换。" : "关闭后主视觉与它的光晕一起隐藏，其余界面不受影响。",
+								disabled: !enabled || heroPhase,
 								children: jsx(SettingsSwitch, {
-									checked: Boolean(settings.mascotVisible),
+									checked: mascotVisibleNow,
 									label: "显示 Fairy 主视觉",
 									onChange: (next) => save(controller, "mascotVisible", next)
 								})
@@ -8177,7 +8209,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 								label: "主视觉大小",
 								hint: "55% – 100%，只影响主视觉自身。",
 								wide: true,
-								disabled: !enabled || !settings.mascotVisible,
+								disabled: !enabled || !mascotVisibleNow,
 								children: jsx(SettingsSlider, {
 									value: mascotScale,
 									min: 0.55,
@@ -8191,7 +8223,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							jsx(SettingsRow, {
 								label: "主视觉动效速度",
 								hint: "静止不动会显得生硬，建议保留慢速。",
-								disabled: !enabled || !settings.mascotVisible,
+								disabled: !enabled || !mascotVisibleNow,
 								children: jsx(SettingsSegmented, {
 									value: speed,
 									label: "主视觉动效速度",
