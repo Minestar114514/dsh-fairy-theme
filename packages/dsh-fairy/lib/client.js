@@ -7418,8 +7418,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				"aria-pressed": String(state.settings.mascotVisible),
 				"data-hero-locked": heroPhase ? "true" : void 0,
 				"aria-disabled": heroPhase ? "true" : void 0,
-				"title": heroPhase ? "新会话页由 Fairy 标识接管，进入对话后可切换主视觉" : void 0,
-				"aria-label": heroPhase ? "新会话页由 Fairy 标识接管，主视觉自动收起" : state.settings.mascotVisible ? "隐藏 Fairy 主视觉" : "显示 Fairy 主视觉",
+				"aria-label": state.settings.mascotVisible ? "隐藏 Fairy 主视觉" : "显示 Fairy 主视觉",
 				onPointerDown: (event) => event.stopPropagation(),
 				onMouseDown: (event) => event.stopPropagation(),
 				onTouchStart: (event) => event.stopPropagation(),
@@ -8197,7 +8196,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						children: [
 							jsx(SettingsRow, {
 								label: "显示 Fairy 主视觉",
-								hint: heroPhase ? "新会话页由 Fairy 标识接管，主视觉在这里自动收起；进入对话后可再次切换。" : "关闭后主视觉与它的光晕一起隐藏，其余界面不受影响。",
+								hint: "关闭后主视觉与它的光晕一起隐藏，其余界面不受影响。",
 								disabled: !enabled || heroPhase,
 								children: jsx(SettingsSwitch, {
 									checked: mascotVisibleNow,
