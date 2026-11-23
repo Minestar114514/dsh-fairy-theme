@@ -19,6 +19,7 @@
         mascotScale: 1
         mascotAnimationSpeed: 1
         powerMode: normal
+        renderMode: quality
         composerDockHeight: 132
         mode: ling
         customName: ''

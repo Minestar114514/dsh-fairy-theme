@@ -26,6 +26,10 @@ export const Config = z.object({
   mascotScale: z.number().step(0.01).min(0.55).max(1).default(1).volatile(),
   mascotAnimationSpeed: z.union([z.const(0.7), z.const(1), z.const(1.5)]).default(1).volatile(),
   powerMode: z.union(['normal', 'low-power']).default('normal').volatile(),
+  // Render mode. `quality` is the shipped look and the default; `performance`
+  // keeps the base UI, palette and formatting but drops the background glows and
+  // grid, the composer backdrop blur, and all decorative animation/transitions.
+  renderMode: z.union(['quality', 'performance']).default('quality').volatile(),
   composerDockHeight: z.number().step(1).min(132).max(420).default(132).volatile(),
   // ── identity (was dsh-fairy-identity) ──
   mode: z.union(['ling', 'zhe', 'custom']).default('ling').volatile(),

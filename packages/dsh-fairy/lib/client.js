@@ -215,18 +215,20 @@ window.__ModuleLoader__.load({
 		HERO_PLACEHOLDERS: () => HERO_PLACEHOLDERS,
 		MODE_ATTR: () => MODE_ATTR,
 		POWER_MODE_ATTR: () => POWER_MODE_ATTR,
+		RENDER_MODE_ATTR: () => RENDER_MODE_ATTR,
 		POWER_TOGGLE_HEIGHT: () => 22,
 		POWER_TOGGLE_WIDTH: () => 82,
 		SETTINGS_NAMESPACE: () => SETTINGS_NAMESPACE,
 		STYLE_ID: () => STYLE_ID,
 		THEME_ATTR: () => THEME_ATTR
 	});
-	var SETTINGS_NAMESPACE, STYLE_ID, MODE_ATTR, POWER_MODE_ATTR, THEME_ATTR, POWER_TOGGLE_WIDTH, POWER_TOGGLE_HEIGHT, DEFAULT, HERO_PLACEHOLDERS;
+	var SETTINGS_NAMESPACE, STYLE_ID, MODE_ATTR, POWER_MODE_ATTR, RENDER_MODE_ATTR, THEME_ATTR, POWER_TOGGLE_WIDTH, POWER_TOGGLE_HEIGHT, DEFAULT, HERO_PLACEHOLDERS;
 	var init_constants = __esmMin((() => {
 		SETTINGS_NAMESPACE = "fairy";
 		STYLE_ID = "dsh-fairy-visual-style";
 		MODE_ATTR = "data-dsh-fairy-mode";
 		POWER_MODE_ATTR = "data-dsh-fairy-power-mode";
+		RENDER_MODE_ATTR = "data-dsh-fairy-render-mode";
 		THEME_ATTR = "data-dsh-fairy-theme";
 		POWER_TOGGLE_WIDTH = 82;
 		POWER_TOGGLE_HEIGHT = 22;
@@ -238,6 +240,7 @@ window.__ModuleLoader__.load({
 			mascotScale: 1,
 			mascotAnimationSpeed: 1,
 			powerMode: "normal",
+			renderMode: "quality",
 			composerDockHeight: 132
 		};
 		HERO_PLACEHOLDERS = [
@@ -350,6 +353,7 @@ window.__ModuleLoader__.load({
 		const enabled = Boolean(value.enabled);
 		const theme = value.theme === "light" ? "light" : "dark";
 		const powerMode = value.powerMode === "low-power" ? "low-power" : "normal";
+		const renderMode = value.renderMode === "performance" ? "performance" : "quality";
 		const root = document.documentElement;
 		const set = (name, next) => {
 			if (root.getAttribute(name) !== next) root.setAttribute(name, next);
@@ -362,11 +366,13 @@ window.__ModuleLoader__.load({
 			set(THEME_ATTR, theme);
 			set(MODE_ATTR, "hdd");
 			set(POWER_MODE_ATTR, powerMode);
+			set(RENDER_MODE_ATTR, renderMode);
 		} else {
 			clear("data-dsh-fairy-visual");
 			clear(THEME_ATTR);
 			clear(MODE_ATTR);
 			clear(POWER_MODE_ATTR);
+			clear(RENDER_MODE_ATTR);
 		}
 	}
 
@@ -453,6 +459,26 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
 		appendSection("hero", `.dsh-fairy-hero-native-headline{min-height:74px;visibility:visible!important;opacity:1;transition:opacity 460ms cubic-bezier(.16,1,.3,1),visibility 0s}.dsh-fairy-hero-native-headline.dsh-fairy-hero-native-headline-hidden{visibility:hidden!important;opacity:0;transition:opacity 280ms cubic-bezier(.7,0,.84,0),visibility 0s linear 280ms}.dsh-fairy-hero-host{position:fixed;z-index:0!important;top:clamp(96px,calc(90px + min(36vh,450px)),calc(100dvh - 220px));display:flex;flex-direction:column;align-items:center;gap:2px;width:max-content;max-width:none;pointer-events:none;transform:translateX(-50%);white-space:nowrap;opacity:0;visibility:hidden;transition:none!important}.dsh-fairy-hero-host[data-active=true]{opacity:1;visibility:visible;transition:none!important}.dsh-fairy-hero-main{position:relative;z-index:0;isolation:isolate;color:#f4f7fb;font-family:"Avenir Next","Arial Narrow","DIN Condensed","Microsoft YaHei",sans-serif;font-size:52px;font-weight:750;line-height:1;letter-spacing:0}.dsh-fairy-hero-sub{position:relative;display:flex;align-items:center;gap:44px;color:#aebbc9;font-family:var(--dsw-font-family);font-size:15px;font-weight:500;line-height:1}.dsh-fairy-hero-sub::before,.dsh-fairy-hero-sub::after{content:'';position:absolute;top:50%;width:240px;height:1px;background:currentColor;transform:translateY(-50%);pointer-events:none}.dsh-fairy-hero-sub::before{right:calc(100% + 12px)}.dsh-fairy-hero-sub::after{left:calc(100% + 12px)}.dsh-fairy-hero-sub-char{display:block}@media(max-width:520px){.dsh-fairy-hero-native-headline{min-height:45px}.dsh-fairy-hero-host{top:clamp(86px,calc(90px + min(31vh,324px)),calc(100dvh - 190px));gap:2px}.dsh-fairy-hero-main{font-size:30px}.dsh-fairy-hero-sub{gap:18px;font-size:12px}.dsh-fairy-hero-sub::before,.dsh-fairy-hero-sub::after{width:84px}.dsh-fairy-hero-sub::before{right:calc(100% + 7px)}.dsh-fairy-hero-sub::after{left:calc(100% + 7px)}}@media(prefers-reduced-motion:reduce){.dsh-fairy-hero-native-headline,.dsh-fairy-hero-host{transition:none!important}}`);
 		appendSection("composer", `html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"],html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body{color-scheme:light}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body{background:#f7fafc!important;--dsw-alias-bg-base:#f7fafc!important;--dsw-alias-bg-layer-1:#fff!important;--dsw-alias-bg-layer-2:#edf4f8!important;--dsw-alias-bg-layer-3:#dfebf3!important;--dsw-alias-bg-module-platform:#f3f7fa!important;--dsw-alias-bg-overlay:#fff!important;--dsw-alias-label-primary:#172531!important;--dsw-alias-label-secondary:#526675!important;--dsw-alias-label-tertiary:#748694!important;--dsw-alias-icon-primary:#263b4b!important;--dsw-alias-border-l1:rgba(32,111,149,.24)!important;--dsw-alias-border-l2:rgba(32,91,122,.14)!important;--dsw-alias-brand-primary:#1688ce!important;--dsw-alias-button-primary-fill:#1688ce!important;--dsw-alias-button-primary-hover:#0f78b8!important;--dsw-specific-sidebar-fill:#f3f7fa!important;--dsw-specific-sidebar-nav-item-hover:#e9f1f6!important;--dsw-specific-sidebar-nav-item-active:#dcebf5!important;--dsw-specific-sidebar-nav-item-active-accent:#1688ce!important;--dsw-specific-input-major:#fff!important;--dsw-specific-menu:#fff!important;--dsw-specific-selector:#fff!important;--dsw-specific-bubble:#e7f2f9!important;--dsw-specific-tip:#fff!important;--dsw-alias-button-elevated-fill:#fff!important;--dsw-alias-button-floating-fill:#fff!important;--dsw-alias-button-floating-hover:#e5f0f7!important;--dsw-alias-button-ghost-active-fill:#dcebf5!important;--dsw-alias-markdown-citation:#e7f2f9!important;--dsw-alias-markdown-code-block:#f0f5f8!important;--dsw-alias-markdown-code-block-banner:#e8f0f5!important;--dsw-alias-markdown-inline-code:#e7f2f9!important;--dsw-alias-markdown-tag:#e7f2f9!important;--dsw-alias-markdown-code-segment-selected:#e1edf5!important;--dsw-alias-markdown-code-segment-unselected:#f0f5f8!important;--dsw-alias-markdown-placeholder:#eaf1f5!important;--dsw-alias-scrollbar-bg-l2:#d2e0e9!important;--dsw-alias-scrollbar-hover-l2:#a8bfce!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-composer-card="true"]{background:#fff!important;border-color:rgba(32,111,149,.22)!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-composer-card="true"] textarea{color:#172531!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-hdd-fx:before{background-image:linear-gradient(rgba(34,126,166,.055) 1.5px,transparent 1.5px),linear-gradient(90deg,rgba(34,126,166,.055) 1.5px,transparent 1.5px)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-hdd-glow-a{background:radial-gradient(ellipse 56vmax 29vh at 46% 48%,rgba(48,180,229,.12),rgba(54,184,255,.055) 52%,transparent 100%)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-hdd-glow-b{background:radial-gradient(ellipse 53vmax 37vh at 55% 52%,rgba(139,115,241,.09),rgba(119,91,255,.04) 53%,transparent 100%)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-hdd-glow-c{background:radial-gradient(ellipse 50vmax 26vh at 54% 49%,rgba(154,91,233,.085),rgba(143,94,255,.035) 53%,transparent 100%)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-hero-main{color:#172531}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-hero-sub{color:#607585}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-mark-title{color:#1b2b38}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-mark-sub{color:#667b8b}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-sidebar-open-control="true"]:before{background:radial-gradient(circle at 64% 66%,currentColor 0 2.1px,transparent 2.5px),radial-gradient(circle at 50% 50%,#f7fafc 0 4.4px,transparent 4.8px),radial-gradient(circle at 50% 50%,currentColor 0 7px,transparent 7.4px),radial-gradient(circle at 50% 50%,#f7fafc 0 10px,transparent 10.4px)}`);
 		appendSection("shared-surfaces", `.dsh-fairy-toggle-group{box-sizing:border-box}`);
+		appendSection("render-mode", `.dsh-fairy-render-mode{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px}
+.dsh-fairy-render-mode-label{font:var(--dsw-font-xs-strong-13,12px system-ui);color:var(--dsw-alias-label-primary)}
+.dsh-fairy-render-mode-group{display:inline-flex;align-self:flex-start;height:28px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 72%,transparent)}
+.dsh-fairy-render-mode-option{appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xs-strong-13,12px system-ui);padding:0 14px;height:100%;cursor:pointer}
+.dsh-fairy-render-mode-option:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dsh-fairy-render-mode-option[data-active=true]{background:var(--dsw-alias-button-primary-fill);color:#fff}
+.dsh-fairy-render-mode-option:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+.dsh-fairy-render-mode-hint{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}
+/* Only the decorative background layer: the native scrollbars are hidden, so the
+   overlay scrollbar is the sole visible scroll affordance and must stay. */
+html[data-dsh-fairy-render-mode="performance"] .dsh-hdd-background-host,
+html[data-dsh-fairy-render-mode="performance"] .dsh-hdd-glow{display:none!important}
+html[data-dsh-fairy-render-mode="performance"] [data-dsh-fairy-composer-dock="true"]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html[data-dsh-fairy-render-mode="performance"] *,
+html[data-dsh-fairy-render-mode="performance"] *::before,
+html[data-dsh-fairy-render-mode="performance"] *::after{animation:none!important;transition:none!important;will-change:auto!important}
+html[data-dsh-fairy-render-mode="performance"] .dsh-hdd-mode-transition,
+html[data-dsh-fairy-render-mode="performance"] .dsh-hdd-session-transition,
+html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{display:none!important}
+@media(prefers-reduced-motion:reduce){html[data-dsh-fairy-render-mode="performance"] *{animation:none!important;transition:none!important}}`);
 		appendSection("themes", `html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-mark[data-on=true] .dsh-fairy-mark-eye{filter:grayscale(1) brightness(.82) contrast(.9)}`);
 		appendSection("themes", `html[data-dsh-fairy-visual][data-dsh-fairy-theme="dark"] .dsh-hdd-glow-a{background:radial-gradient(ellipse 56vmax 29vh at 46% 48%,rgba(96,212,255,.21),rgba(54,184,255,.105) 52%,transparent 100%)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="dark"] .dsh-hdd-glow-b{background:radial-gradient(ellipse 53vmax 37vh at 55% 52%,rgba(157,132,255,.18),rgba(119,91,255,.09) 53%,transparent 100%)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="dark"] .dsh-hdd-glow-c{background:radial-gradient(ellipse 50vmax 26vh at 54% 49%,rgba(174,112,255,.19),rgba(143,94,255,.095) 53%,transparent 100%)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-hdd-glow-a{background:radial-gradient(ellipse 56vmax 29vh at 46% 48%,rgba(48,180,229,.17),rgba(54,184,255,.078) 52%,transparent 100%)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-hdd-glow-b{background:radial-gradient(ellipse 53vmax 37vh at 55% 52%,rgba(139,115,241,.135),rgba(119,91,255,.062) 53%,transparent 100%)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-hdd-glow-c{background:radial-gradient(ellipse 50vmax 26vh at 54% 49%,rgba(154,91,233,.13),rgba(143,94,255,.058) 53%,transparent 100%)}`);
 		appendSection("shared-surfaces", `.dsh-fairy-toggle-group .dsh-fairy-toggle{appearance:none;border-radius:999px 0 0 999px;box-shadow:none}.dsh-fairy-toggle-group .dsh-fairy-theme-toggle{position:relative;appearance:none;height:26px;border-left:0;border-radius:0 999px 999px 0;box-shadow:none}.dsh-fairy-toggle-group .dsh-fairy-theme-toggle:before{content:'';position:absolute;left:0;top:4px;bottom:4px;width:1px;background:var(--dsw-alias-border-l2);pointer-events:none}.dsh-fairy-toggle-group .dsh-fairy-toggle:active,.dsh-fairy-toggle-group .dsh-fairy-theme-toggle:active:not(:disabled){box-shadow:inset 0 1px 3px color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent)}.dsh-fairy-toggle-group .dsh-fairy-toggle:focus-visible,.dsh-fairy-toggle-group .dsh-fairy-theme-toggle:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--dsw-alias-brand-primary)}`);
@@ -6362,6 +6388,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				mascotScale: Number.isFinite(numericScale) ? clamp(numericScale, .55, 1) : 1,
 				mascotAnimationSpeed: Number.isFinite(numericSpeed) ? nearest(numericSpeed, SPEED_STOPS) : 1,
 				powerMode: source.powerMode === "low-power" ? "low-power" : "normal",
+				renderMode: source.renderMode === "performance" ? "performance" : "quality",
 				composerDockHeight: Number.isFinite(numericComposerHeight) ? Math.round(clamp(numericComposerHeight, 132, 420)) : 132
 			};
 		}
@@ -7302,8 +7329,13 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			});
 		}
 		const CHAT_SURFACE_SELECTOR = `${OFFICIAL_SELECTORS.chatFlow}, ${OFFICIAL_SELECTORS.conversationScroll}`;
-		const STAGE_SURFACE_SELECTOR = OFFICIAL_SELECTORS.conversation;
-		const resolveStageSurface = () => anyPhase(conversation(document));
+		// 0.2.x renders the centre column as [data-slot="main.conversation"] with
+		// display:contents, so its [data-phase] child is the box to measure. The 0.1.x
+		// [data-slot="conversation"] no longer exists; without this the stage kept its
+		// stylesheet fallback (left:280px) and sat off-centre once the sidebars closed.
+		const MAIN_CONVERSATION_SELECTOR = '[data-slot="main.conversation"]';
+		const STAGE_SURFACE_SELECTOR = `${OFFICIAL_SELECTORS.conversation}, ${MAIN_CONVERSATION_SELECTOR}`;
+		const resolveStageSurface = () => anyPhase(conversation(document)) || anyPhase(document.querySelector(MAIN_CONVERSATION_SELECTOR));
 		const hasChatSurfaceMutation = (records) => records.some((record) => record.type === "attributes" && record.target.matches?.(CHAT_SURFACE_SELECTOR) || [...record.addedNodes, ...record.removedNodes].some((node) => node.nodeType === 1 && (node.matches?.(CHAT_SURFACE_SELECTOR) || node.querySelector?.(CHAT_SURFACE_SELECTOR))));
 		const hasStageSurfaceMutation = (records) => records.some((record) => [...record.addedNodes, ...record.removedNodes].some((node) => node.nodeType === 1 && (node.matches?.(STAGE_SURFACE_SELECTOR) || node.querySelector?.(STAGE_SURFACE_SELECTOR))));
 		function Stage({ state }) {
@@ -7895,6 +7927,36 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						checked: state.settings.powerMode === "low-power",
 						onChange: (event) => save(controller, "powerMode", event.target.checked ? "low-power" : "normal")
 					}), " 低功耗模式"] }),
+					jsx("div", {
+						className: "dsh-fairy-render-mode",
+						children: [
+							jsx("span", {
+								className: "dsh-fairy-render-mode-label",
+								children: "渲染模式"
+							}),
+							jsx("div", {
+								className: "dsh-fairy-render-mode-group",
+								role: "radiogroup",
+								"aria-label": "渲染模式",
+								children: [
+									["performance", "性能模式"],
+									["quality", "质量模式"]
+								].map(([value, text]) => jsx("button", {
+									type: "button",
+									role: "radio",
+									"aria-checked": String((state.settings.renderMode || "quality") === value),
+									"data-active": String((state.settings.renderMode || "quality") === value),
+									className: "dsh-fairy-render-mode-option",
+									onClick: () => save(controller, "renderMode", value),
+									children: text
+								}, value))
+						}),
+						jsx("span", {
+							className: "dsh-fairy-render-mode-hint",
+							children: "性能模式保留基础界面与格式，关闭背景光晕、毛玻璃与动效。"
+						})
+						]
+					}),
 					jsx("hr", {}),
 					jsx("label", { children: ["Fairy 当前将我识别为：", jsx("select", {
 						value: mode,
