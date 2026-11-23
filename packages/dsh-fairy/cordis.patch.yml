@@ -20,6 +20,9 @@
         mascotAnimationSpeed: 1
         powerMode: normal
         renderMode: quality
+        showHeroLines: true
+        transitionSpeed: normal
+        selectionLock: true
         composerDockHeight: 132
         mode: ling
         customName: ''

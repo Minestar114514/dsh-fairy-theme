@@ -216,19 +216,23 @@ window.__ModuleLoader__.load({
 		MODE_ATTR: () => MODE_ATTR,
 		POWER_MODE_ATTR: () => POWER_MODE_ATTR,
 		RENDER_MODE_ATTR: () => RENDER_MODE_ATTR,
+		TRANSITION_SPEED_ATTR: () => TRANSITION_SPEED_ATTR,
+		SELECTION_LOCK_ATTR: () => SELECTION_LOCK_ATTR,
 		POWER_TOGGLE_HEIGHT: () => 22,
 		POWER_TOGGLE_WIDTH: () => 82,
 		SETTINGS_NAMESPACE: () => SETTINGS_NAMESPACE,
 		STYLE_ID: () => STYLE_ID,
 		THEME_ATTR: () => THEME_ATTR
 	});
-	var SETTINGS_NAMESPACE, STYLE_ID, MODE_ATTR, POWER_MODE_ATTR, RENDER_MODE_ATTR, THEME_ATTR, POWER_TOGGLE_WIDTH, POWER_TOGGLE_HEIGHT, DEFAULT, HERO_PLACEHOLDERS;
+	var SETTINGS_NAMESPACE, STYLE_ID, MODE_ATTR, POWER_MODE_ATTR, RENDER_MODE_ATTR, TRANSITION_SPEED_ATTR, SELECTION_LOCK_ATTR, THEME_ATTR, POWER_TOGGLE_WIDTH, POWER_TOGGLE_HEIGHT, DEFAULT, HERO_PLACEHOLDERS;
 	var init_constants = __esmMin((() => {
 		SETTINGS_NAMESPACE = "fairy";
 		STYLE_ID = "dsh-fairy-visual-style";
 		MODE_ATTR = "data-dsh-fairy-mode";
 		POWER_MODE_ATTR = "data-dsh-fairy-power-mode";
 		RENDER_MODE_ATTR = "data-dsh-fairy-render-mode";
+		TRANSITION_SPEED_ATTR = "data-dsh-fairy-transition-speed";
+		SELECTION_LOCK_ATTR = "data-dsh-fairy-selection-lock-enabled";
 		THEME_ATTR = "data-dsh-fairy-theme";
 		POWER_TOGGLE_WIDTH = 82;
 		POWER_TOGGLE_HEIGHT = 22;
@@ -241,6 +245,9 @@ window.__ModuleLoader__.load({
 			mascotAnimationSpeed: 1,
 			powerMode: "normal",
 			renderMode: "quality",
+			showHeroLines: true,
+			transitionSpeed: "normal",
+			selectionLock: true,
 			composerDockHeight: 132
 		};
 		HERO_PLACEHOLDERS = [
@@ -347,6 +354,10 @@ window.__ModuleLoader__.load({
 		return snapshot?.running === true ? "thinking" : "normal";
 	}
 
+	function fairyHeroLineEnabled() {
+		const root = typeof document !== "undefined" ? document.documentElement : null;
+		return root?.getAttribute("data-dsh-fairy-hero-lines") !== "off";
+	}
 	function syncDocumentMode(snapshot) {
 		const value = snapshot?.value || snapshot || {};
 		if (snapshot?.status === "loading") return;
@@ -354,6 +365,10 @@ window.__ModuleLoader__.load({
 		const theme = value.theme === "light" ? "light" : "dark";
 		const powerMode = value.powerMode === "low-power" ? "low-power" : "normal";
 		const renderMode = value.renderMode === "performance" ? "performance" : "quality";
+		const transitionSpeed = value.transitionSpeed === "off" || value.transitionSpeed === "slow" ? value.transitionSpeed : "normal";
+		// Default-on flags: only an explicit false turns them off.
+		const showHeroLines = value.showHeroLines !== false;
+		const selectionLock = value.selectionLock !== false;
 		const root = document.documentElement;
 		const set = (name, next) => {
 			if (root.getAttribute(name) !== next) root.setAttribute(name, next);
@@ -367,12 +382,18 @@ window.__ModuleLoader__.load({
 			set(MODE_ATTR, "hdd");
 			set(POWER_MODE_ATTR, powerMode);
 			set(RENDER_MODE_ATTR, renderMode);
+			set(TRANSITION_SPEED_ATTR, transitionSpeed);
+			set(SELECTION_LOCK_ATTR, selectionLock ? "on" : "off");
+			set("data-dsh-fairy-hero-lines", showHeroLines ? "on" : "off");
 		} else {
 			clear("data-dsh-fairy-visual");
 			clear(THEME_ATTR);
 			clear(MODE_ATTR);
 			clear(POWER_MODE_ATTR);
 			clear(RENDER_MODE_ATTR);
+			clear(TRANSITION_SPEED_ATTR);
+			clear(SELECTION_LOCK_ATTR);
+			clear("data-dsh-fairy-hero-lines");
 		}
 	}
 
@@ -5907,7 +5928,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						const placeholderKey = stateRef.current.sessionId || "hero";
 						if (placeholderRef.current.key !== placeholderKey || !placeholderRef.current.text) placeholderRef.current = {
 							key: placeholderKey,
-							text: HERO_PLACEHOLDERS[Math.floor(Math.random() * HERO_PLACEHOLDERS.length)]
+							text: fairyHeroLineEnabled() ? HERO_PLACEHOLDERS[Math.floor(Math.random() * HERO_PLACEHOLDERS.length)] : ""
 						};
 						const replacementPlaceholder = placeholderRef.current.text;
 						if (nativeHeadline !== nextHeadline) {
@@ -5915,8 +5936,9 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							nativeHeadline = nextHeadline;
 							nativeHeadline.classList.add("dsh-fairy-hero-native-headline");
 						}
-						nativeHeadline.classList.toggle("dsh-fairy-hero-native-headline-hidden", hddEnabled);
-						if (hddEnabled) {
+						const heroLineActive = hddEnabled && fairyHeroLineEnabled();
+						nativeHeadline.classList.toggle("dsh-fairy-hero-native-headline-hidden", heroLineActive);
+						if (heroLineActive) {
 							if (textarea !== nextTextarea) {
 								restoreTextarea();
 								textarea = nextTextarea;
@@ -6172,7 +6194,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					const placeholderKey = state.sessionId || "active";
 					if (placeholderRef.current.key !== placeholderKey || !placeholderRef.current.text) placeholderRef.current = {
 						key: placeholderKey,
-						text: HERO_PLACEHOLDERS[Math.floor(Math.random() * HERO_PLACEHOLDERS.length)]
+						text: fairyHeroLineEnabled() ? HERO_PLACEHOLDERS[Math.floor(Math.random() * HERO_PLACEHOLDERS.length)] : ""
 					};
 					const restoreTextarea = () => {
 						if (!textarea) return;
@@ -6196,6 +6218,11 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							originalPlaceholder = textarea.getAttribute("placeholder");
 						}
 						const replacement = placeholderRef.current.text;
+						if (!replacement) {
+							// Hero lines turned off: hand the placeholder back to DSH.
+							restoreTextarea();
+							return;
+						}
 						const current = textarea.getAttribute("placeholder");
 						if (appliedPlaceholder !== null && current !== appliedPlaceholder) originalPlaceholder = current;
 						if (current !== replacement) textarea.setAttribute("placeholder", replacement);
@@ -6355,6 +6382,8 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			};
 			const arm = (event) => {
 				if (!event?.target?.closest?.(selector) || event.button != null && event.button !== 0) return;
+				// Live setting: read at event time so toggling needs no reinstall.
+				if (root.getAttribute("data-dsh-fairy-selection-lock-enabled") === "off") return;
 				pointerId = event.pointerId ?? "mouse";
 				root.setAttribute(LOCK_ATTRIBUTE, "true");
 				if (safetyTimer) clearTimeout(safetyTimer);
@@ -6437,6 +6466,9 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				mascotAnimationSpeed: Number.isFinite(numericSpeed) ? nearest(numericSpeed, SPEED_STOPS) : 1,
 				powerMode: source.powerMode === "low-power" ? "low-power" : "normal",
 				renderMode: source.renderMode === "performance" ? "performance" : "quality",
+				showHeroLines: typeof source.showHeroLines === "boolean" ? source.showHeroLines : true,
+				transitionSpeed: source.transitionSpeed === "off" || source.transitionSpeed === "slow" ? source.transitionSpeed : "normal",
+				selectionLock: typeof source.selectionLock === "boolean" ? source.selectionLock : true,
 				composerDockHeight: Number.isFinite(numericComposerHeight) ? Math.round(clamp(numericComposerHeight, 132, 420)) : 132
 			};
 		}
@@ -6456,6 +6488,19 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 
 //#endregion
 //#region src/client/visual-transitions.js
+	function fairyTransitionDuration() {
+		// 'off' is handled by the caller (the overlay never mounts); here we only
+		// scale the authored 720ms. 'slow' doubles it.
+		const root = typeof document !== "undefined" ? document.documentElement : null;
+		const speed = root?.getAttribute("data-dsh-fairy-transition-speed") || "normal";
+		if (speed === "slow") return 1440;
+		return 720;
+	}
+	function fairyTransitionEnabled() {
+		const root = typeof document !== "undefined" ? document.documentElement : null;
+		if (root?.getAttribute("data-dsh-fairy-transition-speed") === "off") return false;
+		return !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+	}
 	var require_visual_transitions = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		init_defineProperty();
 		const diagnostics = {
@@ -6688,11 +6733,11 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				}
 				trigger() {
 					const startedAt = diagnostics.start();
-					if (!document.body || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+					if (!document.body || !fairyTransitionEnabled()) return;
 					const frame = this.resolveFrame();
 					if (!frame || typeof frame.animate !== "function") return;
 					this.cleanup();
-					const duration = 720;
+					const duration = fairyTransitionDuration();
 					const overlay = document.createElement("div");
 					overlay.className = "dsh-hdd-mode-transition";
 					overlay.setAttribute("data-from-mode", document.documentElement.getAttribute(modeAttr) || "normal");
@@ -6833,11 +6878,11 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				}
 				trigger() {
 					const startedAt = diagnostics.start();
-					if (!document.body || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+					if (!document.body || !fairyTransitionEnabled()) return;
 					const region = this.resolveRegion();
 					if (!region) return;
 					this.cleanup();
-					const duration = 720;
+					const duration = fairyTransitionDuration();
 					const overlay = document.createElement("div");
 					overlay.className = "dsh-hdd-session-transition";
 					overlay.setAttribute("aria-hidden", "true");
@@ -8064,7 +8109,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						children: [
 							jsx(SettingsRow, {
 								label: "启用 HDD 视觉",
-								hint: "总开关：主题、吉祥物、自定义排版同时生效或同时停用。",
+								hint: "总开关：主题、Fairy 主视觉、自定义排版同时生效或同时停用。",
 								children: jsx(SettingsSwitch, {
 									checked: enabled,
 									label: "启用 HDD 视觉",
@@ -8103,7 +8148,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							}),
 							jsx(SettingsRow, {
 								label: "省电模式",
-								hint: "降低吉祥物的光晕与动画频率；与性能模式互不冲突，可以同时开启。",
+								hint: "降低 Fairy 的光晕与动画频率；与性能模式互不冲突，可以同时开启。",
 								disabled: !enabled,
 								children: jsx(SettingsSwitch, {
 									checked: powerMode === "low-power",
@@ -8174,6 +8219,45 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 									label: "输入框高度",
 									format: (value) => `${Math.round(value)} px`,
 									onChange: (next) => save(controller, "composerDockHeight", next)
+								})
+							})
+						]
+					}),
+					// ── 细节 ──────────────────────────────────────────────
+					jsxs(SettingsSection, {
+						title: "细节",
+						hint: "这些行为主题默认开启，可以按习惯关掉。",
+						children: [
+							jsx(SettingsRow, {
+								label: "启用 Fairy 台词",
+								hint: "新对话页用 Fairy 的台词替换 DSH 默认标题与输入框提示，共 20 句随机。",
+								disabled: !enabled,
+								children: jsx(SettingsSwitch, {
+									checked: settings.showHeroLines !== false,
+									label: "启用 Fairy 台词",
+									onChange: (next) => save(controller, "showHeroLines", next)
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "切换转场",
+								hint: "会话与模式切换时的故障转场速度。关闭则瞬间切换。",
+								wide: true,
+								disabled: !enabled || renderMode === "performance",
+								children: jsx(SettingsSegmented, {
+									value: settings.transitionSpeed || "normal",
+									label: "切换转场",
+									options: [["normal", "标准"], ["slow", "慢速"], ["off", "关闭"]],
+									onChange: (next) => save(controller, "transitionSpeed", next)
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "拖动时锁定选中文字",
+								hint: "拖动侧栏或输入框边缘时避免误选中文本。需要边拖边复制时可关闭。",
+								disabled: !enabled,
+								children: jsx(SettingsSwitch, {
+									checked: settings.selectionLock !== false,
+									label: "拖动时锁定选中文字",
+									onChange: (next) => save(controller, "selectionLock", next)
 								})
 							})
 						]

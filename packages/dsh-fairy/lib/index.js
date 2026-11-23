@@ -30,6 +30,10 @@ export const Config = z.object({
   // keeps the base UI, palette and formatting but drops the background glows and
   // grid, the composer backdrop blur, and all decorative animation/transitions.
   renderMode: z.union(['quality', 'performance']).default('quality').volatile(),
+  // Behaviour toggles for features the theme already implements.
+  showHeroLines: z.boolean().default(true).volatile(),
+  transitionSpeed: z.union(['normal', 'slow', 'off']).default('normal').volatile(),
+  selectionLock: z.boolean().default(true).volatile(),
   composerDockHeight: z.number().step(1).min(132).max(420).default(132).volatile(),
   // ── identity (was dsh-fairy-identity) ──
   mode: z.union(['ling', 'zhe', 'custom']).default('ling').volatile(),
