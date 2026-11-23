@@ -442,7 +442,7 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
 		appendSection("composer", `html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"]{min-height:0!important;max-height:100dvh!important;overflow:hidden!important;box-sizing:border-box!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-stack="true"]{overflow:hidden!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-bar-host="true"]{position:absolute!important;inset:0!important;display:block!important;width:auto!important;height:auto!important;min-width:0!important;min-height:0!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-bar-root="true"]{position:static!important;width:100%!important;height:100%!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-workspace="true"]{width:max-content!important;height:auto!important}`);
 		appendSection("composer", `html[data-dsh-fairy-visual] [data-dsh-fairy-to-bottom-slot="true"]{bottom:var(--dsh-fairy-to-bottom-offset,12px)!important}`);
 		appendSection("composer", `html[data-dsh-fairy-visual] [data-dsh-fairy-to-bottom-control="true"]:not([hidden]){position:fixed!important;top:auto!important;bottom:var(--dsh-fairy-to-bottom-bottom,12px)!important;z-index:30!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}`);
-		appendSection("sidebar", `html[data-dsh-fairy-visual] [data-slot="sidebar.brand.mark"]{display:none!important}html[data-dsh-fairy-visual] [data-dsh-fairy-brand-anchor="true"]>svg{visibility:hidden!important}.dsh-fairy-brand-host{position:fixed;z-index:20;display:flex;align-items:center;height:42px;pointer-events:auto}.dsh-fairy-brand-host[hidden],.dsh-fairy-brand-host[data-positioned=false]{visibility:hidden;pointer-events:none}`);
+		appendSection("sidebar", `html[data-dsh-fairy-visual] [data-slot="sidebar.brand.mark"]{display:none!important}html[data-dsh-fairy-visual] [data-dsh-fairy-brand-anchor="true"]>svg{visibility:hidden!important}.dsh-fairy-brand-host{position:fixed;z-index:20;display:flex;align-items:center;height:42px;pointer-events:auto;clip-path:inset(-10px 0 -10px 0)}.dsh-fairy-brand-host>*{flex:none}.dsh-fairy-brand-host[hidden],.dsh-fairy-brand-host[data-positioned=false]{visibility:hidden;pointer-events:none}`);
 		appendSection("sidebar", `html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-open-control="true"]{position:relative;isolation:isolate}html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-open-control="true"]>svg,html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-open-control="true"] [data-slot="sidebar.brand.mark"]{display:none!important}html[data-dsh-fairy-visual] [data-dsh-fairy-sidebar-open-control="true"]:before{content:'';position:absolute;z-index:1;left:50%;top:50%;width:22px;height:22px;border:1.5px solid currentColor;border-radius:50%;box-sizing:border-box;background:radial-gradient(circle at 64% 66%,currentColor 0 2.1px,transparent 2.5px),radial-gradient(circle at 50% 50%,#07101c 0 4.4px,transparent 4.8px),radial-gradient(circle at 50% 50%,currentColor 0 7px,transparent 7.4px),radial-gradient(circle at 50% 50%,#07101c 0 10px,transparent 10.4px);transform:translate(-50%,-50%);pointer-events:none}`);
 		appendSection("shared-surfaces", `.dsh-fairy-mark{position:relative}.dsh-fairy-mark[data-glitch]{will-change:transform;transform:translate3d(var(--dsh-fairy-mark-g-x,0),0,0)}.dsh-fairy-mark-glitch-slice{position:absolute;inset:0;display:flex;align-items:center;gap:10px;pointer-events:none;opacity:0}.dsh-fairy-mark-glitch-slice .dsh-fairy-mark-eye,.dsh-fairy-mark-glitch-slice .dsh-fairy-mark-copy{flex:none}.dsh-fairy-mark[data-glitch=blocks] .dsh-fairy-mark-glitch-slice{will-change:transform,opacity;opacity:.62}.dsh-fairy-mark[data-glitch=blocks] .dsh-fairy-mark-glitch-slice[data-slice="1"]{transform:translate3d(var(--dsh-fairy-mark-s1-x,0),0,0);clip-path:inset(0 0 72% 0)}.dsh-fairy-mark[data-glitch=blocks] .dsh-fairy-mark-glitch-slice[data-slice="2"]{transform:translate3d(var(--dsh-fairy-mark-s2-x,0),0,0);clip-path:inset(35% 0 37% 0)}.dsh-fairy-mark[data-glitch=blocks] .dsh-fairy-mark-glitch-slice[data-slice="3"]{transform:translate3d(var(--dsh-fairy-mark-s3-x,0),0,0);clip-path:inset(74% 0 0 0)}.dsh-fairy-mark[data-glitch=threads] .dsh-fairy-mark-glitch-slice{will-change:transform,opacity;opacity:.5}.dsh-fairy-mark[data-glitch=threads] .dsh-fairy-mark-glitch-slice[data-slice="1"]{transform:translate3d(var(--dsh-fairy-mark-thread-x,0),0,0);clip-path:inset(13% 0 79% 0)}.dsh-fairy-mark[data-glitch=threads] .dsh-fairy-mark-glitch-slice[data-slice="2"]{transform:translate3d(var(--dsh-fairy-mark-thread-2-x,0),0,0);clip-path:inset(47% 0 46% 0)}.dsh-fairy-mark[data-glitch=threads] .dsh-fairy-mark-glitch-slice[data-slice="3"]{transform:translate3d(var(--dsh-fairy-mark-thread-3-x,0),0,0);clip-path:inset(80% 0 13% 0)}`);
 		appendSection("hero", `.dsh-fairy-toggle{font-family:"Avenir Next","Arial Narrow","DIN Condensed","Microsoft YaHei",sans-serif;font-weight:750}.dsh-fairy-hero-toggle-host{position:fixed;z-index:20;pointer-events:auto}.dsh-fairy-hero-toggle-host[hidden]{display:none}html[data-dsh-fairy-visual] [data-phase="hero"] [data-conversation-scroll]{overflow:clip!important;overscroll-behavior:none}html[data-dsh-fairy-visual] [data-dsh-fairy-hero-native-copy="true"],html[data-dsh-fairy-visual] [data-dsh-fairy-hero-native-copy="true"] *{visibility:hidden!important}`);
@@ -7617,6 +7617,25 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					}
 					host.style.left = Math.round(rect.left) + "px";
 					host.style.top = Math.round(rect.top + rect.height * .5 - 21) + "px";
+					/*
+					 * The host is position:fixed, so it escapes the sidebar column's clip. The shell
+					 * animates the column from its wide width down to the 46px rail, but the brand
+					 * button keeps drawing at its own width during the slide, so the mark floated out
+					 * over the conversation. Clamp the host to the visible right edge of the column
+					 * that actually animates — the sidebar root the button lives in, whose slot
+					 * collapses to 0 width and is useless as a reference here — and to any nearer
+					 * clipping ancestor, so the mark recedes with the column instead of spilling.
+					 */
+					let clipRight = rect.right;
+					const columnEdge = brand.parentElement?.closest?.('[class*="bJOniG_root"]')?.getBoundingClientRect?.().right;
+					if (typeof columnEdge === "number" && columnEdge > 0 && columnEdge < clipRight) clipRight = columnEdge;
+					for (let node = brand.parentElement; node && node !== document.body; node = node.parentElement) {
+						if (getComputedStyle(node).overflowX === "visible") continue;
+						const limit = node.getBoundingClientRect().right;
+						if (limit > 0 && limit < clipRight) clipRight = limit;
+						break;
+					}
+					host.style.width = Math.max(0, Math.round(clipRight) - Math.round(rect.left)) + "px";
 					setPositioned(true);
 				};
 				const scheduleBrandGeometry = () => {
@@ -7641,6 +7660,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					window.removeEventListener("resize", scheduleBrandGeometry);
 					host.style.removeProperty("left");
 					host.style.removeProperty("top");
+					host.style.removeProperty("width");
 				};
 				lifecycle.add(cleanup, "brand-geometry:restore-host");
 				return () => lifecycle.dispose();
