@@ -468,7 +468,7 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
 .dsh-fairy-set-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 14px}
 .dsh-fairy-set-row+.dsh-fairy-set-row{border-top:1px solid color-mix(in srgb,var(--dsw-alias-border-l2) 38%,transparent)}
 .dsh-fairy-set-row[data-wide=true]{flex-direction:column;align-items:stretch;gap:10px}
-.dsh-fairy-set-row[data-disabled=true] .dsh-fairy-set-row-text{opacity:.45}
+.dsh-fairy-set-row[data-disabled=true]{opacity:.5}.dsh-fairy-set-row[data-disabled=true] .dsh-fairy-set-row-control{pointer-events:none;filter:grayscale(.35)}.dsh-fairy-set-row[data-disabled=true] .dsh-fairy-set-switch[data-on=true]{background:var(--dsw-alias-label-tertiary);border-color:var(--dsw-alias-label-tertiary)}
 .dsh-fairy-set-row-text{display:flex;flex-direction:column;gap:3px;min-width:0}
 .dsh-fairy-set-row-label{font-size:12.5px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-primary)}
 .dsh-fairy-set-row-hint{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary);max-width:52ch}
@@ -7970,7 +7970,16 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							hint ? jsx("span", { className: "dsh-fairy-set-row-hint", children: hint }) : null
 						]
 					}),
-					jsx("div", { className: "dsh-fairy-set-row-control", children })
+					jsx("div", {
+						className: "dsh-fairy-set-row-control",
+						// `inert` removes the subtree from hit-testing, the tab order and the
+						// accessibility tree at once, so a disabled row cannot be operated by
+						// mouse or keyboard. Chromium honours it; the stylesheet keeps a
+						// pointer-events fallback. React 18 needs the empty-string form.
+						inert: disabled ? "" : void 0,
+						"aria-hidden": disabled ? "true" : void 0,
+						children
+					})
 				]
 			});
 		}
