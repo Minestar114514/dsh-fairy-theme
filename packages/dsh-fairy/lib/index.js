@@ -36,13 +36,19 @@ export const Config = z.object({
   transitionSpeed: z.union(['normal', 'slow', 'off']).default('normal').volatile(),
   selectionLock: z.boolean().default(true).volatile(),
   composerDockHeight: z.number().step(1).min(132).max(420).default(132).volatile(),
-  // ── voice pack (Fairy 台词语音) ──
+  // ── voice pack (Fairy 台词语音，双源) ──
   // An absolute directory the host reads audio from. Empty disables playback.
+  // voicePackPath = 游戏原声目录；voiceAiPath = 本地 AI 合成目录。
   voicePackPath: z.string().default('').volatile(),
   voicePackEnabled: z.boolean().default(false).volatile(),
   voicePackVolume: z.number().step(0.01).min(0).max(1).default(1).volatile(),
   // True when the user picked "只在试听时播放"; automatic playback stays off.
   voicePackManualOnly: z.boolean().default(false).volatile(),
+  // AI 补位：原生缺句时用合成音频顶上。
+  voiceAiPath: z.string().default('').volatile(),
+  voiceAiEnabled: z.boolean().default(false).volatile(),
+  // 优先播放原声（true）还是 AI（false）。
+  voiceNativeFirst: z.boolean().default(true).volatile(),
   // ── identity (was dsh-fairy-identity) ──
   mode: z.union(['ling', 'zhe', 'custom']).default('ling').volatile(),
   customName: z.string().default('').volatile(),

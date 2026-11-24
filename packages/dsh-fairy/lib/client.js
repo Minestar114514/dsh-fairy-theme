@@ -252,7 +252,10 @@ window.__ModuleLoader__.load({
 			voicePackPath: "",
 			voicePackEnabled: false,
 			voicePackVolume: 1,
-			voicePackManualOnly: false
+			voicePackManualOnly: false,
+			voiceAiPath: "",
+			voiceAiEnabled: false,
+			voiceNativeFirst: true
 		};
 		// 全部取自官方 TextMap 的 Fairy 专属命名空间：
 		//   HollowFairy_*  —— H.D.D. 待机对话（第一人称毒舌 AI 独白）
@@ -3014,29 +3017,42 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 //#endregion
 //#region src/client/voice-pack.js
 	var require_voice_pack = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-		// 语音包：从 <dir>/voicepack.json 或 <dir>/01.mp3…20.mp3 读取 20 句台词对应的音频。
+		// 语音包（双源）：20 句台词各有一格音频。
+		//   native — 游戏原声，人工挑好的句子，质量最高、文本一一对应；
+		//   ai     — 本地 GPT-SoVITS 合成，补原声缺失的句子，任意文本可念。
+		// 播放时 **原生优先**：该句有原声就用原声，没有才回退到 AI 音频。
 		// 宿主侧不是必需的——目录清单与音频都经由 loopback 路由 dsh-fairy-voice 取回，
-		// 因此浏览器只需一个路径字符串，不需要本地文件权限。
+		// 因此浏览器只需路径字符串，不需要本地文件权限。
 		const ROUTE = "/dsh-fairy-voice";
 		const MANIFEST = "voicepack.json";
 		const AUDIO_EXT = ["mp3", "wav", "ogg", "m4a", "flac", "aac", "opus", "webm"];
 		const LINE_COUNT = 20;
+		const SOURCES = ["native", "ai"];
 		const state = {
-			dir: "",
-			files: [],   // 下标 i -> 该句对应的文件名（可能为 null）
-			source: "",  // "manifest" | "indexed" | ""
+			dir: "",           // 当前生效目录（原生优先，其次 AI）
+			files: [],         // 合并后：下标 i -> 文件名（可能为 null）
+			origin: [],        // 下标 i -> "native" | "ai" | null，用于 UI 标注来源
+			native: emptySource(),
+			ai: emptySource(),
+			source: "",        // 兼容旧字段
 			error: "",
 			at: 0,
 		};
+		function emptySource() {
+			return { dir: "", files: new Array(LINE_COUNT).fill(null), source: "", error: "", count: 0 };
+		}
 		// 来自设置页的开关。与 state 分开：这些是「意图」，state 是「清单加载结果」。
 		const config = {
 			enabled: false,
 			manualOnly: false,
 			volume: 1,
-			dir: "",
+			dir: "",           // 原生目录（旧字段名保留，兼容既有配置）
+			aiDir: "",
+			aiEnabled: false,
+			nativeFirst: true,
 		};
 		let audio = null;
-		let loadToken = 0;
+		const loadToken = { native: 0, ai: 0 };
 
 		const listeners = /* @__PURE__ */ new Set();
 		function subscribe(listener) {
@@ -3057,14 +3073,50 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			}
 		}
 
-		/** 设置变化时调用；只有目录变了才重新读清单。 */
+		/** 把两路清单合并成最终播放表：原生优先，缺的用 AI 补。 */
+		function recompute() {
+			const files = new Array(LINE_COUNT).fill(null);
+			const origin = new Array(LINE_COUNT).fill(null);
+			const wanted = config.nativeFirst ? SOURCES : SOURCES.slice().reverse();
+			for (let i = 0; i < LINE_COUNT; i += 1) {
+				for (const key of wanted) {
+					const name = state[key]?.files?.[i];
+					if (!name) continue;
+					// 该源本身没启用/没目录时不算数
+					if (key === "ai" && !config.aiEnabled) continue;
+					files[i] = name;
+					origin[i] = key;
+					break;
+				}
+			}
+			// 播放目录跟着实际用到的源走：逐句取原声目录或 AI 目录
+			const nativeDir = state.native.dir;
+			const aiDir = state.ai.dir;
+			const errors = [state.native.error, state.ai.error].filter(Boolean);
+			patch({
+				files,
+				origin,
+				dir: nativeDir || aiDir || "",
+				source: origin.includes("native") ? "native" : origin.includes("ai") ? "ai" : "",
+				error: (!files.some(Boolean) && errors.length) ? errors[0] : "",
+				at: Date.now(),
+			});
+		}
+
+		/** 设置变化时调用；只有目录变了才重新读对应清单。 */
 		function configure(next = {}) {
-			const dirChanged = typeof next.dir === "string" && next.dir !== config.dir;
+			const nativeDirChanged = typeof next.dir === "string" && next.dir !== config.dir;
+			const aiDirChanged = typeof next.aiDir === "string" && next.aiDir !== config.aiDir;
 			if (typeof next.enabled === "boolean") config.enabled = next.enabled;
 			if (typeof next.manualOnly === "boolean") config.manualOnly = next.manualOnly;
 			if (Number.isFinite(next.volume)) config.volume = Math.min(1, Math.max(0, next.volume));
 			if (typeof next.dir === "string") config.dir = next.dir;
-			if (dirChanged) void reload(config.dir);
+			if (typeof next.aiDir === "string") config.aiDir = next.aiDir;
+			if (typeof next.aiEnabled === "boolean") config.aiEnabled = next.aiEnabled;
+			if (typeof next.nativeFirst === "boolean") config.nativeFirst = next.nativeFirst;
+			if (nativeDirChanged) void reload("native", config.dir);
+			if (aiDirChanged) void reload("ai", config.aiDir);
+			recompute();
 		}
 
 		/** 台词出现时自动播放：受 enabled + manualOnly 控制。 */
@@ -3080,48 +3132,58 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 		}
 		const encodePath = (value) => encodeURIComponent(String(value ?? ""));
 
-		/** 读一遍清单；失败时回退到「序号文件名」推断。 */
-		async function reload(dir) {
-			const wanted = String(dir ?? state.dir ?? "").trim();
-			if (!wanted) return patch({ dir: "", files: [], source: "", error: "", at: Date.now() });
-			const token = ++loadToken;
-			const result = { dir: wanted, files: [], source: "", error: "", at: Date.now() };
+		/** 读一遍某一路的清单；失败时回退到「序号文件名」推断。
+		 *  兼容旧签名 reload(dir)：只有一个参数且不是 "native"/"ai" 时按原生目录处理。 */
+		async function reload(which, dir) {
+			let key;
+			let target;
+			if (which === "ai" || which === "native") {
+				key = which;
+				target = dir;
+			} else {
+				key = "native";
+				target = which;
+			}
+			const fallbackDir = key === "ai" ? config.aiDir : config.dir;
+			const wanted = String(dir ?? fallbackDir ?? "").trim();
+			if (!wanted) {
+				state[key] = emptySource();
+				return recompute();
+			}
+			const token = ++loadToken[key];
+			const result = { dir: wanted, files: new Array(LINE_COUNT).fill(null), source: "", error: "", count: 0 };
 			try {
 				const response = await fetch(`${ROUTE}/manifest?dir=${encodePath(wanted)}`, { signal: AbortSignal.timeout(15e3) });
 				const body = await response.json().catch(() => null);
-				if (token !== loadToken) return;
-				if (!response.ok || !body?.ok) {
-					result.error = String(body?.error ?? `HTTP ${response.status}`).slice(0, 200);
-					result.files = inferByIndex(body);
-					return patch(result);
-				}
-				if (Array.isArray(body.files) && body.files.length) {
-					const files = new Array(LINE_COUNT).fill(null);
-					for (let i = 0; i < Math.min(LINE_COUNT, body.files.length); i += 1) files[i] = typeof body.files[i] === "string" && body.files[i] ? body.files[i] : null;
-					result.files = files;
+				if (token !== loadToken[key]) return;
+				if (response.ok && body?.ok && Array.isArray(body.files) && body.files.length) {
+					for (let i = 0; i < Math.min(LINE_COUNT, body.files.length); i += 1) result.files[i] = typeof body.files[i] === "string" && body.files[i] ? body.files[i] : null;
 					result.source = body.source === "manifest" ? "manifest" : "indexed";
-				} else {
+				} else if (response.ok && body?.ok) {
 					result.error = "这个目录里没有找到音频文件。";
+				} else {
+					result.error = String(body?.error ?? `HTTP ${response.status}`).slice(0, 200);
 				}
 			} catch (error) {
-				if (token !== loadToken) return;
+				if (token !== loadToken[key]) return;
 				result.error = String(error?.message ?? error).slice(0, 200);
 			}
-			if (token === loadToken) patch(result);
+			if (token !== loadToken[key]) return;
+			result.count = result.files.filter(Boolean).length;
+			state[key] = result;
+			recompute();
 		}
-		function inferByIndex(body) {
-			if (!Array.isArray(body?.scan) || !body.scan.length) return [];
-			return body.scan
-				.filter((name) => {
-					const match = /(?:^|\D)(\d{1,2})(?!\d)/.exec(String(name));
-					return match && AUDIO_EXT.includes(String(name).split(".").pop().toLowerCase());
-				})
-				.sort((a, b) => Number(/(?:^|\D)(\d{1,2})(?!\d)/.exec(a)[1]) - Number(/(?:^|\D)(\d{1,2})(?!\d)/.exec(b)[1]));
+		/** 兼容旧的单目录调用：reload(dir) 等价于重读原生目录。 */
+		function reloadNative(dir) {
+			return reload("native", dir);
 		}
 		function audioUrl(index) {
 			const name = state.files[index];
-			if (!name || !state.dir) return "";
-			return `${ROUTE}/audio?dir=${encodePath(state.dir)}&file=${encodePath(name)}`;
+			if (!name) return "";
+			const which = state.origin[index];
+			const dir = which === "ai" ? state.ai.dir : which === "native" ? state.native.dir : state.dir;
+			if (!dir) return "";
+			return `${ROUTE}/audio?dir=${encodePath(dir)}&file=${encodePath(name)}`;
 		}
 		/** 播放第 index 句对应的语音。音频失败只记录，不影响 UI。 */
 		function play(index, volume = 1) {
@@ -3166,9 +3228,11 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			ROUTE,
 			MANIFEST,
 			LINE_COUNT,
+			SOURCES,
 			subscribe,
 			snapshot,
 			reload,
+			reloadNative,
 			configure,
 			preview,
 			playLine,
@@ -6708,7 +6772,10 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				voicePackPath: typeof source.voicePackPath === "string" ? source.voicePackPath.slice(0, 512) : "",
 				voicePackEnabled: typeof source.voicePackEnabled === "boolean" ? source.voicePackEnabled : false,
 				voicePackVolume: Number.isFinite(toFiniteNumber(source.voicePackVolume)) ? clamp(toFiniteNumber(source.voicePackVolume), 0, 1) : 1,
-				voicePackManualOnly: typeof source.voicePackManualOnly === "boolean" ? source.voicePackManualOnly : false
+				voicePackManualOnly: typeof source.voicePackManualOnly === "boolean" ? source.voicePackManualOnly : false,
+				voiceAiPath: typeof source.voiceAiPath === "string" ? source.voiceAiPath.slice(0, 512) : "",
+				voiceAiEnabled: typeof source.voiceAiEnabled === "boolean" ? source.voiceAiEnabled : false,
+				voiceNativeFirst: typeof source.voiceNativeFirst === "boolean" ? source.voiceNativeFirst : true
 			};
 		}
 		function normalizeSetting(field, value, current = {}) {
@@ -8347,12 +8414,14 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		/**
 		 * 语音包目录输入 + 按钮。输入框受控，失焦或回车才落盘，
 		 * 避免每敲一个字符就触发一次清单读取。
+		 * 原生目录与 AI 目录共用本组件，靠 field / placeholder 区分。
 		 */
-		function VoicePackField({ controller, value, disabled }) {
+		function VoicePackField({ controller, value, disabled, field = "voicePackPath", label = "语音包目录", placeholder = "D:\\voice\\fairy" }) {
 			const [draft, setDraft] = React.useState(value);
 			React.useEffect(() => setDraft(value), [value]);
+			const which = field === "voiceAiPath" ? "ai" : "native";
 			const commit = () => {
-				if (draft !== value) save(controller, "voicePackPath", draft);
+				if (draft !== value) save(controller, field, draft);
 			};
 			return jsxs("div", {
 				className: "dsh-fairy-voice",
@@ -8360,8 +8429,8 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					jsx("input", {
 						type: "text",
 						className: "dsh-fairy-set-input dsh-fairy-voice-path",
-						"aria-label": "语音包目录",
-						placeholder: "D:\\voice\\fairy",
+						"aria-label": label,
+						placeholder,
 						value: draft,
 						disabled,
 						maxLength: 512,
@@ -8381,7 +8450,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						onClick: () => {
 							commit();
 							try {
-								require_voice_pack().reload(draft.trim());
+								require_voice_pack().reload(which, draft.trim());
 							} catch (ignored) {
 								void ignored;
 							}
@@ -8391,20 +8460,24 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				]
 			});
 		}
-		/** 清单状态 + 20 个试听按钮。 */
+		/** 双源清单状态 + 20 个试听按钮（标出每句来自原声还是 AI）。 */
 		function VoicePackStatus({ active, volume }) {
 			const voicePack = require_voice_pack();
 			const [state, setState] = React.useState(voicePack.snapshot);
 			React.useEffect(() => voicePack.subscribe(setState), []);
 			const files = Array.isArray(state.files) ? state.files : [];
+			const origin = Array.isArray(state.origin) ? state.origin : [];
+			const total = voicePack.LINE_COUNT;
 			const found = files.filter(Boolean).length;
+			const nativeCount = origin.filter((key) => key === "native").length;
+			const aiCount = origin.filter((key) => key === "ai").length;
 			const tone = state.error ? "error" : found ? "ok" : void 0;
 			const label = !active
 				? "启用语音包并填写目录后，这里会显示匹配结果。"
 				: state.error
 					? state.error
 					: found
-						? `已匹配 ${found} / ${voicePack.LINE_COUNT} 句（来源：${state.source === "manifest" ? "voicepack.json" : "序号命名"}）`
+						? `已就绪 ${found} / ${total} 句：原声 ${nativeCount} 句，AI 补 ${aiCount} 句${found < total ? `，缺 ${total - found} 句` : ""}`
 						: "尚未检查。填好目录后点「检查目录」。";
 			return jsxs("div", {
 				className: "dsh-fairy-voice",
@@ -8417,13 +8490,18 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					}),
 					Array.from({ length: voicePack.LINE_COUNT }, (_unused, index) => {
 						const on = Boolean(files[index]);
+						const which = origin[index] || "";
+						const hint = !on
+							? "这一句没有对应音频"
+							: `${which === "ai" ? "AI 合成" : "游戏原声"}：${files[index]}`;
 						return jsx("button", {
 							type: "button",
 							className: "dsh-fairy-voice-chip",
 							"data-on": String(on),
+							"data-origin": which || void 0,
 							disabled: !on,
-							title: on ? String(files[index]) : "这一句没有对应音频",
-							"aria-label": `试听第 ${index + 1} 句`,
+							title: hint,
+							"aria-label": `试听第 ${index + 1} 句（${hint}）`,
 							onClick: () => voicePack.preview(index, volume),
 							children: index + 1
 						}, `voice-chip-${index}`);
@@ -8618,7 +8696,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					// ── 语音包 ────────────────────────────────────────────
 					jsxs(SettingsSection, {
 						title: "Fairy 语音包",
-						hint: "填一个目录路径，Fairy 的台词出现时会播放对应语音。支持 voicepack.json 清单，也支持 01.mp3…20.mp3 这种按序号命名的文件。",
+						hint: "原生语音包放游戏原声，AI 语音包放本地合成的音频。默认原生优先：某一句有原声就用原声，没有才用 AI 补。",
 						children: [
 							jsx(SettingsRow, {
 								label: "启用语音包",
@@ -8631,14 +8709,48 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 								})
 							}),
 							jsx(SettingsRow, {
-								label: "语音包目录",
-								hint: "必须是绝对路径，例如 D:\\voice\\fairy。目录不存在或路径写错时下方会提示。",
+								label: "原生语音包目录",
+								hint: "必须是绝对路径，例如 F:\\FairyVoice\\voicepack-native。支持 voicepack.json 清单，也支持 01.wav…20.wav 序号命名。",
 								wide: true,
 								disabled: !enabled || settings.voicePackEnabled !== true,
 								children: jsx(VoicePackField, {
 									controller,
 									value: String(settings.voicePackPath || ""),
 									disabled: !enabled || settings.voicePackEnabled !== true
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "AI 语音包目录",
+								hint: "本地 GPT-SoVITS 合成结果放这里。原声缺失的句子由它补位，例如第 1 句「祝你好运。」。",
+								wide: true,
+								disabled: !enabled || settings.voicePackEnabled !== true,
+								children: jsx(VoicePackField, {
+									controller,
+									field: "voiceAiPath",
+									label: "AI 语音包目录",
+									placeholder: "F:\\FairyVoice\\voicepack-ai",
+									value: String(settings.voiceAiPath || ""),
+									disabled: !enabled || settings.voicePackEnabled !== true
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "启用 AI 补位",
+								hint: "关掉后只放原声，缺失的句子保持安静。",
+								disabled: !enabled || settings.voicePackEnabled !== true,
+								children: jsx(SettingsSwitch, {
+									checked: settings.voiceAiEnabled === true,
+									label: "启用 AI 补位",
+									onChange: (next) => save(controller, "voiceAiEnabled", next)
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "优先播放原声",
+								hint: "打开：原声优先、AI 补缺。关闭：反过来，AI 优先。",
+								disabled: !enabled || settings.voicePackEnabled !== true,
+								children: jsx(SettingsSwitch, {
+									checked: settings.voiceNativeFirst !== false,
+									label: "优先播放原声",
+									onChange: (next) => save(controller, "voiceNativeFirst", next)
 								})
 							}),
 							jsx(SettingsRow, {
@@ -9120,7 +9232,10 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 								enabled: value.voicePackEnabled === true,
 								manualOnly: value.voicePackManualOnly === true,
 								volume: Number(value.voicePackVolume ?? 1),
-								dir: String(value.voicePackPath ?? "")
+								dir: String(value.voicePackPath ?? ""),
+								aiDir: String(value.voiceAiPath ?? ""),
+								aiEnabled: value.voiceAiEnabled === true,
+								nativeFirst: value.voiceNativeFirst !== false
 							});
 						} catch (ignored) {
 							void ignored;
