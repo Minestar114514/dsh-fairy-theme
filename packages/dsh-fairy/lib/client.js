@@ -255,7 +255,13 @@ window.__ModuleLoader__.load({
 			voicePackManualOnly: false,
 			voiceAiPath: "",
 			voiceAiEnabled: false,
-			voiceNativeFirst: true
+			voiceNativeFirst: true,
+			speakEnabled: false,
+			speakService: "",
+			speakVolume: 1,
+			speakSpeed: 1,
+			speakCleanMarkdown: true,
+			speakMaxChars: 600
 		};
 		// 全部取自官方 TextMap 的 Fairy 专属命名空间：
 		//   HollowFairy_*  —— H.D.D. 待机对话（第一人称毒舌 AI 独白）
@@ -579,6 +585,21 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
 .dsh-fairy-voice-status{flex:1 1 100%;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .dsh-fairy-voice-status[data-tone=error]{color:#ff8a8a}
 .dsh-fairy-voice-status[data-tone=ok]{color:#5fd6a0}
+.dsh-fairy-voice-status[data-tone=warn]{color:#e6b566}
+.dsh-fairy-voice-status[data-tone=idle]{color:var(--dsw-alias-label-tertiary)}
+/* 朗读按钮：默认淡出，鼠标移到该条回复上或按钮获得焦点时显现；
+   正在合成/播放时保持可见并高亮，避免长回复里找不到自己在念哪条。 */
+[data-chat-flow-kind=assistant]:hover .dsh-fairy-speak-btn,
+.dsh-fairy-speak-btn:focus-visible,
+.dsh-fairy-speak-btn[data-speaking],
+.dsh-fairy-speak-btn[data-status]{opacity:1!important}
+.dsh-fairy-speak-btn:hover{background:var(--dsw-alias-interactive-bg-hover)!important;color:var(--dsw-alias-label-primary)!important}
+.dsh-fairy-speak-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.dsh-fairy-speak-btn[data-speaking]{color:var(--dsw-alias-brand-primary)!important}
+.dsh-fairy-speak-btn[data-speaking] svg{animation:dsh-fairy-speak-pulse 1s ease-in-out infinite}
+.dsh-fairy-speak-btn[data-status]:after{content:attr(data-status);position:absolute;right:24px;top:3px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;pointer-events:none}
+@keyframes dsh-fairy-speak-pulse{0%,100%{opacity:1}50%{opacity:.45}}
+@media(prefers-reduced-motion:reduce){.dsh-fairy-speak-btn[data-speaking] svg{animation:none}}
 .dsh-fairy-voice-list{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px;max-height:96px;overflow:auto}
 .dsh-fairy-voice-chip{appearance:none;padding:2px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;cursor:pointer;font-variant-numeric:tabular-nums}
 .dsh-fairy-voice-chip[data-on=true]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}
@@ -3011,6 +3032,298 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			setControllerSetting,
 			saveControllerSetting,
 			settingError
+		};
+	}));
+
+//#endregion
+//#region src/client/speak.js
+	// 朗读助手回复（手动点读）。
+	//   1. 在每条 assistant 消息旁挂一个喇叭按钮（MutationObserver 跟随虚拟列表增删）；
+	//   2. 点一下：把该条 Markdown 折成纯文本 → 经宿主同源路由 dsh-fairy-speak 合成 → <audio> 播放；
+	//   3. 合成结果按内容哈希缓存在宿主磁盘，同样的文本第二次点击不再等模型。
+	// 为什么必须走宿主：页面在 DSH 端口，TTS 服务在 9880，跨端口 fetch 会被同源策略拦掉。
+	var require_speak = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+		const ROUTE = "/dsh-fairy-speak";
+		// 只有这些节点是「助手回复」。turn-process 是工具调用过程，user/steering 是用户输入。
+		const MESSAGE_SELECTOR = '[data-chat-flow-kind="assistant"]';
+		const BTN_ATTR = "data-dsh-fairy-speak";
+		const BTN_CLASS = "dsh-fairy-speak-btn";
+
+		const state = {
+			enabled: false,
+			volume: 1,
+			speed: 1,
+			clean: true,
+			maxChars: 600,
+			service: "",
+			// 正在播放/合成的按钮元素，用于打断与状态回显。
+			active: null,
+			busy: false,
+			lastError: "",
+			health: null,
+			at: 0,
+		};
+		const listeners = new Set();
+		let observer = null;
+		let audio = null;
+		let disposed = false;
+		let scanQueued = false;
+
+		const emit = () => {
+			state.at = Date.now();
+			for (const fn of listeners) {
+				try {
+					fn();
+				} catch (ignored) {
+					void ignored;
+				}
+			}
+		};
+
+		/** Subscribe to playback state (used by the settings status row). */
+		function subscribe(fn) {
+			listeners.add(fn);
+			return () => listeners.delete(fn);
+		}
+
+		function snapshot() {
+			return {
+				enabled: state.enabled,
+				busy: state.busy,
+				active: state.active !== null,
+				lastError: state.lastError,
+				health: state.health,
+				service: state.service,
+				at: state.at,
+			};
+		}
+
+		/**
+		 * Markdown → 可朗读纯文本。
+		 * 代码块/行内代码整段丢弃（念出来毫无意义且极长），链接保留文字丢掉 URL，
+		 * 表格与列表保留文字，标题符号、强调符号、引用符号、图片全部去掉。
+		 */
+		function toSpeakable(markdown) {
+			let text = String(markdown ?? "");
+			if (!state.clean) return text.replace(/\s+/g, " ").trim();
+			text = text.replace(/```[\s\S]*?```/g, " ");
+			text = text.replace(/~~~[\s\S]*?~~~/g, " ");
+			text = text.replace(/`[^`\n]*`/g, " ");
+			text = text.replace(/!\[[^\]]*\]\([^)]*\)/g, " ");
+			text = text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+			text = text.replace(/^\s{0,3}#{1,6}\s+/gm, "");
+			text = text.replace(/^\s{0,3}>\s?/gm, "");
+			text = text.replace(/^\s*[-*+]\s+/gm, "");
+			text = text.replace(/^\s*\d+[.)]\s+/gm, "");
+			text = text.replace(/^\s*\|?[\s:|-]{3,}\|?\s*$/gm, " ");
+			text = text.replace(/\|/g, " ");
+			text = text.replace(/[*_~]{1,3}/g, "");
+			text = text.replace(/<[^>]+>/g, " ");
+			text = text.replace(/\s+/g, " ").trim();
+			return text;
+		}
+
+		/** Pull the visible text of one assistant row, minus our own injected button. */
+		function messageText(node) {
+			if (!node) return "";
+			const clone = node.cloneNode(true);
+			clone.querySelectorAll(`[${BTN_ATTR}]`).forEach((el) => el.remove());
+			clone.querySelectorAll("pre, code, button, svg, style, script").forEach((el) => el.remove());
+			return toSpeakable(clone.textContent || "");
+		}
+
+		function stop() {
+			if (audio) {
+				try {
+					audio.pause();
+				} catch (ignored) {
+					void ignored;
+				}
+				audio = null;
+			}
+			if (state.active) {
+				state.active.removeAttribute("data-speaking");
+				state.active = null;
+			}
+			state.busy = false;
+			emit();
+		}
+
+		function setStatus(button, value) {
+			if (!button) return;
+			if (value) button.setAttribute("data-status", value);
+			else button.removeAttribute("data-status");
+		}
+
+		async function speakText(text, button) {
+			if (!text) return;
+			stop();
+			state.busy = true;
+			state.active = button || null;
+			state.lastError = "";
+			if (button) {
+				button.setAttribute("data-speaking", "");
+				setStatus(button, "合成中");
+			}
+			emit();
+			try {
+				const response = await fetch(`${ROUTE}/tts`, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ text, lang: "zh", speed: state.speed }),
+				});
+				const payload = await response.json().catch(() => null);
+				if (!response.ok || !payload?.ok) {
+					throw new Error(payload?.error || `合成失败（HTTP ${response.status}）`);
+				}
+				const src = `${ROUTE}/audio?key=${payload.key}`;
+				audio = new Audio(src);
+				audio.volume = Math.min(1, Math.max(0, Number(state.volume) || 1));
+				if (button) setStatus(button, "");
+				audio.addEventListener("ended", () => stop(), { once: true });
+				audio.addEventListener("error", () => {
+					state.lastError = "音频播放失败";
+					stop();
+				}, { once: true });
+				await audio.play();
+			} catch (error) {
+				state.lastError = String(error?.message ?? error).slice(0, 200);
+				stop();
+			}
+		}
+
+		function speakNode(node, button) {
+			if (!node || !state.enabled) return;
+			let text = messageText(node);
+			if (!text) return;
+			const limit = Number(state.maxChars) || 600;
+			if (text.length > limit) text = text.slice(0, limit);
+			void speakText(text, button);
+		}
+
+		function makeButton(node) {
+			const button = document.createElement("button");
+			button.type = "button";
+			button.className = BTN_CLASS;
+			button.setAttribute(BTN_ATTR, "");
+			button.setAttribute("aria-label", "朗读这条回复");
+			button.title = "朗读这条回复";
+			button.innerHTML = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 1.6a.75.75 0 0 1 .75.75v11.3a.75.75 0 0 1-1.28.53L4.3 11.03H2.5A1.5 1.5 0 0 1 1 9.53v-3.1A1.5 1.5 0 0 1 2.5 4.9h1.8L7.47 1.8A.75.75 0 0 1 8 1.6Zm3.23 2.6a.75.75 0 0 1 1.06 0 5.5 5.5 0 0 1 0 7.6.75.75 0 0 1-1.06-1.06 4 4 0 0 0 0-5.48.75.75 0 0 1 0-1.06Zm-1.6 1.6a.75.75 0 0 1 1.06 0 3.2 3.2 0 0 1 0 4.4.75.75 0 1 1-1.06-1.06 1.7 1.7 0 0 0 0-2.28.75.75 0 0 1 0-1.06Z"/></svg>';
+			button.addEventListener("click", (event) => {
+				event.preventDefault();
+				event.stopPropagation();
+				if (button.hasAttribute("data-speaking")) {
+					stop();
+					return;
+				}
+				speakNode(node, button);
+			});
+			return button;
+		}
+
+		/** Attach exactly one button per assistant row; drop buttons on rows that no longer qualify. */
+		function scan() {
+			if (disposed) return;
+			const rows = document.querySelectorAll(MESSAGE_SELECTOR);
+			for (const row of rows) {
+				const existing = row.querySelector(`[${BTN_ATTR}]`);
+				if (!state.enabled) {
+					if (existing) existing.remove();
+					continue;
+				}
+				// Editable/streaming rows and tool-process rows get no button.
+				if (row.querySelector("textarea, [contenteditable='true']")) {
+					if (existing) existing.remove();
+					continue;
+				}
+				if (existing) continue;
+				if (!String(row.textContent ?? "").trim()) continue;
+				const button = makeButton(row);
+				button.style.cssText = "position:absolute;top:2px;right:2px;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;opacity:0;transition:opacity .12s ease";
+				row.style.position = row.style.position || "relative";
+				row.appendChild(button);
+			}
+			if (!state.enabled) stop();
+		}
+
+		function scheduleScan() {
+			if (scanQueued || disposed) return;
+			scanQueued = true;
+			const run = () => {
+				scanQueued = false;
+				try {
+					scan();
+				} catch (ignored) {
+					void ignored;
+				}
+			};
+			if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+			else setTimeout(run, 32);
+		}
+
+		function startObserving() {
+			if (observer || disposed || typeof MutationObserver !== "function") return;
+			observer = new MutationObserver(() => scheduleScan());
+			observer.observe(document.body, { childList: true, subtree: true });
+			scheduleScan();
+		}
+
+		function configure(next) {
+			if (!next || typeof next !== "object") return;
+			state.enabled = next.enabled === true;
+			state.volume = Number(next.volume ?? 1);
+			state.speed = Number(next.speed ?? 1);
+			state.clean = next.cleanMarkdown !== false;
+			state.maxChars = Number(next.maxChars ?? 600);
+			state.service = String(next.service ?? "");
+			if (state.enabled) startObserving();
+			scheduleScan();
+			if (!state.enabled) stop();
+			emit();
+		}
+
+		async function probe() {
+			try {
+				const response = await fetch(`${ROUTE}/health`);
+				const payload = await response.json().catch(() => null);
+				state.health = payload || { ok: false, reachable: false };
+			} catch (error) {
+				state.health = { ok: false, reachable: false, detail: String(error?.message ?? error) };
+			}
+			emit();
+			return state.health;
+		}
+
+		/** Settings preview: read an arbitrary string without touching the DOM. */
+		function preview(text) {
+			const clean = toSpeakable(text);
+			if (!clean) return Promise.resolve(false);
+			return speakText(clean, null).then(() => true).catch(() => false);
+		}
+
+		function dispose() {
+			disposed = true;
+			observer?.disconnect();
+			observer = null;
+			stop();
+			document.querySelectorAll(`[${BTN_ATTR}]`).forEach((el) => el.remove());
+			listeners.clear();
+		}
+
+		module.exports = {
+			ROUTE,
+			MESSAGE_SELECTOR,
+			BTN_ATTR,
+			subscribe,
+			snapshot,
+			configure,
+			probe,
+			preview,
+			stop,
+			dispose,
+			toSpeakable,
+			messageText,
+			scan,
 		};
 	}));
 
@@ -6775,7 +7088,14 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				voicePackManualOnly: typeof source.voicePackManualOnly === "boolean" ? source.voicePackManualOnly : false,
 				voiceAiPath: typeof source.voiceAiPath === "string" ? source.voiceAiPath.slice(0, 512) : "",
 				voiceAiEnabled: typeof source.voiceAiEnabled === "boolean" ? source.voiceAiEnabled : false,
-				voiceNativeFirst: typeof source.voiceNativeFirst === "boolean" ? source.voiceNativeFirst : true
+				voiceNativeFirst: typeof source.voiceNativeFirst === "boolean" ? source.voiceNativeFirst : true,
+				// ── 朗读回复 ──
+				speakEnabled: typeof source.speakEnabled === "boolean" ? source.speakEnabled : false,
+				speakService: typeof source.speakService === "string" ? source.speakService.slice(0, 200) : "",
+				speakVolume: Number.isFinite(toFiniteNumber(source.speakVolume)) ? clamp(toFiniteNumber(source.speakVolume), 0, 1) : 1,
+				speakSpeed: Number.isFinite(toFiniteNumber(source.speakSpeed)) ? clamp(toFiniteNumber(source.speakSpeed), .5, 2) : 1,
+				speakCleanMarkdown: typeof source.speakCleanMarkdown === "boolean" ? source.speakCleanMarkdown : true,
+				speakMaxChars: Number.isFinite(toFiniteNumber(source.speakMaxChars)) ? Math.round(clamp(toFiniteNumber(source.speakMaxChars), 100, 2000)) : 600
 			};
 		}
 		function normalizeSetting(field, value, current = {}) {
@@ -8419,7 +8739,10 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		function VoicePackField({ controller, value, disabled, field = "voicePackPath", label = "语音包目录", placeholder = "D:\\voice\\fairy" }) {
 			const [draft, setDraft] = React.useState(value);
 			React.useEffect(() => setDraft(value), [value]);
+			// 只有语音包两个目录走「检查目录」（会触发宿主重读清单）；
+			// 朗读服务地址只是个 URL，提交后由设置同步推给 speak 模块，不需要重载清单。
 			const which = field === "voiceAiPath" ? "ai" : "native";
+			const needsReload = field === "voicePackPath" || field === "voiceAiPath";
 			const commit = () => {
 				if (draft !== value) save(controller, field, draft);
 			};
@@ -8449,13 +8772,14 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						disabled: disabled || !draft.trim(),
 						onClick: () => {
 							commit();
+							if (!needsReload) return;
 							try {
 								require_voice_pack().reload(which, draft.trim());
 							} catch (ignored) {
 								void ignored;
 							}
 						},
-						children: "检查目录"
+						children: needsReload ? "检查目录" : "保存"
 					})
 				]
 			});
@@ -8506,6 +8830,71 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							children: index + 1
 						}, `voice-chip-${index}`);
 					})
+				]
+			});
+		}
+		/** 朗读回复的服务连通性 + 试听。 */
+		function SpeakStatus({ active }) {
+			const speak = require_speak();
+			const [snap, setSnap] = React.useState(() => speak.snapshot());
+			const [probing, setProbing] = React.useState(false);
+			React.useEffect(() => speak.subscribe(() => setSnap(speak.snapshot())), []);
+			const health = snap.health;
+			let tone = "idle";
+			let label = "尚未检测";
+			if (!active) {
+				tone = "idle";
+				label = "朗读未启用";
+			} else if (probing) {
+				tone = "idle";
+				label = "检测中…";
+			} else if (health?.reachable) {
+				tone = "ok";
+				label = `朗读服务已连接：${health.service || snap.service || "本机"}`;
+			} else if (health) {
+				tone = "warn";
+				label = health.error || `朗读服务未连接：${health.detail || "请先启动 TTS 服务"}`;
+			}
+			if (snap.lastError) {
+				tone = "warn";
+				label = snap.lastError;
+			}
+			const probe = () => {
+				setProbing(true);
+				Promise.resolve(speak.probe()).finally(() => setProbing(false));
+			};
+			const sample = "主人，语音已经准备好了，随时可以为您朗读。";
+			return jsxs("div", {
+				className: "dsh-fairy-voice",
+				children: [
+					jsx("span", {
+						className: "dsh-fairy-voice-status",
+						"data-tone": tone,
+						role: "status",
+						children: label
+					}),
+					jsx("button", {
+						type: "button",
+						className: "dsh-fairy-voice-btn",
+						disabled: probing,
+						onClick: probe,
+						children: "检测服务"
+					}),
+					jsx("button", {
+						type: "button",
+						className: "dsh-fairy-voice-btn",
+						disabled: !active || snap.busy,
+						onClick: () => speak.preview(sample),
+						children: "试听朗读"
+					}),
+					snap.active
+						? jsx("button", {
+							type: "button",
+							className: "dsh-fairy-voice-btn",
+							onClick: () => speak.stop(),
+							children: "停止"
+						})
+						: null
 				]
 			});
 		}
@@ -8787,6 +9176,101 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 									controller,
 									active: enabled && settings.voicePackEnabled === true,
 									volume: Number(settings.voicePackVolume ?? 1)
+								})
+							})
+						]
+					}),
+					// ── 朗读回复 ──────────────────────────────────────────
+					jsxs(SettingsSection, {
+						title: "Fairy 朗读回复",
+						hint: "开启后，每条回复右上角会出现喇叭按钮，点一下就用 Fairy 的声音把这条念出来。需要先在本机启动 GPT-SoVITS 服务（127.0.0.1:9880）。",
+						children: [
+							jsx(SettingsRow, {
+								label: "启用朗读按钮",
+								hint: "关闭后回复旁不再显示喇叭按钮。",
+								disabled: !enabled,
+								children: jsx(SettingsSwitch, {
+									checked: settings.speakEnabled === true,
+									label: "启用朗读按钮",
+									onChange: (next) => save(controller, "speakEnabled", next)
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "朗读服务地址",
+								hint: "本机 GPT-SoVITS 的 HTTP 地址，默认 http://127.0.0.1:9880。只接受回环地址。",
+								wide: true,
+								disabled: !enabled || settings.speakEnabled !== true,
+								children: jsx(VoicePackField, {
+									controller,
+									field: "speakService",
+									label: "朗读服务地址",
+									placeholder: "http://127.0.0.1:9880",
+									value: String(settings.speakService || ""),
+									disabled: !enabled || settings.speakEnabled !== true
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "朗读音量",
+								hint: "只影响朗读，不影响语音包和系统音量。",
+								wide: true,
+								disabled: !enabled || settings.speakEnabled !== true,
+								children: jsx(SettingsSlider, {
+									value: Number(settings.speakVolume ?? 1),
+									min: 0,
+									max: 1,
+									step: 0.05,
+									label: "朗读音量",
+									format: (value) => `${Math.round(value * 100)}%`,
+									onChange: (next) => save(controller, "speakVolume", next)
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "朗读语速",
+								hint: "1.0 为原速。长回复调到 1.15 左右更省等待时间。",
+								wide: true,
+								disabled: !enabled || settings.speakEnabled !== true,
+								children: jsx(SettingsSlider, {
+									value: Number(settings.speakSpeed ?? 1),
+									min: 0.5,
+									max: 2,
+									step: 0.05,
+									label: "朗读语速",
+									format: (value) => `${Number(value).toFixed(2)}×`,
+									onChange: (next) => save(controller, "speakSpeed", next)
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "跳过代码块",
+								hint: "朗读前把 Markdown 的代码块、行内代码、链接地址去掉，只念正文。建议保持开启。",
+								disabled: !enabled || settings.speakEnabled !== true,
+								children: jsx(SettingsSwitch, {
+									checked: settings.speakCleanMarkdown !== false,
+									label: "跳过代码块",
+									onChange: (next) => save(controller, "speakCleanMarkdown", next)
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "单条朗读上限",
+								hint: "一条回复超过这个字数就只念前面部分，避免长篇被整段朗读。",
+								wide: true,
+								disabled: !enabled || settings.speakEnabled !== true,
+								children: jsx(SettingsSlider, {
+									value: Number(settings.speakMaxChars ?? 600),
+									min: 100,
+									max: 2000,
+									step: 50,
+									label: "单条朗读上限",
+									format: (value) => `${Math.round(value)} 字`,
+									onChange: (next) => save(controller, "speakMaxChars", next)
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "朗读服务状态",
+								hint: "点「检测服务」确认 TTS 是否已启动；点「试听朗读」听一句示例。",
+								wide: true,
+								disabled: !enabled || settings.speakEnabled !== true,
+								children: jsx(SpeakStatus, {
+									active: enabled && settings.speakEnabled === true
 								})
 							})
 						]
@@ -9244,6 +9728,26 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					syncVoicePack();
 					return settings.subscribe(syncVoicePack);
 				}, "dsh-fairy-visual voice pack sync");
+				// 朗读回复：把设置里的开关/服务地址/音量/语速同步给 speak 模块。
+				ctx.effect(() => {
+					const syncSpeak = () => {
+						const value = settings.getSnapshot()?.value || {};
+						try {
+							require_speak().configure({
+								enabled: value.speakEnabled === true,
+								service: String(value.speakService ?? ""),
+								volume: Number(value.speakVolume ?? 1),
+								speed: Number(value.speakSpeed ?? 1),
+								cleanMarkdown: value.speakCleanMarkdown !== false,
+								maxChars: Number(value.speakMaxChars ?? 600)
+							});
+						} catch (ignored) {
+							void ignored;
+						}
+					};
+					syncSpeak();
+					return settings.subscribe(syncSpeak);
+				}, "dsh-fairy-visual speak sync");
 				injectStyles();
 				const selectionGuard = createSelectionGuard({ selector: [
 					OFFICIAL_SELECTORS.sidebarResizeHandle,

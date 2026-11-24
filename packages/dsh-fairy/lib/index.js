@@ -12,6 +12,7 @@ import { createFairyDiagnostics } from './diagnostics.js';
 import { apply as applyBalance } from '../host/balance.js';
 import { apply as applyModelBalance } from '../host/model-balance.js';
 import { apply as applyVoicePack } from '../host/voice-pack.js';
+import { SPEAK_DEFAULT_SERVICE, apply as applySpeak } from '../host/speak.js';
 
 const FAIRY_SETTINGS_VERSION = 2;
 const diagnostics = createFairyDiagnostics('dsh-fairy');
@@ -49,6 +50,18 @@ export const Config = z.object({
   voiceAiEnabled: z.boolean().default(false).volatile(),
   // 优先播放原声（true）还是 AI（false）。
   voiceNativeFirst: z.boolean().default(true).volatile(),
+  // ── read assistant replies aloud（朗读回复）──
+  // 手动点读：每条回复旁有喇叭按钮，点了才把这一条念出来。
+  // 朗读走本地 GPT-SoVITS HTTP 服务，经宿主同源代理转发（浏览器不能跨端口直连）。
+  speakEnabled: z.boolean().default(false).volatile(),
+  speakService: z.string().default(SPEAK_DEFAULT_SERVICE).volatile(),
+  speakVolume: z.number().step(0.01).min(0).max(1).default(1).volatile(),
+  // 朗读语速，1 为原速。轻微加速能明显缩短长回复的等待。
+  speakSpeed: z.number().step(0.05).min(0.5).max(2).default(1).volatile(),
+  // 朗读前把 Markdown 折叠成纯文本（去掉代码块、链接、标记），避免把符号念出来。
+  speakCleanMarkdown: z.boolean().default(true).volatile(),
+  // 单条超过该字数就只念前 N 字，避免一屏代码被整段朗读。
+  speakMaxChars: z.number().step(50).min(100).max(2000).default(600).volatile(),
   // ── identity (was dsh-fairy-identity) ──
   mode: z.union(['ling', 'zhe', 'custom']).default('ling').volatile(),
   customName: z.string().default('').volatile(),
@@ -56,12 +69,13 @@ export const Config = z.object({
   household: z.array(z.string()).default([]).volatile(),
 });
 
-export function apply(ctx) {
+export function apply(ctx, config = {}) {
   // Each half is isolated: a failure in one must not disable the others or the app.
   const halves = [
     ['balance-routes', () => applyBalance(ctx)],
     ['model-balance-routes', () => applyModelBalance(ctx)],
     ['voice-pack-routes', () => applyVoicePack(ctx)],
+    ['speak-routes', () => applySpeak(ctx, { service: config?.speakService ?? SPEAK_DEFAULT_SERVICE })],
   ];
   for (const [label, run] of halves) {
     try {

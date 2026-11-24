@@ -1,0 +1,258 @@
+/**
+ * dsh-fairy-speak — host half of the "read assistant replies aloud" feature.
+ *
+ * Why this exists
+ * ---------------
+ * The renderer cannot call the local GPT-SoVITS HTTP service directly: the page
+ * runs on 127.0.0.1:<dsh port> while the TTS service listens on another port,
+ * so a cross-origin `fetch` would need CORS on a server we do not control.
+ * We therefore proxy through the Harness web server, which is same-origin as
+ * the page, and cache the resulting audio on disk so repeat playback is free.
+ *
+ *   GET  /dsh-fairy-speak/health
+ *       → { ok, service, reachable, voices? } — is the TTS service up?
+ *
+ *   POST /dsh-fairy-speak/tts   { text, lang?, voice?, speed? }
+ *       → audio bytes (wav). Repeat calls for the same text hit the disk cache.
+ *
+ *   GET  /dsh-fairy-speak/audio?key=<cacheKey>
+ *       → cached audio bytes (Range supported) for the renderer's <audio>.
+ *
+ * Security: loopback only. The TTS base URL is validated to be loopback, so this
+ * route can never be used to reach an arbitrary host.
+ *
+ * @module dsh-fairy-speak
+ */
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { mkdir, readFile, writeFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+
+const ROUTE = '/dsh-fairy-speak';
+const DEFAULT_SERVICE = 'http://127.0.0.1:9880';
+/**
+ * GPT-SoVITS 需要一段参考音频来定音色；`ref_audio_path` 在它的接口里是必填项，
+ * 缺省会导致 400。这里给的是 Fairy 的一句游戏原声（最短最干净的一句），
+ * 可在设置里用环境变量覆盖，但默认值必须能直接工作。
+ */
+const DEFAULT_REF_AUDIO = 'F:\\FairyVoice\\_native\\zh\\a2f4052b37c2edfd.wav';
+const DEFAULT_REF_TEXT = '主人，我等待着您从洗手间王者归来。';
+/** Wongyong-style guard: refuse absurd payloads before they reach the TTS model. */
+const MAX_TEXT = 2000;
+const CACHE_DIR = join(process.env.FAIRY_SPEAK_CACHE || join(process.env.USERPROFILE || '.', '.dsh', 'state', 'fairy-speak-cache'));
+
+const sendJson = (res, status, body) => {
+  if (res.writableEnded || res.destroyed) return;
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(JSON.stringify(body));
+};
+
+const allowLoopback = (req, res) => {
+  const address = req?.socket?.remoteAddress;
+  if (!address || address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1') return true;
+  sendJson(res, 403, { ok: false, error: 'loopback-only' });
+  return false;
+};
+
+/** Only a loopback TTS endpoint is acceptable; anything else is a misconfiguration we refuse to proxy. */
+function normalizeService(raw) {
+  const value = String(raw ?? '').trim() || DEFAULT_SERVICE;
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return { error: '朗读服务地址不是合法 URL' };
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return { error: '朗读服务地址必须是 http(s)' };
+  const host = url.hostname.replace(/^\[|\]$/g, '');
+  const loopback = host === '127.0.0.1' || host === 'localhost' || host === '::1';
+  if (!loopback) return { error: '朗读服务必须在本机回环地址，例如 http://127.0.0.1:9880' };
+  return { base: `${url.protocol}//${url.host}` };
+}
+
+function cacheKeyFor({ text, lang, voice, speed }) {
+  const hash = createHash('sha1');
+  hash.update([text, lang || 'zh', voice || '', String(speed ?? '')].join('\u0000'));
+  return hash.digest('hex');
+}
+
+async function readBody(req, limit = 64 * 1024) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit) throw new Error('请求体过大');
+    chunks.push(chunk);
+  }
+  if (!chunks.length) return {};
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new Error('请求体不是合法 JSON');
+  }
+}
+
+/** Ask the TTS service to synthesise, then persist the bytes under the cache key. */
+async function synthesise(service, payload, key) {
+  const body = {
+    text: payload.text,
+    text_lang: payload.lang || 'zh',
+    // The reference clip is a real in-game Fairy line, so the timbre anchor is genuine.
+    ref_audio_path: payload.refAudio || process.env.FAIRY_REF_AUDIO || DEFAULT_REF_AUDIO,
+    prompt_text: payload.promptText || process.env.FAIRY_REF_TEXT || DEFAULT_REF_TEXT,
+    prompt_lang: payload.promptLang || payload.lang || 'zh',
+    top_k: 15,
+    top_p: 1,
+    temperature: 1,
+    // cut3 is ~2.6x faster than cut5 at comparable quality — better for reply reading.
+    text_split_method: payload.split || 'cut3',
+    batch_size: 1,
+    speed_factor: Number(payload.speed ?? 1) || 1,
+    media_type: 'wav',
+    streaming_mode: false,
+  };
+  const response = await fetch(`${service}/tts`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(`朗读服务返回 ${response.status}${detail ? `：${detail.slice(0, 160)}` : ''}`);
+  }
+  const audio = Buffer.from(await response.arrayBuffer());
+  if (!audio.length) throw new Error('朗读服务返回空音频');
+  await mkdir(CACHE_DIR, { recursive: true });
+  const file = join(CACHE_DIR, `${key}.wav`);
+  await writeFile(file, audio);
+  return { file, bytes: audio.length };
+}
+
+async function sendCached(req, res, key) {
+  const file = join(CACHE_DIR, `${key}.wav`);
+  let info;
+  try {
+    info = await stat(file);
+  } catch {
+    return sendJson(res, 404, { ok: false, error: '缓存不存在' });
+  }
+  const total = info.size;
+  const range = req.headers.range;
+  res.setHeader('Content-Type', 'audio/wav');
+  res.setHeader('Accept-Ranges', 'bytes');
+  res.setHeader('Cache-Control', 'no-store');
+  if (range) {
+    const match = /bytes=(\d*)-(\d*)/.exec(String(range));
+    if (match) {
+      let start = match[1] ? Number(match[1]) : 0;
+      let end = match[2] ? Number(match[2]) : total - 1;
+      if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= total) {
+        res.statusCode = 416;
+        res.setHeader('Content-Range', `bytes */${total}`);
+        return res.end();
+      }
+      end = Math.min(end, total - 1);
+      res.statusCode = 206;
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+      res.setHeader('Content-Length', String(end - start + 1));
+      return createReadStream(file, { start, end }).pipe(res);
+    }
+  }
+  res.statusCode = 200;
+  res.setHeader('Content-Length', String(total));
+  return createReadStream(file).pipe(res);
+}
+
+export function apply(ctx, config = {}) {
+  ctx.inject(['webServer'], (scoped) => {
+    const server = scoped.webServer;
+    const resolveService = () => normalizeService(config?.service);
+
+    scoped.effect(
+      () => server.register({
+        kind: 'prefix',
+        path: ROUTE,
+        handler: async (req, res) => {
+          if (!allowLoopback(req, res)) return;
+          const url = new URL(String(req.url ?? '/'), 'http://127.0.0.1');
+          const tail = url.pathname.slice(ROUTE.length) || '/';
+          try {
+            if (tail === '/health') {
+              const svc = resolveService();
+              if (svc.error) return sendJson(res, 200, { ok: false, service: '', reachable: false, error: svc.error });
+              let reachable = false;
+              let detail = '';
+              try {
+                // Probe a GET endpoint that answers 200 on a healthy api_v2 service.
+                // (`/tts` is POST-only, so pinging it would log a 500 and look like a failure.)
+                const ping = await fetch(`${svc.base}/docs`, {
+                  method: 'GET',
+                  signal: AbortSignal.timeout(2500),
+                });
+                // Any HTTP answer means the service is listening; 200 means fully ready.
+                reachable = ping.status < 500;
+                detail = reachable ? '服务在线' : `HTTP ${ping.status}`;
+              } catch (error) {
+                detail = String(error?.message ?? error).slice(0, 120);
+              }
+              return sendJson(res, 200, { ok: true, service: svc.base, reachable, detail, cacheDir: CACHE_DIR });
+            }
+
+            if (tail === '/tts' && String(req.method).toUpperCase() === 'POST') {
+              const svc = resolveService();
+              if (svc.error) return sendJson(res, 400, { ok: false, error: svc.error });
+              const payload = await readBody(req);
+              const text = String(payload?.text ?? '').trim();
+              if (!text) return sendJson(res, 400, { ok: false, error: '缺少 text' });
+              if (text.length > MAX_TEXT) return sendJson(res, 400, { ok: false, error: `文本过长（上限 ${MAX_TEXT} 字）` });
+              const key = cacheKeyFor({ text, lang: payload.lang, voice: payload.voice, speed: payload.speed });
+              const cached = join(CACHE_DIR, `${key}.wav`);
+              try {
+                const info = await stat(cached);
+                if (info.size > 0) return sendJson(res, 200, { ok: true, key, cached: true, bytes: info.size });
+              } catch {
+                /* not cached yet */
+              }
+              const { bytes } = await synthesise(svc.base, { ...payload, text }, key);
+              return sendJson(res, 200, { ok: true, key, cached: false, bytes });
+            }
+
+            if (tail === '/audio') {
+              const key = String(url.searchParams.get('key') ?? '').trim();
+              if (!/^[0-9a-f]{40}$/.test(key)) return sendJson(res, 400, { ok: false, error: 'key 不合法' });
+              return await sendCached(req, res, key);
+            }
+
+            if (tail === '/clear') {
+              // Cache is content-addressed and harmless to drop; let the UI reclaim space.
+              await mkdir(CACHE_DIR, { recursive: true });
+              const { readdir, unlink } = await import('node:fs/promises');
+              const names = await readdir(CACHE_DIR);
+              let removed = 0;
+              for (const name of names) {
+                if (!name.endsWith('.wav')) continue;
+                try {
+                  await unlink(join(CACHE_DIR, name));
+                  removed += 1;
+                } catch {
+                  /* ignore */
+                }
+              }
+              return sendJson(res, 200, { ok: true, removed });
+            }
+
+            return sendJson(res, 404, { ok: false, error: 'unknown-route' });
+          } catch (error) {
+            return sendJson(res, 500, { ok: false, error: String(error?.message ?? error).slice(0, 200) });
+          }
+        },
+      }),
+      'dsh-fairy-speak: route',
+    );
+  });
+}
+
+export const SPEAK_ROUTE = ROUTE;
+export const SPEAK_DEFAULT_SERVICE = DEFAULT_SERVICE;
