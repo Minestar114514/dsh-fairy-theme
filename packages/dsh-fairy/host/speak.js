@@ -58,14 +58,21 @@ const allowLoopback = (req, res) => {
 
 /** Only a loopback TTS endpoint is acceptable; anything else is a misconfiguration we refuse to proxy. */
 function normalizeService(raw) {
-  const value = String(raw ?? '').trim() || DEFAULT_SERVICE;
+  // An empty/unset value means "use the built-in default". Anything else must be a valid
+  // loopback URL — and every error echoes the offending value, because a bare
+  // "不是合法 URL" next to a box that visibly holds a good URL is unfalsifiable:
+  // it cannot tell you whether the setting is wrong or the plumbing is.
+  const value = String(raw ?? '').trim();
+  if (!value) return { base: DEFAULT_SERVICE };
   let url;
   try {
     url = new URL(value);
   } catch {
-    return { error: '朗读服务地址不是合法 URL' };
+    return { error: `朗读服务地址不是合法 URL：${value.slice(0, 80)}` };
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return { error: '朗读服务地址必须是 http(s)' };
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return { error: `朗读服务地址必须是 http(s)：${value.slice(0, 80)}` };
+  }
   const host = url.hostname.replace(/^\[|\]$/g, '');
   const loopback = host === '127.0.0.1' || host === 'localhost' || host === '::1';
   if (!loopback) return { error: '朗读服务必须在本机回环地址，例如 http://127.0.0.1:9880' };
@@ -168,7 +175,12 @@ async function sendCached(req, res, key) {
 export function apply(ctx, config = {}) {
   ctx.inject(['webServer'], (scoped) => {
     const server = scoped.webServer;
-    const resolveService = () => normalizeService(config?.service);
+    /**
+     * The settings UI is the source of truth for the service address, so callers may
+     * pass it per request (?service= / body.service). The plugin Config is only the
+     * fallback for an unset field — reading Config alone made the settings box inert.
+     */
+    const resolveService = (override) => normalizeService(override ?? config?.service);
 
     scoped.effect(
       () => server.register({
@@ -180,7 +192,7 @@ export function apply(ctx, config = {}) {
           const tail = url.pathname.slice(ROUTE.length) || '/';
           try {
             if (tail === '/health') {
-              const svc = resolveService();
+              const svc = resolveService(url.searchParams.get('service'));
               if (svc.error) return sendJson(res, 200, { ok: false, service: '', reachable: false, error: svc.error });
               let reachable = false;
               let detail = '';
@@ -201,9 +213,9 @@ export function apply(ctx, config = {}) {
             }
 
             if (tail === '/tts' && String(req.method).toUpperCase() === 'POST') {
-              const svc = resolveService();
-              if (svc.error) return sendJson(res, 400, { ok: false, error: svc.error });
               const payload = await readBody(req);
+              const svc = resolveService(payload?.service);
+              if (svc.error) return sendJson(res, 400, { ok: false, error: svc.error });
               const text = String(payload?.text ?? '').trim();
               if (!text) return sendJson(res, 400, { ok: false, error: '缺少 text' });
               if (text.length > MAX_TEXT) return sendJson(res, 400, { ok: false, error: `文本过长（上限 ${MAX_TEXT} 字）` });

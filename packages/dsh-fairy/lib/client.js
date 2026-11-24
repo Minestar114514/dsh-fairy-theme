@@ -257,7 +257,7 @@ window.__ModuleLoader__.load({
 			voiceAiEnabled: false,
 			voiceNativeFirst: true,
 			speakEnabled: false,
-			speakService: "",
+			speakService: "http://127.0.0.1:9880",
 			speakVolume: 1,
 			speakSpeed: 1,
 			speakCleanMarkdown: true,
@@ -3170,7 +3170,7 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 				const response = await fetch(`${ROUTE}/tts`, {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ text, lang: "zh", speed: state.speed }),
+					body: JSON.stringify({ text, lang: "zh", speed: state.speed, service: state.service || void 0 }),
 				});
 				const payload = await response.json().catch(() => null);
 				if (!response.ok || !payload?.ok) {
@@ -3284,7 +3284,10 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 
 		async function probe() {
 			try {
-				const response = await fetch(`${ROUTE}/health`);
+				// Forward the address the user typed: the host prefers a per-request value
+				// over its Config fallback, so editing the box actually takes effect.
+				const query = state.service ? `?service=${encodeURIComponent(state.service)}` : "";
+				const response = await fetch(`${ROUTE}/health${query}`);
 				const payload = await response.json().catch(() => null);
 				state.health = payload || { ok: false, reachable: false };
 			} catch (error) {
@@ -7091,7 +7094,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				voiceNativeFirst: typeof source.voiceNativeFirst === "boolean" ? source.voiceNativeFirst : true,
 				// ── 朗读回复 ──
 				speakEnabled: typeof source.speakEnabled === "boolean" ? source.speakEnabled : false,
-				speakService: typeof source.speakService === "string" ? source.speakService.slice(0, 200) : "",
+				speakService: typeof source.speakService === "string" && source.speakService.trim() ? source.speakService.slice(0, 200) : "http://127.0.0.1:9880",
 				speakVolume: Number.isFinite(toFiniteNumber(source.speakVolume)) ? clamp(toFiniteNumber(source.speakVolume), 0, 1) : 1,
 				speakSpeed: Number.isFinite(toFiniteNumber(source.speakSpeed)) ? clamp(toFiniteNumber(source.speakSpeed), .5, 2) : 1,
 				speakCleanMarkdown: typeof source.speakCleanMarkdown === "boolean" ? source.speakCleanMarkdown : true,
