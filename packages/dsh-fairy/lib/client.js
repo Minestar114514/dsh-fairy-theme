@@ -3357,6 +3357,18 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 		function emptySource() {
 			return { dir: "", files: new Array(LINE_COUNT).fill(null), source: "", error: "", count: 0 };
 		}
+		/** 用户空着输入框就点了「检查目录」：给出可读原因，而不是让按钮永远灰着。 */
+		function reportEmpty(which) {
+			const key = which === "ai" ? "ai" : "native";
+			state[key] = {
+				dir: "",
+				files: new Array(LINE_COUNT).fill(null),
+				source: "",
+				error: key === "ai" ? "还没有填 AI 语音包目录。" : "还没有填原生语音包目录。",
+				count: 0
+			};
+			recompute();
+		}
 		// 来自设置页的开关。与 state 分开：这些是「意图」，state 是「清单加载结果」。
 		const config = {
 			enabled: false,
@@ -3549,6 +3561,7 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			snapshot,
 			reload,
 			reloadNative,
+			reportEmpty,
 			configure,
 			preview,
 			playLine,
@@ -8772,8 +8785,19 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					jsx("button", {
 						type: "button",
 						className: "dsh-fairy-voice-btn",
-						disabled: disabled || !draft.trim(),
+						// A blank box used to disable this button with no explanation, which reads
+						// as "the button is broken". Keep it clickable and let the click explain.
+						disabled,
+						title: draft.trim() ? "" : "先在上面填入目录路径",
 						onClick: () => {
+							if (!draft.trim()) {
+								try {
+									require_voice_pack().reportEmpty(which);
+								} catch (ignored) {
+									void ignored;
+								}
+								return;
+							}
 							commit();
 							if (!needsReload) return;
 							try {
