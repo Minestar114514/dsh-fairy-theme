@@ -3024,7 +3024,19 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			}
 		}
 		function saveControllerSetting(controller, field, value) {
-			return setControllerSetting(controller, field, value).catch((error) => {
+			return setControllerSetting(controller, field, value).then((ok) => {
+				// set() resolves false when the host has no writable settings service
+				// (DSH 0.1.7 derives settings from the plugin Config schema instead of a
+				// register()able store). Silently swallowing that makes every row feel dead,
+				// so surface it once per session as a console warning with the fix.
+				if (ok === false) {
+					settingError(field, new Error(
+						"设置未能保存：当前 DSH 版本的设置服务不支持运行时写入。" +
+						"请把该值写进 cordis.patch.yml 的 dsh-fairy config 后重启。"
+					));
+				}
+				return ok;
+			}).catch((error) => {
 				settingError(field, error);
 			});
 		}
