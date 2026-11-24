@@ -613,32 +613,35 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
 .dsh-fairy-voice-chip:disabled{opacity:.35;cursor:not-allowed}
 .dsh-fairy-voice-chip:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
 /* ── 侧边栏脚的 Fairy 快捷控制 ──
-   做法是「让位」而不是「覆盖」：
-   1. 「远程控制」按钮（agents-anywhere 自己的类名 _0mJWUG_*）收窄到 150px；
-   2. 「Mine」用户行（settings-account 的 qin2_W_*）收窄到同样 150px；
-   3. Fairy 控件绝对定位到这两行右侧让出来的空位。
-   注意：只碰这两个第三方组件的类名，余额卡和它自己的网格布局一律不动。
-   收窄用 width，不碰 padding/margin，原生 hover 高亮会跟着按钮一起变窄，
-   悬停高亮范围就等于按钮本身，不会盖到右边。 */
-html[data-dsh-fairy-visual] [data-slot="sidebar.footer.action"] ._0mJWUG_trigger{width:150px!important;max-width:150px!important;margin:4px 0!important}
-html[data-dsh-fairy-visual] [data-slot="sidebar.footer.action"] ._0mJWUG_button{height:36px!important;padding:0 8px!important;max-width:150px!important}
-html[data-dsh-fairy-visual] [data-slot="sidebar.settings"] .qin2_W_root{width:150px!important;max-width:150px!important;flex:0 0 150px!important}
-html[data-dsh-fairy-visual] [data-slot="sidebar.settings"] .qin2_W_trigger{width:100%!important;max-width:150px!important;height:38px!important}
+   实测坐标（footArea 宽 246）：远程控制原来被父容器居中到 l=59、宽 128，和 dock 重叠。
+   修法：
+   1. footerActions 强制左对齐，让「远程控制」贴左边；
+   2. 远程控制与 Mine 都收窄到 118px，只占左半边；
+   3. dock 贴右侧，宽度 = 246 - 118 - 4，正好落进让出来的空位。
+   只碰三方组件自己的类名（_0mJWUG_* / qin2_W_*），余额卡的网格布局一律不动。 */
+html[data-dsh-fairy-visual] [data-slot="sidebar.footer.action"]{justify-content:flex-start!important;align-items:flex-start!important}
+html[data-dsh-fairy-visual] [data-slot="sidebar.footer.action"] ._0mJWUG_trigger{width:118px!important;max-width:118px!important;margin:4px 0!important;align-self:flex-start!important}
+html[data-dsh-fairy-visual] [data-slot="sidebar.footer.action"] ._0mJWUG_button{height:34px!important;padding:0 8px!important;max-width:100%!important}
+html[data-dsh-fairy-visual] [data-slot="sidebar.settings"]{align-items:flex-start!important}
+html[data-dsh-fairy-visual] [data-slot="sidebar.settings"] .qin2_W_root{width:118px!important;max-width:118px!important;margin-left:0!important;align-self:flex-start!important}
+html[data-dsh-fairy-visual] [data-slot="sidebar.settings"] .qin2_W_trigger{width:100%!important;max-width:100%!important;height:34px!important}
 html[data-dsh-fairy-visual] div:has(> div > [data-slot="sidebar.settings"]){position:relative!important;overflow:visible!important}
-.dsh-fairy-dock{position:absolute;right:2px;bottom:1px;z-index:4;width:172px;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:6px 9px 7px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 80%,transparent);backdrop-filter:blur(6px)}
-.dsh-fairy-dock[data-enabled=false]{opacity:.55}
-.dsh-fairy-dock-label{flex:none;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
-.dsh-fairy-dock-row{display:flex;align-items:center;gap:6px;min-width:0;height:16px}
-.dsh-fairy-dock-row>.dsh-fairy-set-slider{flex:1 1 auto;min-width:0;gap:0}
-.dsh-fairy-dock-row .dsh-fairy-set-slider-value{display:none}
-.dsh-fairy-dock-row .dsh-fairy-set-slider-input{height:14px}
-.dsh-fairy-dock-row .dsh-fairy-set-slider-input::-webkit-slider-runnable-track{height:3px}
-.dsh-fairy-dock-row .dsh-fairy-set-slider-input::-webkit-slider-thumb{width:11px;height:11px;margin-top:-4px}
-.dsh-fairy-dock-toggles{display:flex;flex-direction:column;gap:1px}
-.dsh-fairy-dock-toggle{display:flex;align-items:center;justify-content:space-between;gap:6px;height:16px}
-.dsh-fairy-dock-toggle .dsh-fairy-set-switch{width:28px;height:15px;flex:none}
-.dsh-fairy-dock-toggle .dsh-fairy-set-switch-knob{width:10px;height:10px;top:1.5px;left:1.5px}
-.dsh-fairy-dock-toggle .dsh-fairy-set-switch[data-on=true] .dsh-fairy-set-switch-knob{transform:translateX(12px)}`);
+/* dock 本体：贴右侧、底部对齐，宽度就是让出来的那半格 */
+.dsh-fairy-dock{position:absolute;right:2px;bottom:3px;z-index:4;width:122px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:2px 1px}.dsh-fairy-dock[data-enabled=false]{opacity:.55}
+.dsh-fairy-dock-label{flex:none;font-size:10px;line-height:14px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
+/* 第一行：音量调节 = 标签 + [−] + 百分比 + [+] */
+.dsh-fairy-dock-row{display:flex;align-items:center;gap:3px;min-width:0;height:16px}
+.dsh-fairy-dock-step{flex:none;width:15px;height:15px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--dsw-alias-border-l2);border-radius:4px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1;cursor:pointer}
+.dsh-fairy-dock-step:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dsh-fairy-dock-step:disabled{opacity:.35;cursor:not-allowed}
+.dsh-fairy-dock-step:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.dsh-fairy-dock-pct{flex:none;min-width:26px;text-align:center;font-size:10px;line-height:14px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
+/* 第二行：三个开关竖排，标签紧贴开关 */
+.dsh-fairy-dock-toggles{display:flex;flex-direction:column;gap:2px}
+.dsh-fairy-dock-toggle{display:flex;align-items:center;justify-content:flex-start;gap:4px;height:15px}
+.dsh-fairy-dock-toggle .dsh-fairy-set-switch{width:24px;height:13px;flex:none}
+.dsh-fairy-dock-toggle .dsh-fairy-set-switch-knob{width:9px;height:9px;top:1px;left:1px}
+.dsh-fairy-dock-toggle .dsh-fairy-set-switch[data-on=true] .dsh-fairy-set-switch-knob{transform:translateX(11px)}`);
 		appendSection("render-mode", `.dsh-fairy-render-mode{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px}
 .dsh-fairy-render-mode-label{font:var(--dsw-font-xs-strong-13,12px system-ui);color:var(--dsw-alias-label-primary)}
 .dsh-fairy-render-mode-group{display:inline-flex;align-self:flex-start;height:28px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 72%,transparent)}
@@ -8066,6 +8069,14 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			const autoRead = settings.speakAutoRead !== false;
 			const greet = settings.greetOnEnter !== false;
 			const lowPower = settings.powerMode === "low-power";
+			// 音量取朗读音量（语音包音量跟随它一起写），步进 10%，夹在 0~1。
+			const volume = Math.min(1, Math.max(0, Number(settings.speakVolume ?? 1)));
+			const setVolume = (next) => {
+				const value = Math.min(1, Math.max(0, Math.round(next * 100) / 100));
+				save(controller, "speakVolume", value);
+				// 语音包音量跟着走，避免「朗读小声、台词震耳」。
+				save(controller, "voicePackVolume", value);
+			};
 			React.useEffect(() => {
 				const root = document.documentElement;
 				root.setAttribute("data-dsh-fairy-dock", "on");
@@ -8076,23 +8087,27 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				className: "dsh-fairy-dock",
 				"data-enabled": String(enabled),
 				children: [
-					// ── 音量：语音包与朗读共用一个值（用户感知到的就是「Fairy 多大声」）──
+					// ── 音量：左右按钮调节 + 百分比显示（滑条在窄侧栏里太占地方）──
 					jsxs("div", {
 						className: "dsh-fairy-dock-row",
 						children: [
 							jsx("span", { className: "dsh-fairy-dock-label", children: "音量调节" }),
-							jsx(SettingsSlider, {
-								value: Number(settings.speakVolume ?? 1),
-								min: 0,
-								max: 1,
-								step: 0.05,
-								label: "Fairy 语音音量",
-								format: (value) => `${Math.round(value * 100)}%`,
-								onChange: (next) => {
-									save(controller, "speakVolume", next);
-									// 语音包音量跟着走，避免「朗读小声、台词震耳」。
-									save(controller, "voicePackVolume", next);
-								}
+							jsx("button", {
+								type: "button",
+								className: "dsh-fairy-dock-step",
+								"aria-label": "音量减小",
+								disabled: volume <= 0,
+								onClick: () => setVolume(volume - 0.1),
+								children: "\u2212"
+							}),
+							jsx("span", { className: "dsh-fairy-dock-pct", children: `${Math.round(volume * 100)}%` }),
+							jsx("button", {
+								type: "button",
+								className: "dsh-fairy-dock-step",
+								"aria-label": "音量增大",
+								disabled: volume >= 1,
+								onClick: () => setVolume(volume + 0.1),
+								children: "+"
 							})
 						]
 					}),
