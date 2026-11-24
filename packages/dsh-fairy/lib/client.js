@@ -248,29 +248,38 @@ window.__ModuleLoader__.load({
 			showHeroLines: true,
 			transitionSpeed: "normal",
 			selectionLock: true,
-			composerDockHeight: 132
+			composerDockHeight: 132,
+			voicePackPath: "",
+			voicePackEnabled: false,
+			voicePackVolume: 1,
+			voicePackManualOnly: false
 		};
+		// 全部取自官方 TextMap 的 Fairy 专属命名空间：
+		//   HollowFairy_*  —— H.D.D. 待机对话（第一人称毒舌 AI 独白）
+		//   Tips_100xxx    —— 空洞内待机（Fairy 专属短句区）
+		// 每条都可在 TextMap 中按 key 反查，中/英/日/韩四语齐全，
+		// 语音包按同一顺序下标一一对应。
 		HERO_PLACEHOLDERS = [
-			"您拨打的用户正在空洞中。",
-			"不要进入空洞。",
-			"至少，不要\"独自\"进入空洞。",
-			"世界全剧终，欢迎来到新艾利都。",
-			"新艾利都永不落幕。",
-			"遇到困难，请联系新艾利都治安局。",
-			"我们能斩断罪恶，我们能劈开天空。",
-			"我们能走出迷雾，我们能迈向真理……",
-			"奇迹的起点",
-			"新·艾利都日落时",
 			"祝你好运。",
-			"英雄不死于往昔",
-			"拜托了，艾莲大人！",
-			"目标确认，开始行动。",
-			"Random Play营业中",
-			"切勿独行",
-			"内有恶犬",
-			"早安，罗斯凯利法",
-			"认真「记仇」中！",
-			"骑士登场！（典藏版）"
+			"主人，我正处在空闲中。",
+			"挂机的时候，双倍耗电哦。",
+			"主人，您已经放弃了思考吗？",
+			"主人，您发呆的样子很好看。",
+			"相信我，我链接了高清摄像头。",
+			"如果您想小憩，请允许我挑选曲目。",
+			"我会用轻音乐和白噪声，编织您的梦。",
+			"主人，我正在待机。",
+			"感谢您赐予了我偷懒的机会。",
+			"主人，我等待着您从洗手间王者归来。",
+			"叮咚？门口有您的快递！",
+			"…没有回应，连快递都无法唤醒您？",
+			"主人，您发呆的姿态简直就是艺术品。",
+			"堪比古典雕塑「马桶上的沉思者」。",
+			"迷路了？需要我播放哀乐吗？",
+			"我不会压力过大，只会电压过大。",
+			"生命诚可贵，药剂价更高。",
+			"人生没有后悔药。",
+			"要是您也有存档功能就好了。"
 		];
 	}));
 
@@ -358,6 +367,31 @@ window.__ModuleLoader__.load({
 		const root = typeof document !== "undefined" ? document.documentElement : null;
 		return root?.getAttribute("data-dsh-fairy-hero-lines") !== "off";
 	}
+	/**
+	 * 挑一句台词，返回 { text, index }。
+	 * index 是它在 HERO_PLACEHOLDERS 里的下标，语音包靠这个下标找音频。
+	 */
+	function pickHeroLine() {
+		if (!fairyHeroLineEnabled()) return { text: "", index: -1 };
+		// HERO_PLACEHOLDERS 是常量模块的顶层 var，正常情况下早已初始化；
+		// 这里仍然兜一层，避免任何初始化顺序问题把主视觉整个弄挂。
+		if (!Array.isArray(HERO_PLACEHOLDERS) || !HERO_PLACEHOLDERS.length) return { text: "", index: -1 };
+		const index = Math.floor(Math.random() * HERO_PLACEHOLDERS.length);
+		return { text: HERO_PLACEHOLDERS[index], index };
+	}
+	/**
+	 * 某句台词出现时若语音包可用就播放对应音频。
+	 * 任何异常都吞掉：语音是锦上添花，绝不能影响主视觉与输入框。
+	 */
+	function playHeroLineVoice(index) {
+		if (!(index >= 0)) return;
+		try {
+			const voicePack = require_voice_pack();
+			if (voicePack?.playLine) voicePack.playLine(index);
+		} catch (ignored) {
+			void ignored;
+		}
+	}
 	function syncDocumentMode(snapshot) {
 		const value = snapshot?.value || snapshot || {};
 		if (snapshot?.status === "loading") return;
@@ -369,6 +403,8 @@ window.__ModuleLoader__.load({
 		// Default-on flags: only an explicit false turns them off.
 		const showHeroLines = value.showHeroLines !== false;
 		const selectionLock = value.selectionLock !== false;
+		// 语音包：只把「是否自动播放」暴露成 DOM 属性，路径由 voice-pack 模块单独持有。
+		const voicePackActive = value.voicePackEnabled === true && Boolean(String(value.voicePackPath ?? "").trim());
 		const root = document.documentElement;
 		const set = (name, next) => {
 			if (root.getAttribute(name) !== next) root.setAttribute(name, next);
@@ -385,6 +421,7 @@ window.__ModuleLoader__.load({
 			set(TRANSITION_SPEED_ATTR, transitionSpeed);
 			set(SELECTION_LOCK_ATTR, selectionLock ? "on" : "off");
 			set("data-dsh-fairy-hero-lines", showHeroLines ? "on" : "off");
+			set("data-dsh-fairy-voice-pack", voicePackActive ? "on" : "off");
 		} else {
 			clear("data-dsh-fairy-visual");
 			clear(THEME_ATTR);
@@ -527,7 +564,23 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
 .dsh-fairy-set-input::placeholder{color:var(--dsw-alias-label-tertiary)}
 .dsh-fairy-set-input:focus-visible{outline:none;border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 28%,transparent)}
 @media(prefers-reduced-motion:reduce){.dsh-fairy-set-switch,.dsh-fairy-set-switch-knob,.dsh-fairy-set-segmented-option{transition:none}}
-@media(max-width:520px){.dsh-fairy-set-row{flex-direction:column;align-items:stretch;gap:8px}.dsh-fairy-set-row-control{justify-content:flex-start}}`);
+@media(max-width:520px){.dsh-fairy-set-row{flex-direction:column;align-items:stretch;gap:8px}.dsh-fairy-set-row-control{justify-content:flex-start}}
+/* voice pack */
+.dsh-fairy-voice{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
+.dsh-fairy-voice-path{flex:1 1 220px;min-width:0}
+.dsh-fairy-voice-btn{appearance:none;height:32px;padding:0 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 88%,#000 4%);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.dsh-fairy-voice-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dsh-fairy-voice-btn[data-primary=true]{background:var(--dsw-alias-button-primary-fill);border-color:transparent;color:#fff}
+.dsh-fairy-voice-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.dsh-fairy-voice-btn:disabled{opacity:.45;cursor:not-allowed}
+.dsh-fairy-voice-status{flex:1 1 100%;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.dsh-fairy-voice-status[data-tone=error]{color:#ff8a8a}
+.dsh-fairy-voice-status[data-tone=ok]{color:#5fd6a0}
+.dsh-fairy-voice-list{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px;max-height:96px;overflow:auto}
+.dsh-fairy-voice-chip{appearance:none;padding:2px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;cursor:pointer;font-variant-numeric:tabular-nums}
+.dsh-fairy-voice-chip[data-on=true]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}
+.dsh-fairy-voice-chip:disabled{opacity:.35;cursor:not-allowed}
+.dsh-fairy-voice-chip:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}`);
 		appendSection("render-mode", `.dsh-fairy-render-mode{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px}
 .dsh-fairy-render-mode-label{font:var(--dsw-font-xs-strong-13,12px system-ui);color:var(--dsw-alias-label-primary)}
 .dsh-fairy-render-mode-group{display:inline-flex;align-self:flex-start;height:28px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 72%,transparent)}
@@ -2955,6 +3008,174 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			setControllerSetting,
 			saveControllerSetting,
 			settingError
+		};
+	}));
+
+//#endregion
+//#region src/client/voice-pack.js
+	var require_voice_pack = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+		// 语音包：从 <dir>/voicepack.json 或 <dir>/01.mp3…20.mp3 读取 20 句台词对应的音频。
+		// 宿主侧不是必需的——目录清单与音频都经由 loopback 路由 dsh-fairy-voice 取回，
+		// 因此浏览器只需一个路径字符串，不需要本地文件权限。
+		const ROUTE = "/dsh-fairy-voice";
+		const MANIFEST = "voicepack.json";
+		const AUDIO_EXT = ["mp3", "wav", "ogg", "m4a", "flac", "aac", "opus", "webm"];
+		const LINE_COUNT = 20;
+		const state = {
+			dir: "",
+			files: [],   // 下标 i -> 该句对应的文件名（可能为 null）
+			source: "",  // "manifest" | "indexed" | ""
+			error: "",
+			at: 0,
+		};
+		// 来自设置页的开关。与 state 分开：这些是「意图」，state 是「清单加载结果」。
+		const config = {
+			enabled: false,
+			manualOnly: false,
+			volume: 1,
+			dir: "",
+		};
+		let audio = null;
+		let loadToken = 0;
+
+		const listeners = /* @__PURE__ */ new Set();
+		function subscribe(listener) {
+			listeners.add(listener);
+			return () => listeners.delete(listener);
+		}
+		function snapshot() {
+			return state;
+		}
+		function patch(next) {
+			Object.assign(state, next);
+			for (const listener of listeners) {
+				try {
+					listener(state);
+				} catch (ignored) {
+					void ignored;
+				}
+			}
+		}
+
+		/** 设置变化时调用；只有目录变了才重新读清单。 */
+		function configure(next = {}) {
+			const dirChanged = typeof next.dir === "string" && next.dir !== config.dir;
+			if (typeof next.enabled === "boolean") config.enabled = next.enabled;
+			if (typeof next.manualOnly === "boolean") config.manualOnly = next.manualOnly;
+			if (Number.isFinite(next.volume)) config.volume = Math.min(1, Math.max(0, next.volume));
+			if (typeof next.dir === "string") config.dir = next.dir;
+			if (dirChanged) void reload(config.dir);
+		}
+
+		/** 台词出现时自动播放：受 enabled + manualOnly 控制。 */
+		function playLine(index) {
+			if (!config.enabled || config.manualOnly) return false;
+			return play(index, config.volume);
+		}
+		/** 设置页「试听」：无视 manualOnly，但仍要求已启用且有目录。 */
+		function preview(index, volume) {
+			if (!config.enabled) return false;
+			const level = Number.isFinite(volume) ? volume : config.volume;
+			return play(index, level);
+		}
+		const encodePath = (value) => encodeURIComponent(String(value ?? ""));
+
+		/** 读一遍清单；失败时回退到「序号文件名」推断。 */
+		async function reload(dir) {
+			const wanted = String(dir ?? state.dir ?? "").trim();
+			if (!wanted) return patch({ dir: "", files: [], source: "", error: "", at: Date.now() });
+			const token = ++loadToken;
+			const result = { dir: wanted, files: [], source: "", error: "", at: Date.now() };
+			try {
+				const response = await fetch(`${ROUTE}/manifest?dir=${encodePath(wanted)}`, { signal: AbortSignal.timeout(15e3) });
+				const body = await response.json().catch(() => null);
+				if (token !== loadToken) return;
+				if (!response.ok || !body?.ok) {
+					result.error = String(body?.error ?? `HTTP ${response.status}`).slice(0, 200);
+					result.files = inferByIndex(body);
+					return patch(result);
+				}
+				if (Array.isArray(body.files) && body.files.length) {
+					const files = new Array(LINE_COUNT).fill(null);
+					for (let i = 0; i < Math.min(LINE_COUNT, body.files.length); i += 1) files[i] = typeof body.files[i] === "string" && body.files[i] ? body.files[i] : null;
+					result.files = files;
+					result.source = body.source === "manifest" ? "manifest" : "indexed";
+				} else {
+					result.error = "这个目录里没有找到音频文件。";
+				}
+			} catch (error) {
+				if (token !== loadToken) return;
+				result.error = String(error?.message ?? error).slice(0, 200);
+			}
+			if (token === loadToken) patch(result);
+		}
+		function inferByIndex(body) {
+			if (!Array.isArray(body?.scan) || !body.scan.length) return [];
+			return body.scan
+				.filter((name) => {
+					const match = /(?:^|\D)(\d{1,2})(?!\d)/.exec(String(name));
+					return match && AUDIO_EXT.includes(String(name).split(".").pop().toLowerCase());
+				})
+				.sort((a, b) => Number(/(?:^|\D)(\d{1,2})(?!\d)/.exec(a)[1]) - Number(/(?:^|\D)(\d{1,2})(?!\d)/.exec(b)[1]));
+		}
+		function audioUrl(index) {
+			const name = state.files[index];
+			if (!name || !state.dir) return "";
+			return `${ROUTE}/audio?dir=${encodePath(state.dir)}&file=${encodePath(name)}`;
+		}
+		/** 播放第 index 句对应的语音。音频失败只记录，不影响 UI。 */
+		function play(index, volume = 1) {
+			const url = audioUrl(index);
+			if (!url) return false;
+			try {
+				stop();
+				const element = typeof Audio === "function" ? new Audio(url) : null;
+				if (!element) return false;
+				element.preload = "auto";
+				element.volume = Math.min(1, Math.max(0, Number(volume) || 1));
+				element.addEventListener("error", () => {
+					patch({ error: "音频加载失败，检查文件格式与路径。", at: Date.now() });
+				}, { once: true });
+				element.play().catch(() => {
+					/* 自动播放被浏览器策略拦截时静默降级 */
+				});
+				audio = element;
+				return true;
+			} catch (ignored) {
+				void ignored;
+				return false;
+			}
+		}
+		function stop() {
+			if (!audio) return;
+			try {
+				audio.pause();
+				audio.src = "";
+			} catch (ignored) {
+				void ignored;
+			}
+			audio = null;
+		}
+		/** 由调用方传入台词池，定位这句的下标；找不到返回 -1。 */
+		function indexOfLine(text, placeholders) {
+			const target = String(text ?? "").trim();
+			if (!target || !Array.isArray(placeholders)) return -1;
+			return placeholders.findIndex((line) => line === target);
+		}
+		module.exports = {
+			ROUTE,
+			MANIFEST,
+			LINE_COUNT,
+			subscribe,
+			snapshot,
+			reload,
+			configure,
+			preview,
+			playLine,
+			play,
+			stop,
+			audioUrl,
+			indexOfLine
 		};
 	}));
 
@@ -5930,10 +6151,15 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						if (!nextHeadline || !nextTextarea) return clearHero();
 						const hddEnabled = document.documentElement.hasAttribute("data-dsh-fairy-visual");
 						const placeholderKey = stateRef.current.sessionId || "hero";
-						if (placeholderRef.current.key !== placeholderKey || !placeholderRef.current.text) placeholderRef.current = {
-							key: placeholderKey,
-							text: fairyHeroLineEnabled() ? HERO_PLACEHOLDERS[Math.floor(Math.random() * HERO_PLACEHOLDERS.length)] : ""
-						};
+						if (placeholderRef.current.key !== placeholderKey || !placeholderRef.current.text) {
+							const picked = pickHeroLine();
+							placeholderRef.current = {
+								key: placeholderKey,
+								text: picked.text,
+								index: picked.index
+							};
+							playHeroLineVoice(picked.index);
+						}
 						const replacementPlaceholder = placeholderRef.current.text;
 						if (nativeHeadline !== nextHeadline) {
 							nativeHeadline?.classList.remove("dsh-fairy-hero-native-headline", "dsh-fairy-hero-native-headline-hidden");
@@ -6196,10 +6422,15 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					let structureObserver = null;
 					let modeObserver = null;
 					const placeholderKey = state.sessionId || "active";
-					if (placeholderRef.current.key !== placeholderKey || !placeholderRef.current.text) placeholderRef.current = {
-						key: placeholderKey,
-						text: fairyHeroLineEnabled() ? HERO_PLACEHOLDERS[Math.floor(Math.random() * HERO_PLACEHOLDERS.length)] : ""
-					};
+					if (placeholderRef.current.key !== placeholderKey || !placeholderRef.current.text) {
+						const picked = pickHeroLine();
+						placeholderRef.current = {
+							key: placeholderKey,
+							text: picked.text,
+							index: picked.index
+						};
+						playHeroLineVoice(picked.index);
+					}
 					const restoreTextarea = () => {
 						if (!textarea) return;
 						const current = textarea.getAttribute("placeholder");
@@ -6473,7 +6704,11 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				showHeroLines: typeof source.showHeroLines === "boolean" ? source.showHeroLines : true,
 				transitionSpeed: source.transitionSpeed === "off" || source.transitionSpeed === "slow" ? source.transitionSpeed : "normal",
 				selectionLock: typeof source.selectionLock === "boolean" ? source.selectionLock : true,
-				composerDockHeight: Number.isFinite(numericComposerHeight) ? Math.round(clamp(numericComposerHeight, 132, 420)) : 132
+				composerDockHeight: Number.isFinite(numericComposerHeight) ? Math.round(clamp(numericComposerHeight, 132, 420)) : 132,
+				voicePackPath: typeof source.voicePackPath === "string" ? source.voicePackPath.slice(0, 512) : "",
+				voicePackEnabled: typeof source.voicePackEnabled === "boolean" ? source.voicePackEnabled : false,
+				voicePackVolume: Number.isFinite(toFiniteNumber(source.voicePackVolume)) ? clamp(toFiniteNumber(source.voicePackVolume), 0, 1) : 1,
+				voicePackManualOnly: typeof source.voicePackManualOnly === "boolean" ? source.voicePackManualOnly : false
 			};
 		}
 		function normalizeSetting(field, value, current = {}) {
@@ -8109,6 +8344,93 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				]
 			});
 		}
+		/**
+		 * 语音包目录输入 + 按钮。输入框受控，失焦或回车才落盘，
+		 * 避免每敲一个字符就触发一次清单读取。
+		 */
+		function VoicePackField({ controller, value, disabled }) {
+			const [draft, setDraft] = React.useState(value);
+			React.useEffect(() => setDraft(value), [value]);
+			const commit = () => {
+				if (draft !== value) save(controller, "voicePackPath", draft);
+			};
+			return jsxs("div", {
+				className: "dsh-fairy-voice",
+				children: [
+					jsx("input", {
+						type: "text",
+						className: "dsh-fairy-set-input dsh-fairy-voice-path",
+						"aria-label": "语音包目录",
+						placeholder: "D:\\voice\\fairy",
+						value: draft,
+						disabled,
+						maxLength: 512,
+						onChange: (event) => setDraft(event.target.value),
+						onBlur: commit,
+						onKeyDown: (event) => {
+							if (event.key === "Enter") {
+								event.preventDefault();
+								commit();
+							}
+						}
+					}),
+					jsx("button", {
+						type: "button",
+						className: "dsh-fairy-voice-btn",
+						disabled: disabled || !draft.trim(),
+						onClick: () => {
+							commit();
+							try {
+								require_voice_pack().reload(draft.trim());
+							} catch (ignored) {
+								void ignored;
+							}
+						},
+						children: "检查目录"
+					})
+				]
+			});
+		}
+		/** 清单状态 + 20 个试听按钮。 */
+		function VoicePackStatus({ active, volume }) {
+			const voicePack = require_voice_pack();
+			const [state, setState] = React.useState(voicePack.snapshot);
+			React.useEffect(() => voicePack.subscribe(setState), []);
+			const files = Array.isArray(state.files) ? state.files : [];
+			const found = files.filter(Boolean).length;
+			const tone = state.error ? "error" : found ? "ok" : void 0;
+			const label = !active
+				? "启用语音包并填写目录后，这里会显示匹配结果。"
+				: state.error
+					? state.error
+					: found
+						? `已匹配 ${found} / ${voicePack.LINE_COUNT} 句（来源：${state.source === "manifest" ? "voicepack.json" : "序号命名"}）`
+						: "尚未检查。填好目录后点「检查目录」。";
+			return jsxs("div", {
+				className: "dsh-fairy-voice",
+				children: [
+					jsx("span", {
+						className: "dsh-fairy-voice-status",
+						"data-tone": tone,
+						role: "status",
+						children: label
+					}),
+					Array.from({ length: voicePack.LINE_COUNT }, (_unused, index) => {
+						const on = Boolean(files[index]);
+						return jsx("button", {
+							type: "button",
+							className: "dsh-fairy-voice-chip",
+							"data-on": String(on),
+							disabled: !on,
+							title: on ? String(files[index]) : "这一句没有对应音频",
+							"aria-label": `试听第 ${index + 1} 句`,
+							onClick: () => voicePack.preview(index, volume),
+							children: index + 1
+						}, `voice-chip-${index}`);
+					})
+				]
+			});
+		}
 		function Settings({ controller, identitySettings }) {
 			const state = useController(controller);
 			const readIdentity = () => identitySettings.getSnapshot()?.value || {};
@@ -8289,6 +8611,70 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 									checked: settings.selectionLock !== false,
 									label: "拖动时锁定选中文字",
 									onChange: (next) => save(controller, "selectionLock", next)
+								})
+							})
+						]
+					}),
+					// ── 语音包 ────────────────────────────────────────────
+					jsxs(SettingsSection, {
+						title: "Fairy 语音包",
+						hint: "填一个目录路径，Fairy 的台词出现时会播放对应语音。支持 voicepack.json 清单，也支持 01.mp3…20.mp3 这种按序号命名的文件。",
+						children: [
+							jsx(SettingsRow, {
+								label: "启用语音包",
+								hint: "关闭后不再播放任何语音，台词照常显示。",
+								disabled: !enabled,
+								children: jsx(SettingsSwitch, {
+									checked: settings.voicePackEnabled === true,
+									label: "启用语音包",
+									onChange: (next) => save(controller, "voicePackEnabled", next)
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "语音包目录",
+								hint: "必须是绝对路径，例如 D:\\voice\\fairy。目录不存在或路径写错时下方会提示。",
+								wide: true,
+								disabled: !enabled || settings.voicePackEnabled !== true,
+								children: jsx(VoicePackField, {
+									controller,
+									value: String(settings.voicePackPath || ""),
+									disabled: !enabled || settings.voicePackEnabled !== true
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "播放音量",
+								hint: "只影响语音，不影响系统音量。",
+								wide: true,
+								disabled: !enabled || settings.voicePackEnabled !== true,
+								children: jsx(SettingsSlider, {
+									value: Number(settings.voicePackVolume ?? 1),
+									min: 0,
+									max: 1,
+									step: 0.05,
+									label: "播放音量",
+									format: (value) => `${Math.round(value * 100)}%`,
+									onChange: (next) => save(controller, "voicePackVolume", next)
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "只在试听时播放",
+								hint: "打开后台词出现时保持安静，只在下方点「试听」时出声。",
+								disabled: !enabled || settings.voicePackEnabled !== true,
+								children: jsx(SettingsSwitch, {
+									checked: settings.voicePackManualOnly === true,
+									label: "只在试听时播放",
+									onChange: (next) => save(controller, "voicePackManualOnly", next)
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "语音包状态",
+								hint: "点「检查目录」读取清单；点某一句可单独试听。",
+								wide: true,
+								disabled: !enabled || settings.voicePackEnabled !== true,
+								children: jsx(VoicePackStatus, {
+									controller,
+									active: enabled && settings.voicePackEnabled === true,
+									volume: Number(settings.voicePackVolume ?? 1)
 								})
 							})
 						]
@@ -8724,6 +9110,25 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				const settings = createFairySettingsScope(ctx, SETTINGS_NAMESPACE);
 				const identitySettings = SETTINGS_NAMESPACE === IDENTITY_SETTINGS_NAMESPACE ? settings : createFairySettingsScope(ctx, IDENTITY_SETTINGS_NAMESPACE);
 				syncDocumentMode(settings.getSnapshot());
+				// 语音包：把设置里的开关/音量/目录同步给 voice-pack 模块。
+				// 只有「目录」变化才会重新读清单，避免每次渲染都打一次 loopback。
+				ctx.effect(() => {
+					const syncVoicePack = () => {
+						const value = settings.getSnapshot()?.value || {};
+						try {
+							require_voice_pack().configure({
+								enabled: value.voicePackEnabled === true,
+								manualOnly: value.voicePackManualOnly === true,
+								volume: Number(value.voicePackVolume ?? 1),
+								dir: String(value.voicePackPath ?? "")
+							});
+						} catch (ignored) {
+							void ignored;
+						}
+					};
+					syncVoicePack();
+					return settings.subscribe(syncVoicePack);
+				}, "dsh-fairy-visual voice pack sync");
 				injectStyles();
 				const selectionGuard = createSelectionGuard({ selector: [
 					OFFICIAL_SELECTORS.sidebarResizeHandle,

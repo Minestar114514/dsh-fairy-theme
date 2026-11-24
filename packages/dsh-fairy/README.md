@@ -15,6 +15,8 @@
 - 眼睛显示与动画保持原样；右下角其他插件人物不做改色或接管。
 - 顶栏 HDD 开关、明暗切换、会话统计。
 - 设置页：HDD 开关、日间模式、mascot 显示、低功耗、身份（铃 / 哲 / 自定义）与家庭成员字段。
+- 新会话页 20 句台词全部取官方 TextMap 的 Fairy 专属命名空间（`HollowFairy_*`、`Tips_100xxx`），可在游戏文本库中按 key 反查。
+- Fairy 语音包：填一个绝对目录路径即可让台词出声。优先读目录内 `voicepack.json`，没有则按 `01.mp3…20.mp3` 序号命名自动匹配；支持 mp3/wav/ogg/m4a/flac/aac/opus/webm。可设音量、可只保留试听、可逐句试听。
 - mascot 缩放 `0.55–1`、速度 `0.7 / 1 / 1.5`、输入坞高度 `132–420` 通过现有控制项持久化。
 - 侧栏 DeepSeek 余额、今日 token、估算电费和峰谷时段。
 - 可选 `channel-pack` 渠道余额与用量采集；没有该服务时不显示渠道数据，也不影响主题。
@@ -65,11 +67,44 @@ Fairy 只注册自己的 slot id，不替换其他插件的设置页、侧栏入
 - 每日用量保存在 `DSH_HOME/balance-meter-daily.json`，渠道快照保存在 `DSH_HOME/model-balance-snapshot.json`。
 - 旧版工作区镜像文件不再写死。确有需要时，可在启动 DSH 前设置 `FAIRY_BALANCE_MIRROR_FILE` 为明确的镜像绝对路径。
 - `/balance-meter` 与 `/model-balance` 仅允许本机 loopback；非回环请求返回 403。仍不要把 DSH Web 服务暴露到公网或不可信局域网。
+- `/dsh-fairy-voice` 同样只接受 loopback。它只读取你在设置里填写的那个目录：请求的文件必须落在该目录内，路径穿越一律拒绝，且只放行音频扩展名。语音包不会上传任何内容。
 - 没有遥测、账号上传或第三方统计端点。
 
 ## 字体与还原度
 
 全局界面文字优先使用本机 `inpin hongmengti` / `印品鸿蒙体`，回退 `Source Han Sans SC` / `Noto Sans SC`，再回退 `Microsoft YaHei` / `PingFang SC` / `system-ui`。字体不随包分发；未安装时使用回退字体，字宽和换行可能不同。代码块、工具输出和等宽内容不切换字体。来源与非商用限制详见 [FONT-LICENSES.md](FONT-LICENSES.md)。
+
+## Fairy 语音包
+
+设置页「Fairy 语音包」里填一个**绝对目录路径**（例如 `D:\voice\fairy`），打开总开关即可。目录里的音频有两种组织方式，插件会自动识别：
+
+**方式一：按序号命名（最简单）**
+
+```
+D:\voice\fairy\
+  01.mp3    ← 第 1 句
+  02.mp3    ← 第 2 句
+  ...
+  20.mp3
+```
+
+**方式二：`voicepack.json` 清单（可跨文件名、可只配部分句子）**
+
+```json
+{
+  "lines": {
+    "1": "opening.mp3",
+    "5": "idle.wav",
+    "7": { "file": "idle_01.m4a" }
+  }
+}
+```
+
+也接受 `{ "files": ["a.mp3", "b.mp3", ...] }` 的数组写法。清单优先于序号推断；清单里没写的句子就静音，不影响其它句子。
+
+支持 `mp3 / wav / ogg / m4a / flac / aac / opus / webm`。改完目录后点「检查目录」会显示匹配到几句；在下方点任意一句编号可以单独试听。若不想后台自动出声，打开「只在试听时播放」。
+
+台词与序号是一一对应的：序号 N 就是新会话页那 20 句里第 N 句（顺序见 `lib/client.js` 的 `HERO_PLACEHOLDERS`）。
 
 ## 卸载或回退
 

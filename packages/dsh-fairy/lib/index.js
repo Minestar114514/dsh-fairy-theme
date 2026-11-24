@@ -11,6 +11,7 @@ import z from '@deepseek-ai/schemastery';
 import { createFairyDiagnostics } from './diagnostics.js';
 import { apply as applyBalance } from '../host/balance.js';
 import { apply as applyModelBalance } from '../host/model-balance.js';
+import { apply as applyVoicePack } from '../host/voice-pack.js';
 
 const FAIRY_SETTINGS_VERSION = 2;
 const diagnostics = createFairyDiagnostics('dsh-fairy');
@@ -35,6 +36,13 @@ export const Config = z.object({
   transitionSpeed: z.union(['normal', 'slow', 'off']).default('normal').volatile(),
   selectionLock: z.boolean().default(true).volatile(),
   composerDockHeight: z.number().step(1).min(132).max(420).default(132).volatile(),
+  // ── voice pack (Fairy 台词语音) ──
+  // An absolute directory the host reads audio from. Empty disables playback.
+  voicePackPath: z.string().default('').volatile(),
+  voicePackEnabled: z.boolean().default(false).volatile(),
+  voicePackVolume: z.number().step(0.01).min(0).max(1).default(1).volatile(),
+  // True when the user picked "只在试听时播放"; automatic playback stays off.
+  voicePackManualOnly: z.boolean().default(false).volatile(),
   // ── identity (was dsh-fairy-identity) ──
   mode: z.union(['ling', 'zhe', 'custom']).default('ling').volatile(),
   customName: z.string().default('').volatile(),
@@ -47,6 +55,7 @@ export function apply(ctx) {
   const halves = [
     ['balance-routes', () => applyBalance(ctx)],
     ['model-balance-routes', () => applyModelBalance(ctx)],
+    ['voice-pack-routes', () => applyVoicePack(ctx)],
   ];
   for (const [label, run] of halves) {
     try {

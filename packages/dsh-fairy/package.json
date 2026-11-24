@@ -32,6 +32,7 @@
     "lib/diagnostics.js",
     "host/balance.js",
     "host/model-balance.js",
+    "host/voice-pack.js",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
