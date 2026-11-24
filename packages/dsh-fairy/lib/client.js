@@ -9451,7 +9451,72 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			};
 		}
 
+		/**
+		 * dsh 0.1.7 setting writes.
+		 *
+		 * 0.1.7 removed the `settings.register()` store: a plugin's settings are now the
+		 * Host config document of its Loader entry, reached through the `configForms`
+		 * client service. `form.set(field, value)` resolves the accepted value (or
+		 * undefined when refused). Without this branch every row in our settings page
+		 * silently did nothing on 0.1.7, which is exactly what the user reported.
+		 */
+		function fairyConfigFormScope(ctx, namespace) {
+			const form = ctx.configForms.get(namespace);
+			const state = { value: {}, revision: undefined };
+			const listeners = new Set();
+			const emit = () => { for (const listener of Array.from(listeners)) { try { listener(); } catch (error) { void error; } } };
+			const read = () => {
+				try {
+					if (form && typeof form.get === 'function') {
+						const value = form.get();
+						if (value && typeof value === 'object') state.value = { ...value };
+					}
+				} catch (error) { fairyLog('warn', 'configForms read failed for ' + namespace, error); }
+			};
+			read();
+			try {
+				if (typeof form.subscribe === 'function') form.subscribe(() => { read(); emit(); });
+				else if (typeof form.watch === 'function') form.watch(() => { read(); emit(); });
+			} catch (error) { void error; }
+			return {
+				namespace,
+				compat: 'configForms',
+				getSnapshot: () => state,
+				subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+				set: (field, value) => {
+					let pending;
+					try {
+						pending = form.set(field, value);
+					} catch (error) {
+						fairyLog('error', 'configForms set threw for ' + namespace + '.' + field, error);
+						return Promise.resolve(false);
+					}
+					return Promise.resolve(pending).then((accepted) => {
+						// undefined means the Host refused or dropped the write.
+						if (accepted === undefined) {
+							fairyLog('warn', 'configForms refused ' + namespace + '.' + field);
+							return false;
+						}
+						read();
+						emit();
+						return true;
+					}).catch((error) => {
+						fairyLog('error', 'configForms set failed for ' + namespace + '.' + field, error);
+						return false;
+					});
+				},
+			};
+		}
+
 		function createFairySettingsScope(ctx, namespace) {
+			// 0.1.7 first: settings ARE the entry's config document, reached via configForms.
+			// Checked before settingsScope/remote so a 0.1.7 host never falls through to a
+			// read-only path and silently ignores every save.
+			try {
+				if (ctx && ctx.configForms && typeof ctx.configForms.get === 'function') {
+					return fairyConfigFormScope(ctx, namespace);
+				}
+			} catch (error) { fairyLog('warn', 'configForms unavailable for ' + namespace, error); }
 			try {
 				if (ctx && ctx.settingsScope && typeof ctx.settingsScope.bind === 'function') {
 					const scope = ctx.settingsScope.bind({ namespace });
@@ -10428,7 +10493,11 @@ module.exports = { FAIRY_LOG_PREFIX, createFairyDiagnostics };
     return module.exports;
     })(require));
 
-    const inject = ["slots","sessions","connection","remote","remote.settings"];
+    // configForms is dsh 0.1.7's settings service: an entry's config document.
+    // This bundle ships only with the Desktop edition, where the Desktop chrome
+    // provides it, so it is safe to require. Requiring it also guarantees the
+    // settings rows are writable rather than silently inert.
+    const inject = ["slots","sessions","connection","remote","remote.settings","configForms"];
 
     function apply(ctx) {
       const disposers = [];
