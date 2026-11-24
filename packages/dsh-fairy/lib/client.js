@@ -9452,32 +9452,38 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		}
 
 		/**
-		 * dsh 0.1.7 setting writes.
+		 * dsh 0.1.7 settings.
 		 *
-		 * 0.1.7 removed the `settings.register()` store: a plugin's settings are now the
+		 * 0.1.7 dropped the `settings.register()` store: a plugin's settings are now the
 		 * Host config document of its Loader entry, reached through the `configForms`
-		 * client service. `form.set(field, value)` resolves the accepted value (or
-		 * undefined when refused). Without this branch every row in our settings page
-		 * silently did nothing on 0.1.7, which is exactly what the user reported.
+		 * client service. The form exposes `getSnapshot()` / `set()` / `subscribe()` —
+		 * NOT `get()` — and its snapshot carries the config object on `.value`
+		 * (`{status, writable, revision, value}`). Reading `form.get()` silently yields
+		 * nothing, which strands every row on its default and makes changed values
+		 * appear not to stick.
 		 */
 		function fairyConfigFormScope(ctx, namespace) {
 			const form = ctx.configForms.get(namespace);
-			const state = { value: {}, revision: undefined };
+			const state = { value: {}, revision: undefined, status: 'loading', writable: false };
 			const listeners = new Set();
 			const emit = () => { for (const listener of Array.from(listeners)) { try { listener(); } catch (error) { void error; } } };
 			const read = () => {
 				try {
-					if (form && typeof form.get === 'function') {
-						const value = form.get();
-						if (value && typeof value === 'object') state.value = { ...value };
-					}
+					if (!form || typeof form.getSnapshot !== 'function') return;
+					const snapshot = form.getSnapshot();
+					if (!snapshot || typeof snapshot !== 'object') return;
+					state.status = typeof snapshot.status === 'string' ? snapshot.status : 'ready';
+					state.writable = snapshot.writable === true;
+					state.revision = snapshot.revision;
+					const value = snapshot.value;
+					if (value && typeof value === 'object') state.value = { ...value };
 				} catch (error) { fairyLog('warn', 'configForms read failed for ' + namespace, error); }
 			};
 			read();
 			try {
-				if (typeof form.subscribe === 'function') form.subscribe(() => { read(); emit(); });
-				else if (typeof form.watch === 'function') form.watch(() => { read(); emit(); });
-			} catch (error) { void error; }
+				const off = typeof form.subscribe === 'function' ? form.subscribe(() => { read(); emit(); }) : null;
+				if (typeof off === 'function') ctx.effect(() => off, 'dsh-fairy configForms watch ' + namespace);
+			} catch (error) { fairyLog('warn', 'configForms subscribe failed for ' + namespace, error); }
 			return {
 				namespace,
 				compat: 'configForms',
@@ -9492,8 +9498,8 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						return Promise.resolve(false);
 					}
 					return Promise.resolve(pending).then((accepted) => {
-						// undefined means the Host refused or dropped the write.
-						if (accepted === undefined) {
+						// undefined/null means the Host refused or dropped the write.
+						if (accepted === undefined || accepted === null || accepted === false) {
 							fairyLog('warn', 'configForms refused ' + namespace + '.' + field);
 							return false;
 						}
