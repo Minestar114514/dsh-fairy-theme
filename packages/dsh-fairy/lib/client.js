@@ -246,6 +246,7 @@ window.__ModuleLoader__.load({
 			powerMode: "normal",
 			renderMode: "quality",
 			showHeroLines: true,
+			greetOnEnter: true,
 			transitionSpeed: "normal",
 			selectionLock: true,
 			composerDockHeight: 132,
@@ -257,6 +258,7 @@ window.__ModuleLoader__.load({
 			voiceAiEnabled: false,
 			voiceNativeFirst: true,
 			speakEnabled: false,
+			speakAutoRead: true,
 			speakService: "http://127.0.0.1:9880",
 			speakVolume: 1,
 			speakSpeed: 1,
@@ -394,6 +396,8 @@ window.__ModuleLoader__.load({
 	 */
 	function playHeroLineVoice(index) {
 		if (!(index >= 0)) return;
+		// 自动打招呼开关：关掉后主视觉仍显示台词，只是不出声。
+		if (document.documentElement.getAttribute("data-dsh-fairy-greet") === "off") return;
 		try {
 			const voicePack = require_voice_pack();
 			if (voicePack?.playLine) voicePack.playLine(index);
@@ -430,6 +434,7 @@ window.__ModuleLoader__.load({
 			set(TRANSITION_SPEED_ATTR, transitionSpeed);
 			set(SELECTION_LOCK_ATTR, selectionLock ? "on" : "off");
 			set("data-dsh-fairy-hero-lines", showHeroLines ? "on" : "off");
+			set("data-dsh-fairy-greet", value.greetOnEnter === false ? "off" : "on");
 			set("data-dsh-fairy-voice-pack", voicePackActive ? "on" : "off");
 		} else {
 			clear("data-dsh-fairy-visual");
@@ -440,6 +445,7 @@ window.__ModuleLoader__.load({
 			clear(TRANSITION_SPEED_ATTR);
 			clear(SELECTION_LOCK_ATTR);
 			clear("data-dsh-fairy-hero-lines");
+			clear("data-dsh-fairy-greet");
 		}
 	}
 
@@ -587,8 +593,9 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
 .dsh-fairy-voice-status[data-tone=ok]{color:#5fd6a0}
 .dsh-fairy-voice-status[data-tone=warn]{color:#e6b566}
 .dsh-fairy-voice-status[data-tone=idle]{color:var(--dsw-alias-label-tertiary)}
-/* 朗读按钮：默认淡出，鼠标移到该条回复上或按钮获得焦点时显现；
-   正在合成/播放时保持可见并高亮，避免长回复里找不到自己在念哪条。 */
+/* 朗读按钮：常显，不用鼠标悬停才出现（以前的 hover 设计让人以为根本没有按钮）。
+   正在合成/播放时高亮，并在右侧显示状态文字。 */
+.dsh-fairy-speak-btn{opacity:.55!important}
 [data-chat-flow-kind=assistant]:hover .dsh-fairy-speak-btn,
 .dsh-fairy-speak-btn:focus-visible,
 .dsh-fairy-speak-btn[data-speaking],
@@ -604,7 +611,34 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
 .dsh-fairy-voice-chip{appearance:none;padding:2px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;cursor:pointer;font-variant-numeric:tabular-nums}
 .dsh-fairy-voice-chip[data-on=true]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}
 .dsh-fairy-voice-chip:disabled{opacity:.35;cursor:not-allowed}
-.dsh-fairy-voice-chip:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}`);
+.dsh-fairy-voice-chip:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
+/* ── 侧边栏脚的 Fairy 快捷控制 ──
+   做法是「让位」而不是「覆盖」：
+   1. 「远程控制」按钮（agents-anywhere 自己的类名 _0mJWUG_*）收窄到 150px；
+   2. 「Mine」用户行（settings-account 的 qin2_W_*）收窄到同样 150px；
+   3. Fairy 控件绝对定位到这两行右侧让出来的空位。
+   注意：只碰这两个第三方组件的类名，余额卡和它自己的网格布局一律不动。
+   收窄用 width，不碰 padding/margin，原生 hover 高亮会跟着按钮一起变窄，
+   悬停高亮范围就等于按钮本身，不会盖到右边。 */
+html[data-dsh-fairy-visual] [data-slot="sidebar.footer.action"] ._0mJWUG_trigger{width:150px!important;max-width:150px!important;margin:4px 0!important}
+html[data-dsh-fairy-visual] [data-slot="sidebar.footer.action"] ._0mJWUG_button{height:36px!important;padding:0 8px!important;max-width:150px!important}
+html[data-dsh-fairy-visual] [data-slot="sidebar.settings"] .qin2_W_root{width:150px!important;max-width:150px!important;flex:0 0 150px!important}
+html[data-dsh-fairy-visual] [data-slot="sidebar.settings"] .qin2_W_trigger{width:100%!important;max-width:150px!important;height:38px!important}
+html[data-dsh-fairy-visual] div:has(> div > [data-slot="sidebar.settings"]){position:relative!important;overflow:visible!important}
+.dsh-fairy-dock{position:absolute;right:2px;bottom:1px;z-index:4;width:172px;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:6px 9px 7px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 80%,transparent);backdrop-filter:blur(6px)}
+.dsh-fairy-dock[data-enabled=false]{opacity:.55}
+.dsh-fairy-dock-label{flex:none;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
+.dsh-fairy-dock-row{display:flex;align-items:center;gap:6px;min-width:0;height:16px}
+.dsh-fairy-dock-row>.dsh-fairy-set-slider{flex:1 1 auto;min-width:0;gap:0}
+.dsh-fairy-dock-row .dsh-fairy-set-slider-value{display:none}
+.dsh-fairy-dock-row .dsh-fairy-set-slider-input{height:14px}
+.dsh-fairy-dock-row .dsh-fairy-set-slider-input::-webkit-slider-runnable-track{height:3px}
+.dsh-fairy-dock-row .dsh-fairy-set-slider-input::-webkit-slider-thumb{width:11px;height:11px;margin-top:-4px}
+.dsh-fairy-dock-toggles{display:flex;flex-direction:column;gap:1px}
+.dsh-fairy-dock-toggle{display:flex;align-items:center;justify-content:space-between;gap:6px;height:16px}
+.dsh-fairy-dock-toggle .dsh-fairy-set-switch{width:28px;height:15px;flex:none}
+.dsh-fairy-dock-toggle .dsh-fairy-set-switch-knob{width:10px;height:10px;top:1.5px;left:1.5px}
+.dsh-fairy-dock-toggle .dsh-fairy-set-switch[data-on=true] .dsh-fairy-set-switch-knob{transform:translateX(12px)}`);
 		appendSection("render-mode", `.dsh-fairy-render-mode{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px}
 .dsh-fairy-render-mode-label{font:var(--dsw-font-xs-strong-13,12px system-ui);color:var(--dsw-alias-label-primary)}
 .dsh-fairy-render-mode-group{display:inline-flex;align-self:flex-start;height:28px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 72%,transparent)}
@@ -3063,6 +3097,8 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 
 		const state = {
 			enabled: false,
+			// 自动朗读：回复完成就念，不需要点喇叭。手动模式（false）仍可点按钮。
+			autoRead: true,
 			volume: 1,
 			speed: 1,
 			clean: true,
@@ -3075,6 +3111,13 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			health: null,
 			at: 0,
 		};
+		// 自动朗读去重：同一条回复的文本只自动念一次，用户手动点读不受影响。
+		const autoSpoken = new Set();
+		// 流式输出期间文本一直在变，必须等它停稳再念，否则每来一个 token 都要重新合成。
+		// 每次文本变化重置这个定时器，稳定 AUTOREAD_IDLE_MS 之后才真正朗读。
+		const AUTOREAD_IDLE_MS = 1500;
+		let autoReadTimer = 0;
+		let autoReadPending = "";
 		const listeners = new Set();
 		let observer = null;
 		let audio = null;
@@ -3101,6 +3144,7 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 		function snapshot() {
 			return {
 				enabled: state.enabled,
+				autoRead: state.autoRead,
 				busy: state.busy,
 				active: state.active !== null,
 				lastError: state.lastError,
@@ -3233,6 +3277,54 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			return button;
 		}
 
+		/**
+		 * 判断这一行是不是「刚刚生成完的新回复」，是就自动念。
+		 * 三条门槛，缺一不可：
+		 *   1. autoRead 开着，且没有别的音频正在播（不打断，念完当前这条）；
+		 *   2. 这行文本没被自动念过（Set 去重，虚拟列表重渲染不会重念）；
+		 *   3. 这行是该会话里最后一个非空的 assistant 行（避免滚动时把历史回复全念一遍）。
+		 */
+		function maybeAutoRead() {
+			if (disposed || !state.enabled || !state.autoRead) return;
+			if (state.busy || audio) return;
+			const rows = document.querySelectorAll(MESSAGE_SELECTOR);
+			if (!rows.length) return;
+			// 从后往前找最后一条有文字的 assistant 行：那就是最新回复。
+			let target = null;
+			for (let i = rows.length - 1; i >= 0; i -= 1) {
+				const row = rows[i];
+				if (row.querySelector("textarea, [contenteditable='true']")) continue;
+				if (!String(row.textContent ?? "").trim()) continue;
+				target = row;
+				break;
+			}
+			if (!target) return;
+			const text = messageText(target);
+			if (!text) return;
+			// 用文本本身做键：同一条回复只念一次，不同回复（哪怕长度一样）互不影响。
+			const key = text.slice(0, 240);
+			if (autoSpoken.has(key)) return;
+			// 文本和上一轮相同说明流式输出停下来了，这时才排一次延迟朗读；
+			// 变化了就只是重置定时器，避免边生成边念。
+			if (key === autoReadPending) return;
+			autoReadPending = key;
+			if (autoReadTimer) clearTimeout(autoReadTimer);
+			autoReadTimer = setTimeout(() => {
+				autoReadTimer = 0;
+				if (disposed || !state.enabled || !state.autoRead) return;
+				if (state.busy || audio) return;
+				if (autoSpoken.has(key)) return;
+				autoSpoken.add(key);
+				// 上限：Set 只留最近 200 条，长会话不涨内存。
+				if (autoSpoken.size > 200) {
+					const oldest = autoSpoken.values().next().value;
+					if (oldest !== void 0) autoSpoken.delete(oldest);
+				}
+				const limit = Number(state.maxChars) || 600;
+				void speakText(text.length > limit ? text.slice(0, limit) : text, null);
+			}, AUTOREAD_IDLE_MS);
+		}
+
 		/** Attach exactly one button per assistant row; drop buttons on rows that no longer qualify. */
 		function scan() {
 			if (disposed) return;
@@ -3256,6 +3348,7 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 				row.appendChild(button);
 			}
 			if (!state.enabled) stop();
+			else if (state.autoRead) maybeAutoRead();
 		}
 
 		function scheduleScan() {
@@ -3282,12 +3375,20 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 
 		function configure(next) {
 			if (!next || typeof next !== "object") return;
+			const wasAuto = state.autoRead;
 			state.enabled = next.enabled === true;
+			state.autoRead = next.autoRead !== false;
 			state.volume = Number(next.volume ?? 1);
 			state.speed = Number(next.speed ?? 1);
 			state.clean = next.cleanMarkdown !== false;
 			state.maxChars = Number(next.maxChars ?? 600);
 			state.service = String(next.service ?? "");
+			// 刚打开自动朗读时补一次机会：设置页里改完开关，最新那条也能念。
+			if (!wasAuto && state.autoRead) {
+				autoReadPending = "";
+				if (autoReadTimer) clearTimeout(autoReadTimer);
+				autoReadTimer = 0;
+			}
 			if (state.enabled) startObserving();
 			scheduleScan();
 			if (!state.enabled) stop();
@@ -3318,6 +3419,8 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 
 		function dispose() {
 			disposed = true;
+			if (autoReadTimer) clearTimeout(autoReadTimer);
+			autoReadTimer = 0;
 			observer?.disconnect();
 			observer = null;
 			stop();
@@ -3339,6 +3442,7 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			toSpeakable,
 			messageText,
 			scan,
+			maybeAutoRead,
 		};
 	}));
 
@@ -7107,6 +7211,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				powerMode: source.powerMode === "low-power" ? "low-power" : "normal",
 				renderMode: source.renderMode === "performance" ? "performance" : "quality",
 				showHeroLines: typeof source.showHeroLines === "boolean" ? source.showHeroLines : true,
+				greetOnEnter: typeof source.greetOnEnter === "boolean" ? source.greetOnEnter : true,
 				transitionSpeed: source.transitionSpeed === "off" || source.transitionSpeed === "slow" ? source.transitionSpeed : "normal",
 				selectionLock: typeof source.selectionLock === "boolean" ? source.selectionLock : true,
 				composerDockHeight: Number.isFinite(numericComposerHeight) ? Math.round(clamp(numericComposerHeight, 132, 420)) : 132,
@@ -7119,6 +7224,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				voiceNativeFirst: typeof source.voiceNativeFirst === "boolean" ? source.voiceNativeFirst : true,
 				// ── 朗读回复 ──
 				speakEnabled: typeof source.speakEnabled === "boolean" ? source.speakEnabled : false,
+				speakAutoRead: typeof source.speakAutoRead === "boolean" ? source.speakAutoRead : true,
 				speakService: typeof source.speakService === "string" && source.speakService.trim() ? source.speakService.slice(0, 200) : "http://127.0.0.1:9880",
 				speakVolume: Number.isFinite(toFiniteNumber(source.speakVolume)) ? clamp(toFiniteNumber(source.speakVolume), 0, 1) : 1,
 				speakSpeed: Number.isFinite(toFiniteNumber(source.speakSpeed)) ? clamp(toFiniteNumber(source.speakSpeed), .5, 2) : 1,
@@ -7947,6 +8053,91 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			Toggle,
 			useController
 		});
+		/**
+		 * 侧边栏脚的「Fairy 快捷控制」。
+		 * 四个高频开关从设置页搬到手边：音量、自动朗读、自动打招呼、省电模式。
+		 * 全部直接读写同一份 controller 设置，和设置页是同一状态，不存在两套值。
+		 * 收起侧边栏（56px 轨道）时整块隐藏：那里放不下滑条。
+		 */
+		function FairySidebarDock({ controller, wide }) {
+			const state = useController(controller);
+			const settings = state.settings;
+			const enabled = settings.enabled === true;
+			const autoRead = settings.speakAutoRead !== false;
+			const greet = settings.greetOnEnter !== false;
+			const lowPower = settings.powerMode === "low-power";
+			React.useEffect(() => {
+				const root = document.documentElement;
+				root.setAttribute("data-dsh-fairy-dock", "on");
+				return () => root.removeAttribute("data-dsh-fairy-dock");
+			}, []);
+			if (!wide) return null;
+			return jsxs("div", {
+				className: "dsh-fairy-dock",
+				"data-enabled": String(enabled),
+				children: [
+					// ── 音量：语音包与朗读共用一个值（用户感知到的就是「Fairy 多大声」）──
+					jsxs("div", {
+						className: "dsh-fairy-dock-row",
+						children: [
+							jsx("span", { className: "dsh-fairy-dock-label", children: "音量调节" }),
+							jsx(SettingsSlider, {
+								value: Number(settings.speakVolume ?? 1),
+								min: 0,
+								max: 1,
+								step: 0.05,
+								label: "Fairy 语音音量",
+								format: (value) => `${Math.round(value * 100)}%`,
+								onChange: (next) => {
+									save(controller, "speakVolume", next);
+									// 语音包音量跟着走，避免「朗读小声、台词震耳」。
+									save(controller, "voicePackVolume", next);
+								}
+							})
+						]
+					}),
+					// ── 三个开关，压成一行的高度 ──
+					jsxs("div", {
+						className: "dsh-fairy-dock-toggles",
+						children: [
+							jsxs("div", {
+								className: "dsh-fairy-dock-toggle",
+								children: [
+									jsx("span", { className: "dsh-fairy-dock-label", children: "自动朗读" }),
+									jsx(SettingsSwitch, {
+										checked: autoRead,
+										label: "自动朗读回复",
+										onChange: (next) => save(controller, "speakAutoRead", next)
+									})
+								]
+							}),
+							jsxs("div", {
+								className: "dsh-fairy-dock-toggle",
+								children: [
+									jsx("span", { className: "dsh-fairy-dock-label", children: "主动问候" }),
+									jsx(SettingsSwitch, {
+										checked: greet,
+										label: "主动问候语音",
+										onChange: (next) => save(controller, "greetOnEnter", next)
+									})
+								]
+							}),
+							jsxs("div", {
+								className: "dsh-fairy-dock-toggle",
+								children: [
+									jsx("span", { className: "dsh-fairy-dock-label", children: "省电模式" }),
+									jsx(SettingsSwitch, {
+										checked: lowPower,
+										label: "省电模式",
+										onChange: (next) => save(controller, "powerMode", next ? "low-power" : "normal")
+									})
+								]
+							})
+						]
+					})
+				]
+			});
+		}
 		function FairyMarkEye() {
 			return jsxs("span", {
 				className: "dsh-fairy-mark-eye",
@@ -9845,6 +10036,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						try {
 							require_speak().configure({
 								enabled: value.speakEnabled === true,
+								autoRead: value.speakAutoRead !== false,
 								service: String(value.speakService ?? ""),
 								volume: Number(value.speakVolume ?? 1),
 								speed: Number(value.speakSpeed ?? 1),
@@ -9898,6 +10090,13 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					id: "dsh-fairy-visual-hero-brand",
 					order: 10
 				}, () => jsx(HeroFairyBrand, {})));
+				// 侧边栏脚的 Fairy 快捷控制（音量 / 自动朗读 / 自动打招呼 / 省电）。
+				// order 15：排在余额卡(0)和远程控制(26)之间，正好填用户圈出来的空位。
+				ctx.slots.inject("sidebar.footer.action", () => ctx.slots.register({
+					name: "sidebar.footer.action",
+					id: "dsh-fairy-dock",
+					order: 15
+				}, (props) => jsx(FairySidebarDock, { controller, wide: props?.wide !== false })));
 			}, { surface: "client" });
 		}
 		module.exports = {

@@ -54,6 +54,8 @@ export const Config = z.object({
   // 手动点读：每条回复旁有喇叭按钮，点了才把这一条念出来。
   // 朗读走本地 GPT-SoVITS HTTP 服务，经宿主同源代理转发（浏览器不能跨端口直连）。
   speakEnabled: z.boolean().default(false).volatile(),
+  // 自动朗读：回复生成完就念，不用手动点喇叭。默认开，关掉退回「只显示按钮」。
+  speakAutoRead: z.boolean().default(true).volatile(),
   speakService: z.string().default(SPEAK_DEFAULT_SERVICE).volatile(),
   speakVolume: z.number().step(0.01).min(0).max(1).default(1).volatile(),
   // 朗读语速，1 为原速。轻微加速能明显缩短长回复的等待。
@@ -62,6 +64,8 @@ export const Config = z.object({
   speakCleanMarkdown: z.boolean().default(true).volatile(),
   // 单条超过该字数就只念前 N 字，避免一屏代码被整段朗读。
   speakMaxChars: z.number().step(50).min(100).max(2000).default(600).volatile(),
+  // 自动打招呼：进入会话时 Fairy 主动念一句台词（语音包 + 主视觉文案）。
+  greetOnEnter: z.boolean().default(true).volatile(),
   // ── identity (was dsh-fairy-identity) ──
   mode: z.union(['ling', 'zhe', 'custom']).default('ling').volatile(),
   customName: z.string().default('').volatile(),
