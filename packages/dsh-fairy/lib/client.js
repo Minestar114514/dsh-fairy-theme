@@ -3420,7 +3420,8 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 				if (existing) continue;
 				if (!String(row.textContent ?? "").trim()) continue;
 				const button = makeButton(row);
-				button.style.cssText = "position:absolute;top:2px;right:2px;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;opacity:0;transition:opacity .12s ease";
+				// right 从 2px 收到 -12px：整体右移约一个汉字的宽度（14px 字号）。
+				button.style.cssText = "position:absolute;top:2px;right:-12px;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;opacity:0;transition:opacity .12s ease";
 				row.style.position = row.style.position || "relative";
 				row.appendChild(button);
 			}
