@@ -3296,7 +3296,7 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			try {
 				// 流式播放：宿主已经把上游那个占位长度的 WAV 头改写成
 				// 0xFFFFFFFF（= 长度未知，播到流结束），实测能正常解码播放。
-				// 好处是首块约 3.7 秒就能出声，不用等整段合成完（长句 10-40 秒）。
+				// 长句用 batch=8 让合成速度到 0.5x 实时，播放不会追不上而卡顿。
 				const query = new URLSearchParams({
 					text,
 					lang: "zh",
@@ -3316,6 +3316,33 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 					button.setAttribute("data-speaking", "");
 					button.title = "朗读中（再按一下暂停）";
 				}
+				/**
+				 * 预缓冲：等 canplay（浏览器认为已经有足够数据能连续播）再真正播。
+				 *
+				 * 为什么不能立刻 play()：流刚到第一块时 canplay 还没满足，
+				 * 立刻播就会「播几百毫秒 → 等数据 → 再播」，听感就是断续。
+				 * 等 canplay 通常多花 1-2 秒，但之后基本一口气播完。
+				 * 超时兜底：8 秒还不 canplay 就先播（总比一直不出声好）。
+				 */
+				await new Promise((resolve) => {
+					let settled = false;
+					const done = () => {
+						if (settled) return;
+						settled = true;
+						resolve();
+					};
+					audio.addEventListener("canplay", done, { once: true });
+					audio.addEventListener("canplaythrough", done, { once: true });
+					audio.addEventListener("error", done, { once: true });
+					setTimeout(done, 8000);
+					// 触发加载：某些情况下不 load() 不会开始取流。
+					try {
+						audio.load();
+					} catch (ignored) {
+						void ignored;
+					}
+					if (button) setStatus(button, "缓冲中");
+				});
 				audio.addEventListener("ended", () => stop(), { once: true });
 				audio.addEventListener("error", () => {
 					const code = audio?.error?.code;

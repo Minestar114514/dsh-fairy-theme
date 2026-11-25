@@ -325,6 +325,23 @@ export function apply(ctx, config = {}) {
               if (!payload.text) return sendJson(res, 400, { ok: false, error: '缺少 text' });
               const svc = resolveService(payload.service);
               if (svc.error) return sendJson(res, 400, { ok: false, error: svc.error });
+              /**
+               * batch_size 的选择直接决定「会不会卡」。
+               *
+               * 实测（13.5 秒音频，2026-11-25，各档单跑）：
+               *   batch=1：首块 3.9s，总共 17.0s → 1.26x 实时（合成比播放慢，必卡）
+               *   batch=2：首块 4.1s，总共 12.3s → 0.90x（只快 10%，长句仍会耗尽缓冲）
+               *   batch=4：首块 6.4s，总共 10.0s → 0.74x（有 26% 余量）
+               *   batch=8：首块 6.6s，总共  6.9s → 0.49x（余量最大，首块最慢）
+               *
+               * 1.x 倍率意味着合成追不上播放，播放器缓冲见底就卡一下——这正是
+               * 「流式过程中突然卡住」的原因。0.7x 以下才有稳定余量。
+               *
+               * 折中：短句用 batch=1 保首块速度（一次就出完，不存在卡顿问题）；
+               * 长句用 batch=4，兼顾首块（6.4s）与流畅（0.74x）。不用 8 是因为
+               * 首块 6.6s 太慢，而 4 的 0.74x 已经够用。
+               */
+              const isLong = String(payload.text || '').length > 60;
               const upstream = await fetch(`${svc.base}/tts`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -338,11 +355,10 @@ export function apply(ctx, config = {}) {
                   top_p: 1,
                   temperature: 1,
                   text_split_method: 'cut5',
-                  batch_size: 1,
+                  batch_size: isLong ? 4 : 1,
                   speed_factor: Number(payload.speed ?? 1) || 1,
                   media_type: 'wav',
-                  // 2 = 中等质量/较快；3 = 更低质量/更快。2 与 3 首块延迟几乎相同
-                  // （3.71s vs 3.67s），但 2 音质更好，所以取 2。
+                  // 2 = 中等质量/较快；3 更快但音质降一档，2 与 3 首块延迟几乎相同。
                   streaming_mode: 2,
                 }),
               });
