@@ -62,7 +62,11 @@ function normalizeService(raw) {
   // loopback URL — and every error echoes the offending value, because a bare
   // "不是合法 URL" next to a box that visibly holds a good URL is unfalsifiable:
   // it cannot tell you whether the setting is wrong or the plumbing is.
-  const value = String(raw ?? '').trim();
+  // schemastery hands back `{}` (not '' / null) for `z.string().default(x).volatile()`
+  // when the key is never set, and `String({})` is the truthy "[object Object]" — which
+  // used to be fed straight into `new URL()` and failed every request. Only a real
+  // non-empty string may count as configured.
+  const value = typeof raw === 'string' ? raw.trim() : '';
   if (!value) return { base: DEFAULT_SERVICE };
   let url;
   try {

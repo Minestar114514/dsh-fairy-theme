@@ -10426,7 +10426,9 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							require_speak().configure({
 								enabled: value.speakEnabled === true,
 								autoRead: value.speakAutoRead !== false,
-								service: String(value.speakService ?? ""),
+								// Empty means "let the host use its built-in default"; do NOT
+								// forward a bogus value that the host would reject as a URL.
+								service: String(value.speakService ?? "").trim(),
 								volume: Number(value.speakVolume ?? 1),
 								speed: Number(value.speakSpeed ?? 1),
 								cleanMarkdown: value.speakCleanMarkdown !== false,
