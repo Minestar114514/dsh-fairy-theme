@@ -3355,6 +3355,41 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 		}
 
 		/**
+		 * 立刻念当前最新的那条助手回复（不等稳定窗口）。
+		 *
+		 * 给「刚打开自动朗读开关」这种场景用：那个时刻页面上的消息早已静止，
+		 * MutationObserver 不会再触发，靠 maybeAutoRead 的 1.5s 稳定窗口永远
+		 * 等不到下一次变化，用户看到的就是「开了没效果」。
+		 */
+		function speakLatest() {
+			if (disposed || !state.enabled) return;
+			if (state.busy || audio) return;
+			const rows = document.querySelectorAll(MESSAGE_SELECTOR);
+			if (!rows.length) return;
+			let target = null;
+			for (let i = rows.length - 1; i >= 0; i -= 1) {
+				const row = rows[i];
+				if (row.querySelector("textarea, [contenteditable='true']")) continue;
+				if (!String(row.textContent ?? "").trim()) continue;
+				target = row;
+				break;
+			}
+			if (!target) return;
+			const text = messageText(target);
+			if (!text) return;
+			const key = text.slice(0, 240);
+			if (autoSpoken.has(key)) return;
+			autoSpoken.add(key);
+			if (autoSpoken.size > 200) {
+				const oldest = autoSpoken.values().next().value;
+				if (oldest !== void 0) autoSpoken.delete(oldest);
+			}
+			const limit = Number(state.maxChars) || 600;
+			const button = target.querySelector(`[${BTN_ATTR}]`);
+			void speakText(text.length > limit ? text.slice(0, limit) : text, button || null);
+		}
+
+		/**
 		 * 判断这一行是不是「刚刚生成完的新回复」，是就自动念。
 		 * 三条门槛，缺一不可：
 		 *   1. autoRead 开着，且没有别的音频正在播（不打断，念完当前这条）；
@@ -3490,6 +3525,12 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 				autoReadPending = "";
 				if (autoReadTimer) clearTimeout(autoReadTimer);
 				autoReadTimer = 0;
+				// 打开开关就直接念当前最新一条，不要等下一次 MutationObserver。
+				// 原来的实现只重置了去重键，然后等 1.5s 稳定窗口——那条路在
+				// 「历史消息已静止」时根本不会再被触发，表现就是「开了没反应」。
+				if (state.enabled) {
+					speakLatest();
+				}
 			}
 			if (state.enabled) startObserving();
 			scheduleScan();
@@ -8189,6 +8230,14 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			return Math.min(1, Math.max(0, Math.round(next * 100) / 100));
 		}
 		/**
+		 * 音量按钮的步长。
+		 *
+		 * audio.volume 是线性功率，而人耳感知接近对数——低音量区提 1% 的功率差
+		 * 几乎听不出来，用户会以为「按了没反应」。1% 在这个控件尺度上太细，
+		 * 改成 5%：一下就能听出差别，20 步走完全程也不会太粗。
+		 */
+		const VOL_STEP = 0.05;
+		/**
 		 * 音量按钮的「点按 1% / 长按 0.8s 后加速连发」。
 		 *
 		 * 为什么不用 onClick：onClick 在指针抬起时才触发，拿不到「按住了多久」；
@@ -8277,7 +8326,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			}, [volume, applyLocal]);
 			const step = React.useCallback((dir) => {
 				const base = localRef.current === null ? volume : localRef.current;
-				const value = clampVolume(base + dir * 0.01);
+				const value = clampVolume(base + dir * VOL_STEP);
 				if (value === base) return null;
 				applyLocal(value);
 				return value;
@@ -8301,7 +8350,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				};
 				const fire = () => {
 					if (pressRef.current !== active) return;
-					const next = clampVolume(active.value + active.dir * 0.01);
+					const next = clampVolume(active.value + active.dir * VOL_STEP);
 					if (next === active.value) {
 						finish();
 						return;

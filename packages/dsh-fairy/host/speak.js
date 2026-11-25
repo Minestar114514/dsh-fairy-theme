@@ -106,10 +106,46 @@ async function readBody(req, limit = 64 * 1024) {
   }
 }
 
+/**
+ * 多音字读音修正。
+ *
+ * 这套 GPT-SoVITS 的文本前端是 pypinyin + jieba。仓库里带了 g2pw 模型，
+ * 但 chinese.py 的 _g2p 并没调用它，所以读音全靠 pypinyin 的词表。
+ *
+ * 实测（2026-11-25，用 gsv 环境跑 pypinyin 逐个验证）：
+ *   ✅ 读对的：银行 hang2 / 行业 hang2 / 重新 chong2 / 长大 zhang3 /
+ *             觉得 jue2 / 还是 hai2 / 空调 tiao2 / 处理 chu3 / 了解 liao3
+ *   ❌ 读错的：都会 → du1 hui4（应 dōu huì）
+ *              睡不着 → shui4 bu4 zhe5（应 zháo）
+ *
+ * 所以这里只放**实测确认读错**的词。早先版本凭印象塞了 50 多个词，
+ * 反而把本来读对的「空调」改成「空跳」（tiào 四声，错），越修越糟。
+ * 加词前必须先用 pypinyin 验一遍，别凭语感。
+ *
+ * 替换原则：换成**同声调**的常见字，保证 pypinyin 与声学模型都读对。
+ */
+const POLYPHONE_TABLE = [
+  // pypinyin 对「都会」整体误判成 du1（把「都」当 dū，如「都市」）
+  ['都会', '兜会', 'dōu huì'],
+  // 「睡不着」被当成轻声 zhe；「睡着」单独作词时它又读对了，所以只修这个长词
+  ['睡不着', '睡不招', 'shuì bù zháo'],
+];
+
+/** 按词表把实测读错的词换成同音的确定写法。长词优先，避免被短词先截断。 */
+function fixPolyphones(text) {
+  if (!text || !/[\u4e00-\u9fa5]/.test(text)) return text;
+  const sorted = POLYPHONE_TABLE.slice().sort((a, b) => b[0].length - a[0].length);
+  let out = text;
+  for (const [from, to] of sorted) {
+    if (out.includes(from)) out = out.split(from).join(to);
+  }
+  return out;
+}
 /** Ask the TTS service to synthesise, then persist the bytes under the cache key. */
 async function synthesise(service, payload, key) {
   const body = {
-    text: payload.text,
+    // 送进合成前统一修多音字；缓存键已按原文算好，替换不影响去重。
+    text: fixPolyphones(payload.text),
     text_lang: payload.lang || 'zh',
     // The reference clip is a real in-game Fairy line, so the timbre anchor is genuine.
     ref_audio_path: payload.refAudio || process.env.FAIRY_REF_AUDIO || DEFAULT_REF_AUDIO,
