@@ -353,9 +353,11 @@ export function apply(ctx, config = {}) {
               res.statusCode = 200;
               res.setHeader('Content-Type', 'audio/wav');
               res.setHeader('Cache-Control', 'no-store');
-              // 长度未知（分块传输），不设 Content-Length，让浏览器边下边解。
-              const reader = upstream.body?.getReader?.();
-              if (!reader) {
+              // 不设 Content-Length（分块传输），让浏览器边下边解。
+              // 注意：这里**不能**先 getReader() 再 fromWeb(body) —— 同一个
+              // ReadableStream 被锁两次会抛 "Invalid state: ReadableStream is locked"。
+              // 只走 fromWeb 一条路，没有 body 时才整体缓冲。
+              if (!upstream.body) {
                 const buf = Buffer.from(await upstream.arrayBuffer());
                 res.setHeader('Content-Length', String(buf.length));
                 res.end(buf);
@@ -365,6 +367,12 @@ export function apply(ctx, config = {}) {
               const nodeStream = Readable.fromWeb(upstream.body);
               nodeStream.on('error', () => {
                 try { res.destroy(); } catch { /* ignore */ }
+              });
+              // 浏览器提前断开（用户暂停后关页面）时别让上游流悬着。
+              res.on('close', () => {
+                try {
+                  if (!nodeStream.destroyed) nodeStream.destroy();
+                } catch { /* ignore */ }
               });
               nodeStream.pipe(res);
               return;
