@@ -644,7 +644,14 @@ html[data-dsh-fairy-visual] div:has(> div > [data-slot="sidebar.settings"]){posi
    !important 也压不住），也不再自绘竖滑条：46px 高的轨道只有 3px 宽，
    拖动目标细到几乎抓不住；换成两个 15px 高的点击按钮，命中率高得多。 */
 .dsh-fairy-dock-vol{flex:none;width:24px;display:grid;grid-template-rows:repeat(3,15px);align-content:space-between;row-gap:0;justify-items:center;align-items:center}
-.dsh-fairy-dock-volbtn{appearance:none;display:flex;align-items:center;justify-content:center;width:24px;height:15px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1;font-weight:600;cursor:pointer;transition:background .12s,color .12s,border-color .12s}
+.dsh-fairy-dock-volbtn{appearance:none;position:relative;display:flex;align-items:center;justify-content:center;width:24px;height:15px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:0;line-height:0;cursor:pointer;transition:background .12s,color .12s,border-color .12s}
+/* “+”“−”改为自绘等粗笔画：正负号原来是两个文本字形（U+002B / U+2212），
+   同一字号下减号天然比加号细一截，字重也调不齐。改用两条 1.6px 的实心条，
+   两根笔画粗细由同一份 CSS 保证完全一致，不再受字体度量影响。 */
+.dsh-fairy-dock-volbtn::before,.dsh-fairy-dock-volbtn::after{content:"";position:absolute;left:50%;top:50%;border-radius:1px;background:currentColor}
+.dsh-fairy-dock-volbtn::before{width:9px;height:2px;transform:translate(-50%,-50%)}
+.dsh-fairy-dock-volbtn[data-glyph=plus]::after{width:2px;height:9px;transform:translate(-50%,-50%)}
+.dsh-fairy-dock-volbtn[data-glyph=minus]::after{display:none}
 .dsh-fairy-dock-volbtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary)}
 .dsh-fairy-dock-volbtn:active:not(:disabled){transform:translateY(.5px)}
 .dsh-fairy-dock-volbtn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
@@ -8143,21 +8150,21 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							jsx("button", {
 								type: "button",
 								className: "dsh-fairy-dock-volbtn",
+								"data-glyph": "plus",
 								title: "调高音量",
 								"aria-label": "调高朗读音量",
 								disabled: volume >= 1,
-								onClick: () => setVolume(volume + 0.1),
-								children: "+"
+								onClick: () => setVolume(volume + 0.1)
 							}),
 							jsx("span", { className: "dsh-fairy-dock-pct", children: `${Math.round(volume * 100)}%` }),
 							jsx("button", {
 								type: "button",
 								className: "dsh-fairy-dock-volbtn",
+								"data-glyph": "minus",
 								title: "调低音量",
 								"aria-label": "调低朗读音量",
 								disabled: volume <= 0,
-								onClick: () => setVolume(volume - 0.1),
-								children: "−"
+								onClick: () => setVolume(volume - 0.1)
 							})
 						]
 					})
