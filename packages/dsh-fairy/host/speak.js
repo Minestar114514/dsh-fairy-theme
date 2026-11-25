@@ -301,6 +301,75 @@ export function apply(ctx, config = {}) {
               return sendJson(res, 200, { ok: true, removed });
             }
 
+            if (tail === '/stream') {
+              /**
+               * 流式朗读：把上游的分块音频直接转发给浏览器，不等整段合成完。
+               *
+               * 实测（195 字，2026-11-25）：
+               *   非流式        ：10.6s 才拿到整段
+               *   streaming=2/3 ：3.7s 拿到第一块，10.8s 结束
+               * 所以首句出声时间能砍掉约 2/3。
+               *
+               * 上游返回的是**单一 RIFF 头 + 连续 PCM**（不是多个 wav 拼接），
+               * 所以浏览器拿到就能按普通 wav 边下载边解码播放。
+               * 注意：这条路径不写缓存——边播边存意义不大，而且流式内容不完整时
+               * 落盘会污染缓存。
+               */
+              /** 参数走 query（<audio> 只能发 GET，发不了 JSON body）。 */
+              const payload = {
+                text: url.searchParams.get('text') || '',
+                lang: url.searchParams.get('lang') || 'zh',
+                speed: Number(url.searchParams.get('speed') || 1) || 1,
+                service: url.searchParams.get('service') || undefined,
+              };
+              if (!payload.text) return sendJson(res, 400, { ok: false, error: '缺少 text' });
+              const svc = resolveService(payload.service);
+              if (svc.error) return sendJson(res, 400, { ok: false, error: svc.error });
+              const upstream = await fetch(`${svc.base}/tts`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  text: fixPolyphones(payload.text),
+                  text_lang: payload.lang || 'zh',
+                  ref_audio_path: payload.refAudio || process.env.FAIRY_REF_AUDIO || DEFAULT_REF_AUDIO,
+                  prompt_text: payload.promptText || process.env.FAIRY_REF_TEXT || DEFAULT_REF_TEXT,
+                  prompt_lang: payload.promptLang || payload.lang || 'zh',
+                  top_k: 15,
+                  top_p: 1,
+                  temperature: 1,
+                  text_split_method: 'cut5',
+                  batch_size: 1,
+                  speed_factor: Number(payload.speed ?? 1) || 1,
+                  media_type: 'wav',
+                  // 2 = 中等质量/较快；3 = 更低质量/更快。2 与 3 首块延迟几乎相同
+                  // （3.71s vs 3.67s），但 2 音质更好，所以取 2。
+                  streaming_mode: 2,
+                }),
+              });
+              if (!upstream.ok) {
+                const detail = await upstream.text().catch(() => '');
+                return sendJson(res, 502, { ok: false, error: `上游 ${upstream.status}${detail ? `：${detail.slice(0, 160)}` : ''}` });
+              }
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'audio/wav');
+              res.setHeader('Cache-Control', 'no-store');
+              // 长度未知（分块传输），不设 Content-Length，让浏览器边下边解。
+              const reader = upstream.body?.getReader?.();
+              if (!reader) {
+                const buf = Buffer.from(await upstream.arrayBuffer());
+                res.setHeader('Content-Length', String(buf.length));
+                res.end(buf);
+                return;
+              }
+              const { Readable } = await import('node:stream');
+              const nodeStream = Readable.fromWeb(upstream.body);
+              nodeStream.on('error', () => {
+                try { res.destroy(); } catch { /* ignore */ }
+              });
+              nodeStream.pipe(res);
+              return;
+            }
+
             return sendJson(res, 404, { ok: false, error: 'unknown-route' });
           } catch (error) {
             return sendJson(res, 500, { ok: false, error: String(error?.message ?? error).slice(0, 200) });

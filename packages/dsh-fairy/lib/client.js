@@ -3287,21 +3287,19 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			}
 			emit();
 			try {
-				const response = await fetch(`${ROUTE}/tts`, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ text, lang: "zh", speed: state.speed, service: state.service || void 0 }),
+				// 流式：3.7s 就能出声，而不是等整段合成完（长句要 10-40s）。
+				// 用 <audio> 直接指向上游的流式地址，浏览器边下边解码播放。
+				const query = new URLSearchParams({
+					text,
+					lang: "zh",
+					speed: String(state.speed || 1),
 				});
-				const payload = await response.json().catch(() => null);
-				if (!response.ok || !payload?.ok) {
-					throw new Error(payload?.error || `合成失败（HTTP ${response.status}）`);
-				}
-				const src = `${ROUTE}/audio?key=${payload.key}`;
+				if (state.service) query.set("service", state.service);
+				const src = `${ROUTE}/stream?${query.toString()}`;
 				audio = new Audio(src);
 				audio.volume = Math.min(1, Math.max(0, Number(state.volume) || 1));
 				// 播放中的活动按钮必须与音频一起绑定，暂停/继续全靠它。
 				if (button) state.active = button;
-				// 合成已结束，把「合成中」换成「朗读中」。
 				// 注意：这里**不能**移除 data-speaking —— 它是播放中「再按一下就是暂停」
 				// 的唯一判据，移掉之后按钮就变成「重新合成」，暂停/继续全失效。
 				if (button) {
@@ -3314,6 +3312,10 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 					state.lastError = "音频播放失败";
 					stop();
 				}, { once: true });
+				// 音频已经开始加载/播放，不再是「合成中」——放开 busy，
+				// 否则 maybeAutoRead 会一直以为有任务在跑而拒绝念下一条。
+				state.busy = false;
+				emit();
 				await audio.play();
 			} catch (error) {
 				state.lastError = String(error?.message ?? error).slice(0, 200);
