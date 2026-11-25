@@ -629,8 +629,11 @@ html[data-dsh-fairy-visual] div:has(> div > [data-slot="sidebar.settings"]){posi
 /* dock 本体：贴右侧、底部对齐，宽度就是让出来的那半格 */
 .dsh-fairy-dock{position:absolute;right:2px;bottom:3px;z-index:4;width:122px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:2px 1px}.dsh-fairy-dock[data-enabled=false]{opacity:.55}
 .dsh-fairy-dock-label{flex:none;font-size:10px;line-height:14px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
-/* 第一行：音量调节 = 标签 + [−] + 百分比 + [+] */
+/* 第一行：音量调节 = 标签靠左 + [−] 百分比 [+] 靠右；右缘与下方开关右缘对齐 */
 .dsh-fairy-dock-row{display:flex;align-items:center;gap:3px;min-width:0;height:16px}
+.dsh-fairy-dock-row .dsh-fairy-dock-label{margin-right:auto}
+/* 「+」靠自身右缘排版，让字形右缘和下方三个开关的右缘齐平（按钮盒本来就齐平，差的只是字形内缩） */
+.dsh-fairy-dock-row .dsh-fairy-dock-step:last-child{justify-content:flex-end}
 .dsh-fairy-dock-step{flex:none;width:15px;height:15px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--dsw-alias-border-l2);border-radius:4px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1;cursor:pointer}
 .dsh-fairy-dock-step:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .dsh-fairy-dock-step:disabled{opacity:.35;cursor:not-allowed}
@@ -638,7 +641,7 @@ html[data-dsh-fairy-visual] div:has(> div > [data-slot="sidebar.settings"]){posi
 .dsh-fairy-dock-pct{flex:none;min-width:26px;text-align:center;font-size:10px;line-height:14px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
 /* 第二行：三个开关竖排，标签紧贴开关 */
 .dsh-fairy-dock-toggles{display:flex;flex-direction:column;gap:2px}
-.dsh-fairy-dock-toggle{display:flex;align-items:center;justify-content:flex-start;gap:4px;height:15px}
+.dsh-fairy-dock-toggle{display:flex;align-items:center;justify-content:space-between;gap:4px;height:15px;width:100%}
 .dsh-fairy-dock-toggle .dsh-fairy-set-switch{width:24px;height:13px;flex:none}
 .dsh-fairy-dock-toggle .dsh-fairy-set-switch-knob{width:9px;height:9px;top:1px;left:1px}
 .dsh-fairy-dock-toggle .dsh-fairy-set-switch[data-on=true] .dsh-fairy-set-switch-knob{transform:translateX(11px)}`);
