@@ -598,6 +598,11 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
 /* 语音服务启停：状态文字占左侧，开关贴右，与其它设置行同一节奏。 */
 .dsh-fairy-tts-toggle{flex:none;display:flex;align-items:center;gap:8px;margin-left:auto}
 .dsh-fairy-tts-toggle-label{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);white-space:nowrap}
+/* 加载进度：占满整行（flex-basis:100%），和状态文字分两行不抢宽度。 */
+.dsh-fairy-tts-progress{flex:1 1 100%;display:flex;align-items:center;gap:10px;margin-top:6px}
+.dsh-fairy-tts-progress-track{flex:1 1 auto;height:4px;border-radius:999px;background:var(--dsw-alias-border-l2);overflow:hidden}
+.dsh-fairy-tts-progress-bar{height:100%;border-radius:999px;background:var(--dsw-alias-brand-primary);transition:width .35s ease}
+.dsh-fairy-tts-progress-label{flex:none;min-width:74px;text-align:right;font-size:11px;line-height:16px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary)}
 /* 朗读按钮：常显，不用鼠标悬停才出现（以前的 hover 设计让人以为根本没有按钮）。
    正在合成/播放时高亮，并在右侧显示状态文字。 */
 .dsh-fairy-speak-btn{opacity:.55!important}
@@ -9582,6 +9587,10 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			else if (phase === "stopped") text = "语音服务未启动";
 			else if (phase === "unknown") text = "正在读取状态…";
 			if (tts.snap.detail && phase !== "error" && tts.snap.detail !== text && phase === "starting") text = tts.snap.detail;
+			// 进度条只在「正在加载」和「就绪但还没预热完」时显示；稳定后隐藏。
+			const loading = phase === "starting" || (phase === "running" && tts.snap.ready && tts.snap.warmed !== true);
+			const percent = Math.max(0, Math.min(100, Math.round(Number(tts.snap.progress?.percent ?? (phase === "starting" ? 5 : 60)))));
+			const label = String(tts.snap.progress?.label ?? "");
 			return jsxs("div", {
 				className: "dsh-fairy-voice",
 				children: [
@@ -9604,6 +9613,29 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 									if (pending) return;
 									if (next) tts.start(); else tts.stop();
 								}
+							})
+						]
+					}),
+					// 加载进度条：只在真正加载/预热时出现，就绪后整条消失，
+					// 不给已完成的页面留一条多余的横线。
+					loading && jsxs("div", {
+						className: "dsh-fairy-tts-progress",
+						children: [
+							jsx("div", {
+								className: "dsh-fairy-tts-progress-track",
+								role: "progressbar",
+								"aria-valuenow": percent,
+								"aria-valuemin": 0,
+								"aria-valuemax": 100,
+								"aria-label": "语音服务加载进度",
+								children: jsx("div", {
+									className: "dsh-fairy-tts-progress-bar",
+									style: { width: `${percent}%` }
+								})
+							}),
+							jsx("span", {
+								className: "dsh-fairy-tts-progress-label",
+								children: `${percent}%${label ? ` · ${label}` : ""}`
 							})
 						]
 					})

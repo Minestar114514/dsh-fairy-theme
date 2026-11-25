@@ -29,7 +29,7 @@
  */
 import { execFile, spawn } from 'node:child_process';
 import { openSync, closeSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, stat, open } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const ROUTE = '/dsh-fairy-tts';
@@ -102,6 +102,8 @@ export function createTtsService(config = {}) {
   const port = Number(config.port) > 0 ? Number(config.port) : 9880;
   const logDir = toPath(config.logDir, 'F:\\FairyVoice\\_logs');
   const logFile = join(logDir, 'tts.host.log');
+  // start_tts.py 把 api_v2.py 的输出重定向到这里；解析它就能看到模型加载到哪一步。
+  const childLog = join(logDir, 'tts.child.log');
   const base = `http://127.0.0.1:${port}`;
 
   const state = {
@@ -179,6 +181,66 @@ export function createTtsService(config = {}) {
       }
     };
     warmTimer = setTimeout(attempt, 500);
+  }
+
+  /**
+   * 从子进程日志里估算加载进度。
+   *
+   * api_v2.py 启动时会打一堆 tqdm 条和阶段标题，直接给用户看太乱；这里把它们
+   * 归成「第几步 / 大概百分之几」，让设置页能显示「模型加载中 60%」而不是干等。
+   *
+   * 为什么用日志而不是问服务：加载期间它还没监听端口，问不到任何东西。
+   * 读不到日志就返回 null，UI 退回原来的「模型加载中」文案，不编数字。
+   */
+  async function readProgress() {
+    let text;
+    try {
+      const info = await stat(childLog);
+      if (!info.size) return null;
+      // 只读尾部 32KB：日志会被 tqdm 反复刷新，前面几万行没用。
+      const start = Math.max(0, info.size - 32768);
+      const handle = await open(childLog, 'r');
+      try {
+        const buf = Buffer.alloc(info.size - start);
+        await handle.read(buf, 0, buf.length, start);
+        text = buf.toString('utf8');
+      } finally {
+        await handle.close();
+      }
+    } catch {
+      return null;
+    }
+    // 阶段标记（按出现顺序推进）。命中越靠后，进度越高。
+    const stages = [
+      ['加载 GPT', 10],
+      ['加载 SoVITS', 20],
+      ['Loading', 20],
+      ['TextBert', 35],
+      ['预测语义', 55],
+      ['合成音频', 75],
+      ['Uvicorn running', 95],
+      ['running on', 95],
+    ];
+    let percent = 5;
+    let label = '启动中';
+    for (const [needle, pct] of stages) {
+      if (text.includes(needle) && pct >= percent) {
+        percent = pct;
+        label = needle === 'Uvicorn running' || needle === 'running on'
+          ? '服务已启动'
+          : `加载中（${needle}）`;
+      }
+    }
+    // tqdm 的百分比条：形如 " 42%|████▏ "，取所有出现过的最大值。
+    const matches = [...text.matchAll(/(\d{1,3})%\|/g)];
+    if (matches.length) {
+      const maxPct = Math.min(99, Math.max(...matches.map((m) => Number(m[1]))));
+      // 把 tqdm 的 0-100 压到当前阶段的区间里，避免「第一步 100%」就显示 100%。
+      const floor = percent;
+      const scaled = Math.min(95, floor + Math.round((maxPct / 100) * 15));
+      if (scaled > percent) percent = scaled;
+    }
+    return { percent: Math.min(99, percent), label };
   }
 
   function clearPoll() {
@@ -341,6 +403,9 @@ export function createTtsService(config = {}) {
     } else if (state.phase === 'running' && !state.ready) {
       state.ready = await probeReady(900);
     }
+    // 加载进度只在「启动中 / 启动了但还没预热完」时读；稳定运行时不碰磁盘。
+    const loading = state.phase === 'starting' || (state.phase === 'running' && !state.warmed);
+    const progress = loading ? await readProgress() : null;
     return {
       ok: true,
       phase: state.phase,
@@ -348,6 +413,7 @@ export function createTtsService(config = {}) {
       ready: state.ready,
       // 就绪 ≠ 可秒出。warmed 之前第一条合成还要等模型进显存（实测约 60 秒）。
       warmed: state.warmed,
+      progress,
       detail: state.detail,
       log: logFile,
       port,
