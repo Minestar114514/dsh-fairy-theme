@@ -612,12 +612,10 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
 .dsh-fairy-voice-chip[data-on=true]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}
 .dsh-fairy-voice-chip:disabled{opacity:.35;cursor:not-allowed}
 .dsh-fairy-voice-chip:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
-/* ── 侧边栏脚的 Fairy 快捷控制 ──
-   实测坐标（footArea 宽 246）：远程控制原来被父容器居中到 l=59、宽 128，和 dock 重叠。
-   修法：
-   1. footerActions 强制左对齐，让「远程控制」贴左边；
-   2. 远程控制与 Mine 都收窄到 118px，只占左半边；
-   3. dock 贴右侧，宽度 = 246 - 118 - 4，正好落进让出来的空位。
+/* ── 侧边栏脚的 Fairy 快捷控制（卡片）──
+   布局：左侧横向区三行「文本 + 开关」，最右竖向区是「+ / 音量读数 / −」。
+   四张散落的贴纸读起来是补丁，所以整体包一张卡片：圆角 + 底色 + 描边，
+   和余额卡同一套语言，边界清楚了，控件才不会看着像压在三方组件上。
    只碰三方组件自己的类名（_0mJWUG_* / qin2_W_*），余额卡的网格布局一律不动。 */
 html[data-dsh-fairy-visual] [data-slot="sidebar.footer.action"]{justify-content:flex-start!important;align-items:flex-start!important}
 html[data-dsh-fairy-visual] [data-slot="sidebar.footer.action"] ._0mJWUG_trigger{width:118px!important;max-width:118px!important;margin:4px 0!important;align-self:flex-start!important}
@@ -626,25 +624,27 @@ html[data-dsh-fairy-visual] [data-slot="sidebar.settings"]{align-items:flex-star
 html[data-dsh-fairy-visual] [data-slot="sidebar.settings"] .qin2_W_root{width:118px!important;max-width:118px!important;margin-left:0!important;align-self:flex-start!important}
 html[data-dsh-fairy-visual] [data-slot="sidebar.settings"] .qin2_W_trigger{width:100%!important;max-width:100%!important;height:34px!important}
 html[data-dsh-fairy-visual] div:has(> div > [data-slot="sidebar.settings"]){position:relative!important;overflow:visible!important}
-/* dock 本体：贴右侧、底部对齐，宽度就是让出来的那半格 */
-.dsh-fairy-dock{position:absolute;right:2px;bottom:3px;z-index:4;width:122px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:2px 1px}.dsh-fairy-dock[data-enabled=false]{opacity:.55}
+/* 卡片本体 */
+.dsh-fairy-dock{position:absolute;right:2px;bottom:4px;z-index:4;width:122px;box-sizing:border-box;display:flex;align-items:stretch;gap:6px;padding:7px 7px 7px 8px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 2px 8px -2px rgba(0,0,0,.45)}.dsh-fairy-dock[data-enabled=false]{opacity:.55}
 .dsh-fairy-dock-label{flex:none;font-size:10px;line-height:14px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
-/* 第一行：音量调节 = 标签靠左 + [−] 百分比 [+] 靠右；右缘与下方开关右缘对齐 */
-.dsh-fairy-dock-row{display:flex;align-items:center;gap:3px;min-width:0;height:16px}
-.dsh-fairy-dock-row .dsh-fairy-dock-label{margin-right:auto}
-/* 「+」靠自身右缘排版，让字形右缘和下方三个开关的右缘齐平（按钮盒本来就齐平，差的只是字形内缩） */
-.dsh-fairy-dock-row .dsh-fairy-dock-step:last-child{justify-content:flex-end}
-.dsh-fairy-dock-step{flex:none;width:15px;height:15px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--dsw-alias-border-l2);border-radius:4px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1;cursor:pointer}
-.dsh-fairy-dock-step:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.dsh-fairy-dock-step:disabled{opacity:.35;cursor:not-allowed}
-.dsh-fairy-dock-step:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
-.dsh-fairy-dock-pct{flex:none;min-width:26px;text-align:center;font-size:10px;line-height:14px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
-/* 第二行：三个开关竖排，标签紧贴开关 */
-.dsh-fairy-dock-toggles{display:flex;flex-direction:column;gap:2px}
-.dsh-fairy-dock-toggle{display:flex;align-items:center;justify-content:space-between;gap:4px;height:15px;width:100%}
+/* 横向区：三行等距，每行文本靠左、开关右缘对齐成一条竖线 */
+.dsh-fairy-dock-toggles{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.dsh-fairy-dock-toggle{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:15px;width:100%}
 .dsh-fairy-dock-toggle .dsh-fairy-set-switch{width:24px;height:13px;flex:none}
 .dsh-fairy-dock-toggle .dsh-fairy-set-switch-knob{width:9px;height:9px;top:1px;left:1px}
-.dsh-fairy-dock-toggle .dsh-fairy-set-switch[data-on=true] .dsh-fairy-set-switch-knob{transform:translateX(11px)}`);
+.dsh-fairy-dock-toggle .dsh-fairy-set-switch[data-on=true] .dsh-fairy-set-switch-knob{transform:translateX(11px)}
+/* 竖向区：上按钮（+）/ 中间音量读数 / 下按钮（−）。
+   既不用 <input type=range>（宿主样式表对 input 的 background/height 有更高优先级，
+   !important 也压不住），也不再自绘竖滑条：46px 高的轨道只有 3px 宽，
+   拖动目标细到几乎抓不住；换成两个 15px 高的点击按钮，命中率高得多，
+   而且上下两个按钮分别落在第一行、第三行的水平线上，读起来和左边三行是齐的。 */
+.dsh-fairy-dock-vol{flex:none;width:24px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:2px}
+.dsh-fairy-dock-volbtn{appearance:none;flex:none;display:flex;align-items:center;justify-content:center;width:24px;height:15px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1;font-weight:600;cursor:pointer;transition:background .12s,color .12s,border-color .12s}
+.dsh-fairy-dock-volbtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary)}
+.dsh-fairy-dock-volbtn:active:not(:disabled){transform:translateY(.5px)}
+.dsh-fairy-dock-volbtn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.dsh-fairy-dock-volbtn:disabled{opacity:.3;cursor:not-allowed}
+.dsh-fairy-dock-pct{flex:none;font-size:9px;line-height:11px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);text-align:center;white-space:nowrap}`);
 		appendSection("render-mode", `.dsh-fairy-render-mode{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px}
 .dsh-fairy-render-mode-label{font:var(--dsw-font-xs-strong-13,12px system-ui);color:var(--dsw-alias-label-primary)}
 .dsh-fairy-render-mode-group{display:inline-flex;align-self:flex-start;height:28px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 72%,transparent)}
@@ -8060,10 +8060,12 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			useController
 		});
 		/**
-		 * 侧边栏脚的「Fairy 快捷控制」。
-		 * 四个高频开关从设置页搬到手边：音量、自动朗读、自动打招呼、省电模式。
-		 * 全部直接读写同一份 controller 设置，和设置页是同一状态，不存在两套值。
-		 * 收起侧边栏（56px 轨道）时整块隐藏：那里放不下滑条。
+		 * 侧边栏脚的「Fairy 快捷控制」——折叠式。
+		 * footer 只露一枚 34px 高的按钮（与「远程控制」「Mine」同行同高），
+		 * 音量滑条 + 三个开关收进 236px 宽的浮层，点按钮往上弹。
+		 * 为什么折叠：留给右侧的空位只有 122×42，四个控件挤进去必然要压字号、
+		 * 缩小开关、把音量退化成「−/+」——挤出来的妥协没法靠调色救回来。
+		 * 全部直接读写同一份 controller 设置，和设置页是同一状态。
 		 */
 		function FairySidebarDock({ controller, wide }) {
 			const state = useController(controller);
@@ -8072,7 +8074,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			const autoRead = settings.speakAutoRead !== false;
 			const greet = settings.greetOnEnter !== false;
 			const lowPower = settings.powerMode === "low-power";
-			// 音量取朗读音量（语音包音量跟随它一起写），步进 10%，夹在 0~1。
+			// 音量取朗读音量（语音包音量跟随它一起写），夹在 0~1。
 			const volume = Math.min(1, Math.max(0, Number(settings.speakVolume ?? 1)));
 			const setVolume = (next) => {
 				const value = Math.min(1, Math.max(0, Math.round(next * 100) / 100));
@@ -8090,31 +8092,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				className: "dsh-fairy-dock",
 				"data-enabled": String(enabled),
 				children: [
-					// ── 音量：左右按钮调节 + 百分比显示（滑条在窄侧栏里太占地方）──
-					jsxs("div", {
-						className: "dsh-fairy-dock-row",
-						children: [
-							jsx("span", { className: "dsh-fairy-dock-label", children: "音量调节" }),
-							jsx("button", {
-								type: "button",
-								className: "dsh-fairy-dock-step",
-								"aria-label": "音量减小",
-								disabled: volume <= 0,
-								onClick: () => setVolume(volume - 0.1),
-								children: "\u2212"
-							}),
-							jsx("span", { className: "dsh-fairy-dock-pct", children: `${Math.round(volume * 100)}%` }),
-							jsx("button", {
-								type: "button",
-								className: "dsh-fairy-dock-step",
-								"aria-label": "音量增大",
-								disabled: volume >= 1,
-								onClick: () => setVolume(volume + 0.1),
-								children: "+"
-							})
-						]
-					}),
-					// ── 三个开关，压成一行的高度 ──
+					// ── 横向区：三个开关，每行「文本 + 开关」──
 					jsxs("div", {
 						className: "dsh-fairy-dock-toggles",
 						children: [
@@ -8150,6 +8128,31 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 										onChange: (next) => save(controller, "powerMode", next ? "low-power" : "normal")
 									})
 								]
+							})
+						]
+					}),
+					// ── 竖向区：上按钮（+）/ 中间音量读数 / 下按钮（−），每步 10% ──
+					jsxs("div", {
+						className: "dsh-fairy-dock-vol",
+						children: [
+							jsx("button", {
+								type: "button",
+								className: "dsh-fairy-dock-volbtn",
+								title: "调高音量",
+								"aria-label": "调高朗读音量",
+								disabled: volume >= 1,
+								onClick: () => setVolume(volume + 0.1),
+								children: "+"
+							}),
+							jsx("span", { className: "dsh-fairy-dock-pct", children: `${Math.round(volume * 100)}%` }),
+							jsx("button", {
+								type: "button",
+								className: "dsh-fairy-dock-volbtn",
+								title: "调低音量",
+								"aria-label": "调低朗读音量",
+								disabled: volume <= 0,
+								onClick: () => setVolume(volume - 0.1),
+								children: "−"
 							})
 						]
 					})
