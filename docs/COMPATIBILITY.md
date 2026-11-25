@@ -9,7 +9,7 @@
 | `shell.overlay` | `dsh-fairy-visual-stage` | HDD 舞台、mascot、背景、滚动条、hero/brand/power hosts |
 | `conversation.session.header.utilities` | `dsh-fairy-session-metrics` | 会话统计；order 80 |
 | 同上 | `dsh-fairy-visual-toggle` | HDD 与明暗切换；order 90 |
-| `settings.section` | `dsh-fairy-visual` | HDD 视觉与 Fairy 身份；order 45 |
+| `settings.section` | `dsh-fairy-visual` | HDD 视觉；order 45 |
 | `conversation.hero.brand.mark` | `dsh-fairy-visual-hero-brand` | 新会话 Fairy 眼睛与字标 |
 | `sidebar.footer.action` | `balance-meter` | 余额 / 电量 / 电费 / 时段 |
 

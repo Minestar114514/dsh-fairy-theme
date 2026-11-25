@@ -24,7 +24,6 @@ plugin_manager({ action: "install_bundle", target: "<tarball 的绝对路径>" }
 | `packages/dsh-fairy-visual/` | 内部构建输入 A：视觉客户端生成物；不是发布包 |
 | `packages/dsh-balance-meter/` | 内部构建输入 B：余额卡与契约测试 |
 | `packages/dsh-model-balance/` | 内部构建输入 C：渠道余额采集 |
-| `packages/dsh-fairy-identity/` | 历史参考源；字段已经并入 `fairy` 设置命名空间 |
 | `vendor/` | 干净克隆所需的 pristine 客户端与诊断输入，不再依赖 suite 外目录 |
 | `build/compat-client.mjs` | 运行时适配、hero 品牌、主题/低功耗补齐、共享设置订阅、可取消会话观察器 |
 | `build/patch-balance.mjs` | 电量 / 电费 / 时段定制 |

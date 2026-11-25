@@ -1,6 +1,6 @@
 # dsh-fairy
 
-一个面向 DeepSeek Harness（DSH）的完整 Fairy 单包主题。安装一个 Bundle，即可获得 HDD 界面、Fairy 眼睛与新会话品牌、身份设置、侧栏余额卡，以及可选的渠道余额采集。
+一个面向 DeepSeek Harness（DSH）的完整 Fairy 单包主题。安装一个 Bundle，即可获得 HDD 界面、Fairy 眼睛与新会话品牌、侧栏余额卡，以及可选的渠道余额采集。
 
 ## 包含的界面与开关
 
@@ -14,7 +14,7 @@
 - 中心会话区带静态 ZZ 水印和真正的 6px 网点；输入框使用灰色厚框、静态黄绿焦点环与绿色发送盘，保留全部输入功能和控件。
 - 眼睛显示与动画保持原样；右下角其他插件人物不做改色或接管。
 - 顶栏 HDD 开关、明暗切换、会话统计。
-- 设置页：HDD 开关、日间模式、mascot 显示、低功耗、身份（铃 / 哲 / 自定义）与家庭成员字段。
+- 设置页：HDD 开关、日间模式、mascot 显示、低功耗。
 - 新会话页 20 句台词全部取官方 TextMap 的 Fairy 专属命名空间（`HollowFairy_*`、`Tips_100xxx`），可在游戏文本库中按 key 反查。
 - Fairy 语音包：填一个绝对目录路径即可让台词出声。优先读目录内 `voicepack.json`，没有则按 `01.mp3…20.mp3` 序号命名自动匹配；支持 mp3/wav/ogg/m4a/flac/aac/opus/webm。可设音量、可只保留试听、可逐句试听。
 - mascot 缩放 `0.55–1`、速度 `0.7 / 1 / 1.5`、输入坞高度 `132–420` 通过现有控制项持久化。
@@ -45,8 +45,8 @@
 
    若当前版本提供图形化“安装 Bundle / 从磁盘安装”，也可直接选择该 tarball。
 3. 确认 `dsh-fairy` 已启用，完全退出并重启 DSH Desktop。仅 Ctrl+R 可以更新客户端，但宿主与清单更新需要重启。
-4. 重启后检查：新会话应出现 Fairy 眼睛与字标；顶栏有 HDD/明暗控制；设置中有“HDD 视觉与 Fairy 身份”；侧栏有余额卡。没有 `channel-pack` 时，仅渠道额度为空。
-5. 不要同时安装 `dsh-fairy-visual`、`dsh-fairy-identity`、`dsh-balance-meter` 或 `dsh-model-balance`；完整单包已经包含它们。
+4. 重启后检查：新会话应出现 Fairy 眼睛与字标；顶栏有 HDD/明暗控制；设置中有“HDD 视觉”；侧栏有余额卡。没有 `channel-pack` 时，仅渠道额度为空。
+5. 不要同时安装 `dsh-fairy-visual`、`dsh-balance-meter` 或 `dsh-model-balance`；完整单包已经包含它们。
 
 无需运行 `pnpm install`，无需任何运行时 npm 依赖，也不要手工编辑 profile 的 `package.json` 或 `cordis.patch.yml`。
 

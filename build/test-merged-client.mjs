@@ -94,7 +94,6 @@ const ctx = {
               value: {
                 enabled: true, theme: 'dark', mascotVisible: false, powerMode: 'low-power',
                 mascotScale: 1, mascotAnimationSpeed: 1, composerDockHeight: 132,
-                mode: 'ling', customName: '', secondAssistant: '', household: [],
               },
             }],
           },
@@ -152,7 +151,7 @@ ctx.remote.settings.update = () => new Promise((resolve) => {
     ok: true,
     value: {
       ns: 'fairy', revision: 8,
-      value: { enabled: false, theme: 'dark', mascotVisible: false, powerMode: 'low-power', mascotScale: 1, mascotAnimationSpeed: 1, composerDockHeight: 132, mode: 'ling', customName: '', secondAssistant: '', household: [] },
+      value: { enabled: false, theme: 'dark', mascotVisible: false, powerMode: 'low-power', mascotScale: 1, mascotAnimationSpeed: 1, composerDockHeight: 132 },
     },
   });
 });

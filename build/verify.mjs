@@ -31,10 +31,10 @@ const results = [];
 const add = (name, status, detail = '') => results.push({ name, status, detail });
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
-// The shipped package is ONE bundle; the four older packages are kept as sources and
+// The shipped package is ONE bundle; the older packages are kept as sources and
 // as the previous (still installable) layout.
 const PRIMARY = ['dsh-fairy'];
-const LEGACY = ['dsh-fairy-visual', 'dsh-fairy-identity', 'dsh-balance-meter', 'dsh-model-balance'];
+const LEGACY = ['dsh-fairy-visual', 'dsh-balance-meter', 'dsh-model-balance'];
 
 const BUILD_STEPS = [
   ['compat-client.mjs', 'rebuild fairy-visual client (compat layer)'],

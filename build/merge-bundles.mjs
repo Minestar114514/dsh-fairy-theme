@@ -1,4 +1,4 @@
-﻿// Merge the three Fairy client bundles into ONE client module for the single
+// Merge the three Fairy client bundles into ONE client module for the single
 // `dsh-fairy` package.
 //
 // Why: DSH derives client modules per *package* (`dsh.client` + `exports["./client"]`),
@@ -16,7 +16,7 @@
 //     breaks after a DSH update degrades alone instead of taking the theme down,
 //   * unions the `inject` service lists.
 //
-// The two settings namespaces are folded into the single namespace `fairy`
+// The visual settings namespace is folded onto the single namespace `fairy`
 // (the row id), which is what the package's Config schema declares.
 //
 // Usage:  node build/merge-bundles.mjs
@@ -40,7 +40,6 @@ const PARTS = [
     rewrite: [
       // Both settings namespaces collapse onto the single row namespace.
       [/(SETTINGS_NAMESPACE = )"fairy-visual";/g, `$1"${MERGED_NAMESPACE}";`],
-      [/(IDENTITY_SETTINGS_NAMESPACE = )"fairy-identity";/g, `$1"${MERGED_NAMESPACE}";`],
     ],
   },
   { label: 'balance-meter', file: join(pkg, 'dsh-balance-meter', 'lib', 'client.js'), rewrite: [] },

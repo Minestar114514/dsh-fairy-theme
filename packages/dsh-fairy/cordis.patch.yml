@@ -1,12 +1,11 @@
 # dsh-fairy bundle layer — ONE loader row for the whole Fairy suite.
 #
-# The row id is the settings namespace: `fairy`. The client half folds the old
-# `fairy-visual` / `fairy-identity` namespaces into this one document, so the
-# visual fields and the identity fields share one Config schema (below).
+# The row id is the settings namespace: `fairy`. The client half is one module
+# under this single document, so the visual fields share one Config schema (below).
 #
 # Public defaults mirror the effective desktop state at packaging time (2026-11-19):
 # dark Fairy UI, hidden sidebar mascot and normal power mode. Every value can be
-# changed from Settings -> "HDD 视觉与 Fairy 身份" without editing this file.
+# changed from Settings -> "HDD 视觉" without editing this file.
 - insert:
     - id: fairy
       name: 'dsh-fairy'
@@ -24,7 +23,3 @@
         transitionSpeed: normal
         selectionLock: true
         composerDockHeight: 132
-        mode: ling
-        customName: ''
-        secondAssistant: ''
-        household: []

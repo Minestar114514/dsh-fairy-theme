@@ -6828,7 +6828,6 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		const { jsx, jsxs } = require("react/jsx-runtime");
 		const { createFairyDiagnostics } = require_client_diagnostics();
 		const { SETTINGS_NAMESPACE, STYLE_ID, MODE_ATTR, POWER_MODE_ATTR, THEME_ATTR, POWER_TOGGLE_WIDTH, POWER_TOGGLE_HEIGHT, DEFAULT } = (init_constants(), __toCommonJS(constants_exports));
-		const IDENTITY_SETTINGS_NAMESPACE = "fairy-identity";
 		const { deriveSessionActivity, syncDocumentMode } = (init_utils(), __toCommonJS(utils_exports));
 		const { injectStyles } = (init_style(), __toCommonJS(style_exports));
 		const { mountComposerDock } = require_composer_dock();
@@ -7744,16 +7743,8 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				}) : null]
 			});
 		}
-		function Settings({ controller, identitySettings }) {
+		function Settings({ controller }) {
 			const state = useController(controller);
-			const readIdentity = () => identitySettings.getSnapshot()?.value || {};
-			const [identityValue, setIdentityValue] = React.useState(readIdentity);
-			React.useEffect(() => {
-				const refresh = () => setIdentityValue(readIdentity());
-				refresh();
-				return identitySettings.subscribe(refresh);
-			}, [identitySettings]);
-			const mode = identityValue.mode || "ling";
 			return jsxs("div", {
 				style: {
 					display: "grid",
@@ -7780,41 +7771,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						type: "checkbox",
 						checked: state.settings.powerMode === "low-power",
 						onChange: (event) => save(controller, "powerMode", event.target.checked ? "low-power" : "normal")
-					}), " 低功耗模式"] }),
-					jsx("hr", {}),
-					jsx("label", { children: ["Fairy 当前将我识别为：", jsx("select", {
-						value: mode,
-						onChange: (event) => save(identitySettings, "mode", event.target.value),
-						children: [
-							jsx("option", {
-								value: "ling",
-								children: "铃"
-							}),
-							jsx("option", {
-								value: "zhe",
-								children: "哲"
-							}),
-							jsx("option", {
-								value: "custom",
-								children: "自定义"
-							})
-						]
-					})] }),
-					mode === "custom" ? jsx("label", { children: ["自定义称呼：", jsx("input", {
-						value: identityValue.customName || "",
-						maxLength: 40,
-						onChange: (event) => save(identitySettings, "customName", event.target.value)
-					})] }) : null,
-					mode === "custom" ? jsx("label", { children: ["第二助手（可选）：", jsx("input", {
-						value: identityValue.secondAssistant || "",
-						maxLength: 40,
-						onChange: (event) => save(identitySettings, "secondAssistant", event.target.value)
-					})] }) : null,
-					mode === "custom" ? jsx("label", { children: ["家庭成员（可选，逗号分隔）：", jsx("input", {
-						value: Array.isArray(identityValue.household) ? identityValue.household.join("、") : "",
-						maxLength: 240,
-						onChange: (event) => save(identitySettings, "household", event.target.value.split(/[、,，]/).map((value) => value.trim()).filter(Boolean).slice(0, 12))
-					})] }) : null
+					}), " 低功耗模式"] })
 				]
 			});
 		}
@@ -8186,7 +8143,6 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		function apply(ctx) {
 			return diagnostics.guard("apply", () => {
 				const settings = createFairySettingsScope(ctx, SETTINGS_NAMESPACE);
-				const identitySettings = SETTINGS_NAMESPACE === IDENTITY_SETTINGS_NAMESPACE ? settings : createFairySettingsScope(ctx, IDENTITY_SETTINGS_NAMESPACE);
 				syncDocumentMode(settings.getSnapshot());
 				injectStyles();
 				const selectionGuard = createSelectionGuard({ selector: [
@@ -8218,11 +8174,8 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					name: "settings.section",
 					id: "dsh-fairy-visual",
 					order: 45,
-					label: () => "HDD 视觉与 Fairy 身份"
-				}, () => jsx(Settings, {
-					controller,
-					identitySettings
-				})));
+					label: () => "HDD 视觉"
+				}, () => jsx(Settings, { controller })));
 				ctx.slots.inject("conversation.hero.brand.mark", () => ctx.slots.register({
 					name: "conversation.hero.brand.mark",
 					id: "dsh-fairy-visual-hero-brand",

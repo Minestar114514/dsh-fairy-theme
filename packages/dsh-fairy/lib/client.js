@@ -8006,7 +8006,6 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		const { jsx, jsxs } = require("react/jsx-runtime");
 		const { createFairyDiagnostics } = require_client_diagnostics();
 		const { SETTINGS_NAMESPACE, STYLE_ID, MODE_ATTR, POWER_MODE_ATTR, THEME_ATTR, POWER_TOGGLE_WIDTH, POWER_TOGGLE_HEIGHT, DEFAULT } = (init_constants(), __toCommonJS(constants_exports));
-		const IDENTITY_SETTINGS_NAMESPACE = "fairy";
 		const { deriveSessionActivity, syncDocumentMode } = (init_utils(), __toCommonJS(utils_exports));
 		const { injectStyles, reshuffleEousAction, injectRunningEousStyles } = (init_style(), __toCommonJS(style_exports));
 		const { mountComposerDock } = require_composer_dock();
@@ -9759,16 +9758,8 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				]
 			});
 		}
-		function Settings({ controller, identitySettings }) {
+		function Settings({ controller }) {
 			const state = useController(controller);
-			const readIdentity = () => identitySettings.getSnapshot()?.value || {};
-			const [identityValue, setIdentityValue] = React.useState(readIdentity);
-			React.useEffect(() => {
-				const refresh = () => setIdentityValue(readIdentity());
-				refresh();
-				return identitySettings.subscribe(refresh);
-			}, [identitySettings]);
-			const mode = identityValue.mode || "ling";
 			const settings = state.settings;
 			const enabled = Boolean(settings.enabled);
 			const heroPhase = state.heroPhase === true;
@@ -10140,64 +10131,6 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 									active: enabled && settings.speakEnabled === true
 								})
 							})
-						]
-					}),
-					// ── 身份 ──────────────────────────────────────────────
-					jsxs(SettingsSection, {
-						title: "Fairy 身份",
-						hint: "Fairy 如何称呼你。选择「自定义」后可以填写称呼与同行者。",
-						children: [
-							jsx(SettingsRow, {
-								label: "Fairy 对我的称呼",
-								children: jsx(SettingsSegmented, {
-									value: mode,
-									label: "Fairy 对我的称呼",
-									options: [["ling", "铃"], ["zhe", "哲"], ["custom", "自定义"]],
-									onChange: (next) => save(identitySettings, "mode", next)
-								})
-							}),
-							mode === "custom" ? jsx(SettingsRow, {
-								label: "自定义称呼",
-								hint: "留空则使用默认称呼。",
-								wide: true,
-								children: jsx("input", {
-									type: "text",
-									className: "dsh-fairy-set-input",
-									"aria-label": "自定义称呼",
-									value: identityValue.customName || "",
-									maxLength: 40,
-									placeholder: "例如：管理员",
-									onChange: (event) => save(identitySettings, "customName", event.target.value)
-								})
-							}) : null,
-							mode === "custom" ? jsx(SettingsRow, {
-								label: "第二助手",
-								hint: "可选。会与主称呼一同出现在 Fairy 的台词里。",
-								wide: true,
-								children: jsx("input", {
-									type: "text",
-									className: "dsh-fairy-set-input",
-									"aria-label": "第二助手",
-									value: identityValue.secondAssistant || "",
-									maxLength: 40,
-									placeholder: "可选",
-									onChange: (event) => save(identitySettings, "secondAssistant", event.target.value)
-								})
-							}) : null,
-							mode === "custom" ? jsx(SettingsRow, {
-								label: "家庭成员",
-								hint: "可选。用逗号或顿号分隔，最多 12 个。",
-								wide: true,
-								children: jsx("input", {
-									type: "text",
-									className: "dsh-fairy-set-input",
-									"aria-label": "家庭成员",
-									value: Array.isArray(identityValue.household) ? identityValue.household.join("、") : "",
-									maxLength: 240,
-									placeholder: "例如：铃、哲",
-									onChange: (event) => save(identitySettings, "household", event.target.value.split(/[、,，]/).map((value) => value.trim()).filter(Boolean).slice(0, 12))
-								})
-							}) : null
 						]
 					})
 				]
@@ -10642,7 +10575,6 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		function apply(ctx) {
 			return diagnostics.guard("apply", () => {
 				const settings = createFairySettingsScope(ctx, SETTINGS_NAMESPACE);
-				const identitySettings = SETTINGS_NAMESPACE === IDENTITY_SETTINGS_NAMESPACE ? settings : createFairySettingsScope(ctx, IDENTITY_SETTINGS_NAMESPACE);
 				syncDocumentMode(settings.getSnapshot());
 				// 语音包：把设置里的开关/音量/目录同步给 voice-pack 模块。
 				// 只有「目录」变化才会重新读清单，避免每次渲染都打一次 loopback。
@@ -10719,11 +10651,8 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					name: "settings.section",
 					id: "dsh-fairy-visual",
 					order: 45,
-					label: () => "HDD 视觉与 Fairy 身份"
-				}, () => jsx(Settings, {
-					controller,
-					identitySettings
-				})));
+					label: () => "HDD 视觉"
+				}, () => jsx(Settings, { controller })));
 				ctx.slots.inject("conversation.hero.brand.mark", () => ctx.slots.register({
 					name: "conversation.hero.brand.mark",
 					id: "dsh-fairy-visual-hero-brand",

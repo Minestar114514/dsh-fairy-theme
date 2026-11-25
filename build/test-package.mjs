@@ -1,6 +1,6 @@
 // Public-package release gate. This uses only files inside a clean clone.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -19,12 +19,20 @@ assert.ok(manifest.engines?.dsh, 'declare the tested DSH compatibility range');
 
 const required = [
   'lib/index.js', 'lib/client.js', 'lib/diagnostics.js',
-  'host/balance.js', 'host/model-balance.js', 'cordis.patch.yml',
+  'host/balance.js', 'host/model-balance.js',
+  'host/voice-pack.js', 'host/speak.js', 'host/tts-service.js',
+  'cordis.patch.yml',
   'locale/en.json', 'locale/zh.json', 'icon.svg',
   'README.md', 'FONT-LICENSES.md', 'LICENSE', 'NOTICE',
   'licenses/Apache-2.0.txt', 'licenses/Fairy-DSH-NOTICE.txt', 'licenses/ZZZ-theme-MIT.txt',
 ];
 for (const file of required) assert.ok(existsSync(join(pkg, file)), `missing package file: ${file}`);
+// Every runtime host module the client half imports must also be in `files`,
+// or the tarball ships a package whose lib/index.js cannot resolve its imports.
+const hostFiles = readdirSync(join(pkg, 'host')).filter((name) => name.endsWith('.js'));
+for (const name of hostFiles) {
+  assert.ok(required.includes(`host/${name}`), `host/${name} is imported but not listed in package files`);
+}
 for (const file of ['fairy-visual-client.js', 'dsh-balance-meter-client.js', 'client-diagnostics.cjs', 'zzz-watermark.png']) {
   assert.ok(existsSync(join(suite, 'vendor', file)), `missing vendored build input: ${file}`);
 }
@@ -120,7 +128,7 @@ assert.ok(!clientSource.includes('\r\n'), 'generated client must use normalized 
 new Function(clientSource);
 
 const patch = readFileSync(join(pkg, 'cordis.patch.yml'), 'utf8');
-for (const setting of ['enabled: true', 'theme: dark', 'mascotVisible: false', 'powerMode: normal', 'composerDockHeight: 132', 'mode: ling']) {
+for (const setting of ['enabled: true', 'theme: dark', 'mascotVisible: false', 'powerMode: normal', 'composerDockHeight: 132']) {
   assert.ok(patch.includes(setting), `public default missing: ${setting}`);
 }
 const modelHost = readFileSync(join(pkg, 'host/model-balance.js'), 'utf8');

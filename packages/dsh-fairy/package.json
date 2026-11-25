@@ -34,6 +34,7 @@
     "host/model-balance.js",
     "host/voice-pack.js",
     "host/speak.js",
+    "host/tts-service.js",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
