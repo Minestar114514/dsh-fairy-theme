@@ -283,33 +283,30 @@ export function apply(ctx, config = {}) {
   const service = createTtsService(config);
   ctx.inject(['webServer'], (scoped) => {
     const server = scoped.webServer;
-    scoped.effect(
-      () => server.register({
-        kind: 'prefix',
-        path: ROUTE,
-        handler: async (req, res) => {
-          if (!allowLoopback(req, res)) return;
-          const url = new URL(String(req.url ?? '/'), 'http://127.0.0.1');
-          const tail = url.pathname.slice(ROUTE.length) || '/';
-          const method = String(req.method ?? 'GET').toUpperCase();
-          try {
-            if (tail === '/status') return sendJson(res, 200, await service.status());
-            if (tail === '/start' && method === 'POST') {
-              await readBody(req);
-              return sendJson(res, 200, await service.start());
-            }
-            if (tail === '/stop' && method === 'POST') {
-              await readBody(req);
-              return sendJson(res, 200, await service.stop());
-            }
-            return sendJson(res, 404, { ok: false, error: 'unknown-route' });
-          } catch (error) {
-            return sendJson(res, 500, { ok: false, error: String(error?.message ?? error).slice(0, 200) });
+    scoped.effect(() => server.register({
+      kind: 'prefix',
+      path: ROUTE,
+      handler: async (req, res) => {
+        if (!allowLoopback(req, res)) return;
+        const url = new URL(String(req.url ?? '/'), 'http://127.0.0.1');
+        const tail = url.pathname.slice(ROUTE.length) || '/';
+        const method = String(req.method ?? 'GET').toUpperCase();
+        try {
+          if (tail === '/status') return sendJson(res, 200, await service.status());
+          if (tail === '/start' && method === 'POST') {
+            await readBody(req);
+            return sendJson(res, 200, await service.start());
           }
-        },
-      }),
-      'dsh-fairy-tts: route',
-    );
+          if (tail === '/stop' && method === 'POST') {
+            await readBody(req);
+            return sendJson(res, 200, await service.stop());
+          }
+          return sendJson(res, 404, { ok: false, error: 'unknown-route' });
+        } catch (error) {
+          return sendJson(res, 500, { ok: false, error: String(error?.message ?? error).slice(0, 200) });
+        }
+      },
+    }), 'dsh-fairy-tts: route');
     scoped.effect(() => () => service.dispose(), 'dsh-fairy-tts: dispose');
   });
   return service;
