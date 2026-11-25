@@ -8083,11 +8083,11 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			return Math.min(1, Math.max(0, Math.round(next * 100) / 100));
 		}
 		/**
-		 * 音量按钮的「点按 1% / 长按 1.5s 后加速连发」。
+		 * 音量按钮的「点按 1% / 长按 0.8s 后加速连发」。
 		 *
 		 * 为什么不用 onClick：onClick 在指针抬起时才触发，拿不到「按住了多久」；
 		 * 而且长按结束还会补一次 click，和连发叠起来会多跳一格。用 pointerdown
-		 * 立刻走一步（点击有即时反馈），1.5s 内松手就只走这一格。
+		 * 立刻走一步（点击有即时反馈），0.8s 内松手就只走这一格。
 		 *
 		 * 为什么要合并写配置（而不是每次点击都写）：controller.set 每次触发一次
 		 * 异步持久化，连点/连发会让多笔写入并行在途、**乱序落盘**——实测连点 5 次
@@ -8099,7 +8099,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		 * 只有当回显既不等于本地值、也不在最近写过的那几个值里，才判定为
 		 * 外部改动（设置页 / 别处写入），这时才把控制权交还 settings。
 		 */
-		const VOL_HOLD_DELAY = 1500;
+		const VOL_HOLD_DELAY = 800;
 		const VOL_REPEAT_FIRST = 80;
 		const VOL_REPEAT_MIN = 26;
 		const VOL_REPEAT_DECAY = 0.86;
@@ -8301,7 +8301,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						]
 					}),
 					// ── 竖向区：上按钮（+）/ 中间音量读数 / 下按钮（−）──
-					// 点按 1%，长按 1.5s 后加速连发（见 useVolumePress）。
+					// 点按 1%，长按 0.8s 后加速连发（见 useVolumePress）。
 					jsxs("div", {
 						className: "dsh-fairy-dock-vol",
 						children: [
