@@ -457,7 +457,42 @@ export function createTtsService(config = {}) {
     child = null;
   }
 
-  return { start, stop, status, dispose, ROUTE };
+  /**
+   * 先停再启。
+   *
+   * 给「服务卡住 / 显存没释放 / 状态错乱」这类情况兜底：用户不用去关 DSH，
+   * 点一下就把整个进程链重建。收养来的外部实例也照样停不掉——那种情况会
+   * 明确返回「本页无法停止」，提示用户去关掉启动它的终端。
+   */
+  async function restart() {
+    const wasExternal = state.phase === 'running' && !state.pid;
+    if (wasExternal) {
+      // 外部实例我们没权限杀；但可以重置本地状态，让它重新探测。
+      const stopped = await stop();
+      if (!state.pid && (await probeReady(600))) {
+        state.phase = 'running';
+        state.ready = true;
+        state.detail = '这是外部启动的服务，本页无法重启；请用启动它的终端关闭后再开启。';
+        return { ok: false, phase: state.phase, detail: state.detail };
+      }
+      return stopped;
+    }
+    await stop();
+    // 等端口真正释放：taskkill 是异步生效的，立刻 start 会撞上「端口被占」。
+    const deadline = Date.now() + 15000;
+    while (Date.now() < deadline) {
+      if (!(await probeReady(400))) break;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    state.phase = 'stopped';
+    state.ready = false;
+    state.warmed = false;
+    warmPending = false;
+    warmedGaveUp = false;
+    return start();
+  }
+
+  return { start, stop, restart, status, dispose, ROUTE };
 }
 
 export function apply(ctx, config = {}) {
@@ -481,6 +516,10 @@ export function apply(ctx, config = {}) {
           if (tail === '/stop' && method === 'POST') {
             await readBody(req);
             return sendJson(res, 200, await service.stop());
+          }
+          if (tail === '/restart' && method === 'POST') {
+            await readBody(req);
+            return sendJson(res, 200, await service.restart());
           }
           return sendJson(res, 404, { ok: false, error: 'unknown-route' });
         } catch (error) {

@@ -598,6 +598,8 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
 /* 语音服务启停：状态文字占左侧，开关贴右，与其它设置行同一节奏。 */
 .dsh-fairy-tts-toggle{flex:none;display:flex;align-items:center;gap:8px;margin-left:auto}
 .dsh-fairy-tts-toggle-label{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);white-space:nowrap}
+/* 重新加载按钮：比开关矮一点，避免和右侧开关抢视觉重心。 */
+.dsh-fairy-tts-restart{height:26px;padding:0 10px;font-size:12px;line-height:24px}
 /* 加载进度：占满整行（flex-basis:100%），和状态文字分两行不抢宽度。 */
 .dsh-fairy-tts-progress{flex:1 1 100%;display:flex;align-items:center;gap:10px;margin-top:6px}
 .dsh-fairy-tts-progress-track{flex:1 1 auto;height:4px;border-radius:999px;background:var(--dsw-alias-border-l2);overflow:hidden}
@@ -3292,15 +3294,21 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			}
 			emit();
 			try {
-				// 流式：3.7s 就能出声，而不是等整段合成完（长句要 10-40s）。
-				// 用 <audio> 直接指向上游的流式地址，浏览器边下边解码播放。
-				const query = new URLSearchParams({
-					text,
-					lang: "zh",
-					speed: String(state.speed || 1),
+				// 走非流的 /tts + /audio：上游流式响应的 WAV 头里 RIFF/data 两个长度
+				// 字段都是占位值（实测 36 和 0，实际数据 86KB），浏览器按头部判断
+				// 「没有音频」，表现就是「按了播放没动静」和「朗读断断续续」。
+				// 完整拿到再用 blob URL 播，头部是浏览器自己算的，100% 可播。
+				const response = await fetch(`${ROUTE}/tts`, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ text, lang: "zh", speed: state.speed, service: state.service || void 0 }),
 				});
-				if (state.service) query.set("service", state.service);
-				const src = `${ROUTE}/stream?${query.toString()}`;
+				const payload = await response.json().catch(() => null);
+				if (!response.ok || !payload?.ok) {
+					throw new Error(payload?.error || `合成失败（HTTP ${response.status}）`);
+				}
+				const src = `${ROUTE}/audio?key=${payload.key}`;
+				if (state.active) state.active = button || state.active;
 				audio = new Audio(src);
 				audio.volume = Math.min(1, Math.max(0, Number(state.volume) || 1));
 				// 播放中的活动按钮必须与音频一起绑定，暂停/继续全靠它。
@@ -3314,7 +3322,15 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 				}
 				audio.addEventListener("ended", () => stop(), { once: true });
 				audio.addEventListener("error", () => {
-					state.lastError = "音频播放失败";
+					const code = audio?.error?.code;
+					// 把浏览器的数字错误码翻成人话，否则用户只看到「播放失败」。
+					const reasons = {
+						1: "播放被中止",
+						2: "网络错误，音频没取到",
+						3: "音频解码失败",
+						4: "音频格式不支持或地址失效",
+					};
+					state.lastError = reasons[code] || "音频播放失败";
 					stop();
 				}, { once: true });
 				// 音频已经开始加载/播放，不再是「合成中」——放开 busy，
@@ -9564,7 +9580,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						void read();
 					});
 			};
-			return { snap, busy, start: () => call("start"), stop: () => call("stop"), refresh: read };
+			return { snap, busy, start: () => call("start"), stop: () => call("stop"), restart: () => call("restart"), refresh: read };
 		}
 		/** 语音服务启停行：状态文字 + 开关（开着即启，关掉即停）。 */
 		function TtsServiceRow() {
@@ -9604,6 +9620,19 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						className: "dsh-fairy-tts-toggle",
 						title: on ? "关闭会立即停止语音服务并释放显存" : "启动本机 GPT-SoVITS，全程静默无窗口",
 						children: [
+							// 重新加载：卡住/显存没释放/状态错乱时不用关 DSH，点一下重建进程。
+							on && jsx("button", {
+								type: "button",
+								className: "dsh-fairy-voice-btn dsh-fairy-tts-restart",
+								"data-busy": String(pending),
+								disabled: pending,
+								title: "重启语音服务进程（先停再启，约 30-60 秒）",
+								onClick: () => {
+									if (pending) return;
+									tts.restart();
+								},
+								children: pending ? "重启中…" : "重新加载"
+							}),
 							jsx("span", { className: "dsh-fairy-tts-toggle-label", children: on ? "已开启" : "已关闭" }),
 							jsx(SettingsSwitch, {
 								checked: on,
