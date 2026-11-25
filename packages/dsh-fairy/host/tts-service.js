@@ -1,0 +1,318 @@
+/**
+ * dsh-fairy-tts — host half of "start / stop the local GPT-SoVITS service".
+ *
+ * Why this lives on the host
+ * --------------------------
+ * A renderer cannot spawn a process, and it also cannot reach port 9880 directly
+ * (different origin). So the settings page asks the host over its own same-origin
+ * route, and the host owns the child process.
+ *
+ * Silent by design: the service is spawned through `pythonw.exe` with
+ * `windowsHide: true` and its stdio redirected to a log file, so no console window
+ * ever appears. The previous flow left a black cmd window on screen for the whole
+ * model load.
+ *
+ *   GET  /dsh-fairy-tts/status
+ *       → { ok, phase, pid, ready, detail, log }
+ *   POST /dsh-fairy-tts/start
+ *       → { ok, phase, pid }        (returns immediately; loading is async)
+ *   POST /dsh-fairy-tts/stop
+ *       → { ok, phase }
+ *
+ * `phase` is one of: stopped | starting | running | stopping | error.
+ *
+ * Security: loopback only, and the command line is built from fixed configured
+ * paths — no part of it comes from the request body, so this route can never be
+ * turned into an arbitrary-exec RCE.
+ *
+ * @module dsh-fairy-tts
+ */
+import { execFile, spawn } from 'node:child_process';
+import { createWriteStream } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+
+const ROUTE = '/dsh-fairy-tts';
+/** How long to wait for the model to finish loading before giving up on `starting`. */
+const READY_TIMEOUT = 180_000;
+const READY_POLL_MS = 1200;
+
+const sendJson = (res, status, body) => {
+  if (res.writableEnded || res.destroyed) return;
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(JSON.stringify(body));
+};
+
+const allowLoopback = (req, res) => {
+  const address = req?.socket?.remoteAddress;
+  if (!address || address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1') return true;
+  sendJson(res, 403, { ok: false, error: 'loopback-only' });
+  return false;
+};
+
+function readBody(req, limit = 8 * 1024) {
+  return new Promise((resolve) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limit) return;
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (!chunks.length) return resolve({});
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        resolve({});
+      }
+    });
+    req.on('error', () => resolve({}));
+  });
+}
+
+/** Kill a process *and its children* — start_tts.py forks api_v2.py, so `/T` matters. */
+function killTree(pid) {
+  return new Promise((resolve) => {
+    if (!pid) return resolve(false);
+    execFile('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, (error) => {
+      resolve(!error);
+    });
+  });
+}
+
+export function createTtsService(config = {}) {
+  const python = String(config.python || 'F:\\FairyVoice\\_envs\\gsv\\pythonw.exe');
+  const script = String(config.script || 'F:\\FairyVoice\\start_tts.py');
+  const port = Number(config.port) || 9880;
+  const logDir = String(config.logDir || 'F:\\FairyVoice\\_logs');
+  const logFile = join(logDir, 'tts.host.log');
+  const base = `http://127.0.0.1:${port}`;
+
+  const state = {
+    phase: 'stopped',
+    pid: 0,
+    detail: '',
+    /** true once /docs answers, which is the real "model loaded" signal. */
+    ready: false,
+    since: 0,
+  };
+  let child = null;
+  let pollTimer = null;
+  let readyDeadline = 0;
+
+  /** Is something already listening on the port? Used to adopt an externally started service. */
+  async function probeReady(timeout = 2500) {
+    try {
+      const response = await fetch(`${base}/docs`, {
+        method: 'GET',
+        signal: AbortSignal.timeout(timeout),
+      });
+      return response.status < 500;
+    } catch {
+      return false;
+    }
+  }
+
+  function clearPoll() {
+    if (pollTimer) clearTimeout(pollTimer);
+    pollTimer = null;
+  }
+
+  /**
+   * Poll until the service answers. The model load takes 30-60s and there is no
+   * event to subscribe to, so polling is the only honest signal; we stop early on
+   * timeout rather than leaving the UI in `starting` forever.
+   */
+  function startPolling() {
+    clearPoll();
+    readyDeadline = Date.now() + READY_TIMEOUT;
+    const tick = async () => {
+      pollTimer = null;
+      const ok = await probeReady();
+      if (ok) {
+        state.ready = true;
+        state.phase = 'running';
+        state.detail = '服务已就绪';
+        state.since = Date.now();
+        return;
+      }
+      if (state.phase !== 'starting' && state.phase !== 'running') return;
+      if (Date.now() > readyDeadline) {
+        state.phase = 'error';
+        state.ready = false;
+        state.detail = `等待服务就绪超时（${Math.round(READY_TIMEOUT / 1000)} 秒）。详见 ${logFile}`;
+        return;
+      }
+      pollTimer = setTimeout(tick, READY_POLL_MS);
+    };
+    pollTimer = setTimeout(tick, READY_POLL_MS);
+  }
+
+  async function start() {
+    if (state.phase === 'starting' || state.phase === 'running') {
+      return { ok: true, phase: state.phase, pid: state.pid, ready: state.ready, detail: '服务已在运行' };
+    }
+    // Someone (or a previous DSH session) may already own the port; adopt it
+    // instead of spawning a second copy that would fail to bind.
+    if (await probeReady(1200)) {
+      state.phase = 'running';
+      state.ready = true;
+      state.pid = 0;
+      state.detail = '服务已就绪（由外部启动）';
+      state.since = Date.now();
+      return { ok: true, phase: state.phase, pid: 0, ready: true, detail: state.detail };
+    }
+    try {
+      await mkdir(logDir, { recursive: true });
+    } catch {
+      /* log directory is best-effort; a failure must not block the launch */
+    }
+    let out;
+    try {
+      out = createWriteStream(logFile, { flags: 'a' });
+    } catch {
+      out = null;
+    }
+    try {
+      // pythonw + windowsHide: no console window at all.
+      child = spawn(python, [script], {
+        cwd: 'F:\\FairyVoice',
+        windowsHide: true,
+        detached: false,
+        stdio: ['ignore', out || 'ignore', out || 'ignore'],
+      });
+    } catch (error) {
+      state.phase = 'error';
+      state.detail = String(error?.message ?? error).slice(0, 200);
+      return { ok: false, phase: state.phase, detail: state.detail };
+    }
+    state.phase = 'starting';
+    state.pid = child.pid || 0;
+    state.detail = '模型加载中，通常需要 30-60 秒';
+    state.since = Date.now();
+    child.on('error', (error) => {
+      state.phase = 'error';
+      state.ready = false;
+      state.detail = String(error?.message ?? error).slice(0, 200);
+    });
+    child.on('exit', (code, signal) => {
+      child = null;
+      // A user-requested stop already set `stopping`; anything else is a crash.
+      if (state.phase === 'stopping') {
+        state.phase = 'stopped';
+        state.ready = false;
+        state.detail = '服务已停止';
+      } else if (state.phase !== 'stopped') {
+        state.phase = 'error';
+        state.ready = false;
+        state.detail = `服务进程退出（code ${code ?? '?'}${signal ? ` / ${signal}` : ''}）。详见 ${logFile}`;
+      }
+      state.pid = 0;
+    });
+    startPolling();
+    return { ok: true, phase: state.phase, pid: state.pid, ready: false, detail: state.detail };
+  }
+
+  async function stop() {
+    clearPoll();
+    if (!state.pid) {
+      // We did not spawn it, so we must not kill a process we do not own;
+      // but if it is ours-adopted and reachable, report honestly.
+      state.phase = 'stopped';
+      state.ready = false;
+      state.detail = state.detail.includes('外部启动')
+        ? '这是外部启动的服务，本页无法停止；请用启动它的终端关闭。'
+        : '服务未在运行';
+      return { ok: true, phase: state.phase, detail: state.detail };
+    }
+    const pid = state.pid;
+    state.phase = 'stopping';
+    state.detail = '正在停止…';
+    await killTree(pid);
+    // Give the exit handler a moment; then force the state regardless, because a
+    // hung process must not leave the UI stuck on "正在停止".
+    setTimeout(() => {
+      if (state.phase === 'stopping') {
+        state.phase = 'stopped';
+        state.ready = false;
+        state.detail = '服务已停止';
+        state.pid = 0;
+      }
+    }, 2500);
+    return { ok: true, phase: 'stopping', detail: state.detail };
+  }
+
+  async function status() {
+    // Reconcile with reality: an idle state with a live port means someone else
+    // started it, and a `running` state with a dead port means it crashed.
+    if (state.phase === 'stopped') {
+      if (await probeReady(900)) {
+        state.phase = 'running';
+        state.ready = true;
+        state.detail = '服务已就绪（由外部启动）';
+        state.since = Date.now();
+      }
+    } else if (state.phase === 'running' && !state.ready) {
+      state.ready = await probeReady(900);
+    }
+    return {
+      ok: true,
+      phase: state.phase,
+      pid: state.pid,
+      ready: state.ready,
+      detail: state.detail,
+      log: logFile,
+      port,
+    };
+  }
+
+  function dispose() {
+    clearPoll();
+    // Never kill on dispose: the host may reload while the user is still talking
+    // to Fairy. Stopping is an explicit user action, not a side effect of a reload.
+    child = null;
+  }
+
+  return { start, stop, status, dispose, ROUTE };
+}
+
+export function apply(ctx, config = {}) {
+  const service = createTtsService(config);
+  ctx.inject(['webServer'], (scoped) => {
+    const server = scoped.webServer;
+    scoped.effect(
+      () => server.register({
+        kind: 'prefix',
+        path: ROUTE,
+        handler: async (req, res) => {
+          if (!allowLoopback(req, res)) return;
+          const url = new URL(String(req.url ?? '/'), 'http://127.0.0.1');
+          const tail = url.pathname.slice(ROUTE.length) || '/';
+          const method = String(req.method ?? 'GET').toUpperCase();
+          try {
+            if (tail === '/status') return sendJson(res, 200, await service.status());
+            if (tail === '/start' && method === 'POST') {
+              await readBody(req);
+              return sendJson(res, 200, await service.start());
+            }
+            if (tail === '/stop' && method === 'POST') {
+              await readBody(req);
+              return sendJson(res, 200, await service.stop());
+            }
+            return sendJson(res, 404, { ok: false, error: 'unknown-route' });
+          } catch (error) {
+            return sendJson(res, 500, { ok: false, error: String(error?.message ?? error).slice(0, 200) });
+          }
+        },
+      }),
+      'dsh-fairy-tts: route',
+    );
+    scoped.effect(() => () => service.dispose(), 'dsh-fairy-tts: dispose');
+  });
+  return service;
+}
+
+export const TTS_ROUTE = ROUTE;

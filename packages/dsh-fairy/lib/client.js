@@ -588,11 +588,16 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
 .dsh-fairy-voice-btn[data-primary=true]{background:var(--dsw-alias-button-primary-fill);border-color:transparent;color:#fff}
 .dsh-fairy-voice-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .dsh-fairy-voice-btn:disabled{opacity:.45;cursor:not-allowed}
+/* 「检查目录」按下后进入读取态：没有这个态时，清单没变化就等于按钮完全没反应。 */
+.dsh-fairy-voice-btn[data-busy=true]{opacity:.7;cursor:progress}
 .dsh-fairy-voice-status{flex:1 1 100%;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .dsh-fairy-voice-status[data-tone=error]{color:#ff8a8a}
 .dsh-fairy-voice-status[data-tone=ok]{color:#5fd6a0}
 .dsh-fairy-voice-status[data-tone=warn]{color:#e6b566}
 .dsh-fairy-voice-status[data-tone=idle]{color:var(--dsw-alias-label-tertiary)}
+/* 语音服务启停：状态文字占左侧，开关贴右，与其它设置行同一节奏。 */
+.dsh-fairy-tts-toggle{flex:none;display:flex;align-items:center;gap:8px;margin-left:auto}
+.dsh-fairy-tts-toggle-label{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);white-space:nowrap}
 /* 朗读按钮：常显，不用鼠标悬停才出现（以前的 hover 设计让人以为根本没有按钮）。
    正在合成/播放时高亮，并在右侧显示状态文字。 */
 .dsh-fairy-speak-btn{opacity:.55!important}
@@ -9174,9 +9179,15 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		 * 语音包目录输入 + 按钮。输入框受控，失焦或回车才落盘，
 		 * 避免每敲一个字符就触发一次清单读取。
 		 * 原生目录与 AI 目录共用本组件，靠 field / placeholder 区分。
+		 *
+		 * 「检查目录」原来点下去只重读清单：若清单内容没变，界面一个像素都不动，
+		 * 手感上等于「按了没反应」。现在按钮会进入「检查中…」，并在结束后给出
+		 * 这次实际读到多少句，让点击有可见结果。
 		 */
 		function VoicePackField({ controller, value, disabled, field = "voicePackPath", label = "语音包目录", placeholder = "D:\\voice\\fairy" }) {
 			const [draft, setDraft] = React.useState(value);
+			const [checking, setChecking] = React.useState(false);
+			const [checked, setChecked] = React.useState(null);
 			React.useEffect(() => setDraft(value), [value]);
 			// 只有语音包两个目录走「检查目录」（会触发宿主重读清单）；
 			// 朗读服务地址只是个 URL，提交后由设置同步推给 speak 模块，不需要重载清单。
@@ -9185,6 +9196,49 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			const commit = () => {
 				if (draft !== value) save(controller, field, draft);
 			};
+			const check = () => {
+				const target = draft.trim();
+				if (!target) {
+					try {
+						require_voice_pack().reportEmpty(which);
+					} catch (ignored) {
+						void ignored;
+					}
+					return;
+				}
+				commit();
+				if (!needsReload) return;
+				setChecking(true);
+				setChecked(null);
+				let pending;
+				try {
+					pending = require_voice_pack().reload(which, target);
+				} catch (ignored) {
+					void ignored;
+				}
+				Promise.resolve(pending).catch(() => {}).then(() => {
+					// reload 内部失败时也会 resolve，真实结果要看清单快照。
+					try {
+						const snap = require_voice_pack().snapshot() || {};
+						const source = which === "ai" ? snap.ai : snap.native;
+						const count = Number(source?.count) || 0;
+						const error = String(source?.error || "");
+						setChecked({ count, error, at: Date.now() });
+					} catch (ignored) {
+						void ignored;
+						setChecked({ count: 0, error: "无法读取清单状态", at: Date.now() });
+					}
+					setChecking(false);
+				});
+			};
+			let hint = "";
+			if (checked) {
+				hint = checked.error
+					? checked.error
+					: checked.count
+						? `已找到 ${checked.count}/${require_voice_pack().LINE_COUNT} 句`
+						: "这个目录里没有可用的音频";
+			}
 			return jsxs("div", {
 				className: "dsh-fairy-voice",
 				children: [
@@ -9196,12 +9250,16 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						value: draft,
 						disabled,
 						maxLength: 512,
-						onChange: (event) => setDraft(event.target.value),
+						onChange: (event) => {
+							setDraft(event.target.value);
+							// 输入变了，上一次的检查结论就过期了，别继续显示。
+							if (checked) setChecked(null);
+						},
 						onBlur: commit,
 						onKeyDown: (event) => {
 							if (event.key === "Enter") {
 								event.preventDefault();
-								commit();
+								check();
 							}
 						}
 					}),
@@ -9210,27 +9268,21 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						className: "dsh-fairy-voice-btn",
 						// A blank box used to disable this button with no explanation, which reads
 						// as "the button is broken". Keep it clickable and let the click explain.
-						disabled,
-						title: draft.trim() ? "" : "先在上面填入目录路径",
-						onClick: () => {
-							if (!draft.trim()) {
-								try {
-									require_voice_pack().reportEmpty(which);
-								} catch (ignored) {
-									void ignored;
-								}
-								return;
-							}
-							commit();
-							if (!needsReload) return;
-							try {
-								require_voice_pack().reload(which, draft.trim());
-							} catch (ignored) {
-								void ignored;
-							}
-						},
-						children: needsReload ? "检查目录" : "保存"
-					})
+						disabled: disabled || checking,
+						"data-busy": String(checking),
+						title: checking ? "正在读取目录…" : draft.trim() ? "" : "先在上面填入目录路径",
+						onClick: check,
+						children: checking ? "检查中…" : needsReload ? "检查目录" : "保存"
+					}),
+					hint
+						? jsx("span", {
+							className: "dsh-fairy-voice-status",
+							"data-tone": checked?.error ? "error" : checked?.count ? "ok" : "warn",
+							// 结果文字占满整行，不和输入框抢宽度。
+							style: { flexBasis: "100%" },
+							children: hint
+						})
+						: null
 				]
 			});
 		}
@@ -9279,6 +9331,117 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							onClick: () => voicePack.preview(index, volume),
 							children: index + 1
 						}, `voice-chip-${index}`);
+					})
+				]
+			});
+		}
+		/**
+		 * 语音服务（GPT-SoVITS）启停。
+		 *
+		 * 为什么是宿主代管：渲染层不能 spawn 进程，也不能跨端口探测 9880。
+		 * 宿主用 pythonw + windowsHide 拉起，全程不弹控制台窗口；这里只发三个
+		 * 请求（status / start / stop）并轮询状态。
+		 *
+		 * 为什么状态要轮询而不是点完就当成功：模型加载要 30-60 秒，点下按钮
+		 * 到能出声之间有明显空档。不显示「模型加载中」的话，用户会以为按钮没
+		 * 反应而反复点。
+		 */
+		const TTS_ROUTE = "/dsh-fairy-tts";
+		function useTtsService() {
+			const [snap, setSnap] = React.useState({ phase: "unknown", ready: false, detail: "", pid: 0 });
+			const [busy, setBusy] = React.useState(false);
+			const timerRef = React.useRef(null);
+			const aliveRef = React.useRef(true);
+			const read = React.useCallback(() => fetch(`${TTS_ROUTE}/status`)
+				.then((response) => response.json())
+				.then((body) => {
+					if (!aliveRef.current) return null;
+					if (body && typeof body === "object") setSnap(body);
+					return body;
+				})
+				.catch((error) => {
+					if (!aliveRef.current) return null;
+					setSnap({ phase: "error", ready: false, detail: `无法询问宿主：${String(error?.message ?? error).slice(0, 120)}`, pid: 0 });
+					return null;
+				}), []);
+			React.useEffect(() => {
+				aliveRef.current = true;
+				return () => {
+					aliveRef.current = false;
+					if (timerRef.current) clearTimeout(timerRef.current);
+				};
+			}, []);
+			// 只在「加载中 / 停止中」时轮询，稳定后自己停，避免一直占着定时器。
+			React.useEffect(() => {
+				if (timerRef.current) clearTimeout(timerRef.current);
+				if (snap.phase !== "starting" && snap.phase !== "stopping") return;
+				timerRef.current = setTimeout(() => { void read(); }, 1500);
+				return () => {
+					if (timerRef.current) clearTimeout(timerRef.current);
+				};
+			}, [snap.phase, snap.pid, read]);
+			React.useEffect(() => { void read(); }, [read]);
+			const call = (action) => {
+				setBusy(true);
+				return fetch(`${TTS_ROUTE}/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+					.then((response) => response.json())
+					.then((body) => {
+						if (body && typeof body === "object") setSnap((prev) => ({ ...prev, ...body }));
+					})
+					.catch((error) => {
+						setSnap((prev) => ({ ...prev, phase: "error", detail: String(error?.message ?? error).slice(0, 160) }));
+					})
+					.finally(() => {
+						setBusy(false);
+						// 动作返回后立刻再问一次：start 会带回 pid，stop 会带回 stopping。
+						void read();
+					});
+			};
+			return { snap, busy, start: () => call("start"), stop: () => call("stop"), refresh: read };
+		}
+		/** 语音服务启停行：状态文字 + 开关（开着即启，关掉即停）。 */
+		function TtsServiceRow() {
+			const tts = useTtsService();
+			const phase = tts.snap.phase;
+			const on = phase === "running" || phase === "starting";
+			const pending = tts.busy || phase === "starting" || phase === "stopping";
+			let tone = "idle";
+			if (phase === "running" && tts.snap.ready) tone = "ok";
+			else if (phase === "error") tone = "error";
+			else if (phase === "starting") tone = "warn";
+			let text = "尚未启动";
+			if (phase === "starting") text = "模型加载中，通常需要 30-60 秒…";
+			else if (phase === "running" && tts.snap.ready) text = "语音服务已就绪，可以朗读了";
+			else if (phase === "running") text = "服务在运行但尚未就绪";
+			else if (phase === "stopping") text = "正在停止…";
+			else if (phase === "error") text = tts.snap.detail || "启动失败";
+			else if (phase === "stopped") text = "语音服务未启动";
+			else if (phase === "unknown") text = "正在读取状态…";
+			if (tts.snap.detail && phase !== "error" && tts.snap.detail !== text && phase === "starting") text = tts.snap.detail;
+			return jsxs("div", {
+				className: "dsh-fairy-voice",
+				children: [
+					jsx("span", {
+						className: "dsh-fairy-voice-status",
+						"data-tone": tone,
+						role: "status",
+						children: text
+					}),
+					jsx("div", {
+						className: "dsh-fairy-tts-toggle",
+						title: on ? "关闭会立即停止语音服务并释放显存" : "启动本机 GPT-SoVITS，全程静默无窗口",
+						children: [
+							jsx("span", { className: "dsh-fairy-tts-toggle-label", children: on ? "已开启" : "已关闭" }),
+							jsx(SettingsSwitch, {
+								checked: on,
+								label: "语音服务",
+								// 加载/停止途中不接受来回点，避免出现两条并发启动。
+								onChange: (next) => {
+									if (pending) return;
+									if (next) tts.start(); else tts.stop();
+								}
+							})
+						]
 					})
 				]
 			});
@@ -9713,6 +9876,12 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 									format: (value) => `${Math.round(value)} 字`,
 									onChange: (next) => save(controller, "speakMaxChars", next)
 								})
+							}),
+							jsx(SettingsRow, {
+								label: "语音服务",
+								hint: "本机 GPT-SoVITS 的启停开关。打开后静默加载模型（约 30-60 秒），关闭会立即释放显存。不随 DSH 自动启动。",
+								wide: true,
+								children: jsx(TtsServiceRow, {})
 							}),
 							jsx(SettingsRow, {
 								label: "朗读服务状态",

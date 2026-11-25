@@ -13,6 +13,7 @@ import { apply as applyBalance } from '../host/balance.js';
 import { apply as applyModelBalance } from '../host/model-balance.js';
 import { apply as applyVoicePack } from '../host/voice-pack.js';
 import { SPEAK_DEFAULT_SERVICE, apply as applySpeak } from '../host/speak.js';
+import { apply as applyTtsService } from '../host/tts-service.js';
 
 const FAIRY_SETTINGS_VERSION = 2;
 const diagnostics = createFairyDiagnostics('dsh-fairy');
@@ -53,10 +54,15 @@ export const Config = z.object({
   // ── read assistant replies aloud（朗读回复）──
   // 手动点读：每条回复旁有喇叭按钮，点了才把这一条念出来。
   // 朗读走本地 GPT-SoVITS HTTP 服务，经宿主同源代理转发（浏览器不能跨端口直连）。
-  speakEnabled: z.boolean().default(false).volatile(),
-  // 自动朗读：回复生成完就念，不用手动点喇叭。默认开，关掉退回「只显示按钮」。
+  speakEnabled: z.boolean().default(false).volatile(),  // 自动朗读：回复生成完就念，不用手动点喇叭。默认开，关掉退回「只显示按钮」。
   speakAutoRead: z.boolean().default(true).volatile(),
   speakService: z.string().default(SPEAK_DEFAULT_SERVICE).volatile(),
+  // TTS 服务进程的三条路径。宿主用 pythonw + windowsHide 拉起，全程无控制台窗口；
+  // 留空则用 host/tts-service.js 里的默认值（F:\FairyVoice 下的固定路径）。
+  ttsPython: z.string().default('').volatile(),
+  ttsScript: z.string().default('').volatile(),
+  ttsPort: z.number().step(1).min(1024).max(65535).default(9880).volatile(),
+  ttsLogDir: z.string().default('').volatile(),
   speakVolume: z.number().step(0.01).min(0).max(1).default(1).volatile(),
   // 朗读语速，1 为原速。轻微加速能明显缩短长回复的等待。
   speakSpeed: z.number().step(0.05).min(0.5).max(2).default(1).volatile(),
@@ -80,6 +86,13 @@ export function apply(ctx, config = {}) {
     ['model-balance-routes', () => applyModelBalance(ctx)],
     ['voice-pack-routes', () => applyVoicePack(ctx)],
     ['speak-routes', () => applySpeak(ctx, { service: config?.speakService ?? SPEAK_DEFAULT_SERVICE })],
+    // 语音服务的启停也归宿主管：渲染层既不能 spawn 进程，也不能跨端口探测。
+    ['tts-service', () => applyTtsService(ctx, {
+      python: config?.ttsPython,
+      script: config?.ttsScript,
+      port: config?.ttsPort,
+      logDir: config?.ttsLogDir,
+    })],
   ];
   for (const [label, run] of halves) {
     try {
