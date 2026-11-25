@@ -602,6 +602,7 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
    正在合成/播放时高亮，并在右侧显示状态文字。 */
 .dsh-fairy-speak-btn{opacity:.55!important}
 [data-chat-flow-kind=assistant]:hover .dsh-fairy-speak-btn,
+[data-chat-flow-kind=assistant-step]:hover .dsh-fairy-speak-btn,
 .dsh-fairy-speak-btn:focus-visible,
 .dsh-fairy-speak-btn[data-speaking],
 .dsh-fairy-speak-btn[data-status]{opacity:1!important}
@@ -3114,7 +3115,10 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 	var require_speak = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		const ROUTE = "/dsh-fairy-speak";
 		// 只有这些节点是「助手回复」。turn-process 是工具调用过程，user/steering 是用户输入。
-		const MESSAGE_SELECTOR = '[data-chat-flow-kind="assistant"]';
+		// DSH 上游把 kind 从 "assistant" 改成了 "assistant-step"；两个都留着，
+		// 哪个版本升级都不会让自动朗读静默失效（失效时表现为「只有文字没有声音」）。
+		const ASSISTANT_KINDS = ["assistant-step", "assistant"];
+		const MESSAGE_SELECTOR = ASSISTANT_KINDS.map((k) => `[data-chat-flow-kind="${k}"]`).join(",");
 		const BTN_ATTR = "data-dsh-fairy-speak";
 		const BTN_CLASS = "dsh-fairy-speak-btn";
 
@@ -3222,6 +3226,8 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			}
 			if (state.active) {
 				state.active.removeAttribute("data-speaking");
+				// 失败/取消时必须一起清掉「合成中」，否则按钮会永久停在那个字样上。
+				state.active.removeAttribute("data-status");
 				state.active = null;
 			}
 			state.busy = false;
@@ -3258,7 +3264,9 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 				const src = `${ROUTE}/audio?key=${payload.key}`;
 				audio = new Audio(src);
 				audio.volume = Math.min(1, Math.max(0, Number(state.volume) || 1));
+				// 合成已经结束，状态文字立刻撤掉；不要把「合成中」留到 play() 落地之后。
 				if (button) setStatus(button, "");
+				if (state.active) state.active.removeAttribute("data-speaking");
 				audio.addEventListener("ended", () => stop(), { once: true });
 				audio.addEventListener("error", () => {
 					state.lastError = "音频播放失败";
