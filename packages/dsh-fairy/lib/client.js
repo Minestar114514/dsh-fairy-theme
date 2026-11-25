@@ -624,22 +624,27 @@ html[data-dsh-fairy-visual] [data-slot="sidebar.settings"]{align-items:flex-star
 html[data-dsh-fairy-visual] [data-slot="sidebar.settings"] .qin2_W_root{width:118px!important;max-width:118px!important;margin-left:0!important;align-self:flex-start!important}
 html[data-dsh-fairy-visual] [data-slot="sidebar.settings"] .qin2_W_trigger{width:100%!important;max-width:100%!important;height:34px!important}
 html[data-dsh-fairy-visual] div:has(> div > [data-slot="sidebar.settings"]){position:relative!important;overflow:visible!important}
-/* 卡片本体 */
-.dsh-fairy-dock{position:absolute;right:2px;bottom:4px;z-index:4;width:122px;box-sizing:border-box;display:flex;align-items:stretch;gap:6px;padding:7px 7px 7px 8px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 2px 8px -2px rgba(0,0,0,.45)}.dsh-fairy-dock[data-enabled=false]{opacity:.55}
+/* 卡片本体。
+   高度钉死 76px：卡片下缘已经和「Mine」行底边（731.28）对齐，
+   上缘原本停在 663.24，比「远程控制」按钮顶边（655.29）低了近 8px。
+   加高而不是下移——下移会把下缘顶出 footer，加高正好让上缘也贴上那条边，
+   于是卡片同时跨住「远程控制」和「Mine」两行的高度，读起来是一个整块。 */
+.dsh-fairy-dock{position:absolute;right:2px;bottom:4px;z-index:4;width:122px;height:76px;box-sizing:border-box;display:flex;align-items:stretch;gap:6px;padding:7px 7px 7px 8px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 2px 8px -2px rgba(0,0,0,.45)}.dsh-fairy-dock[data-enabled=false]{opacity:.55}
 .dsh-fairy-dock-label{flex:none;font-size:10px;line-height:14px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
-/* 横向区：三行等距，每行文本靠左、开关右缘对齐成一条竖线 */
-.dsh-fairy-dock-toggles{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
-.dsh-fairy-dock-toggle{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:15px;width:100%}
-.dsh-fairy-dock-toggle .dsh-fairy-set-switch{width:24px;height:13px;flex:none}
-.dsh-fairy-dock-toggle .dsh-fairy-set-switch-knob{width:9px;height:9px;top:1px;left:1px}
-.dsh-fairy-dock-toggle .dsh-fairy-set-switch[data-on=true] .dsh-fairy-set-switch-knob{transform:translateX(11px)}
-/* 竖向区：上按钮（+）/ 中间音量读数 / 下按钮（−）。
+/* 两列共用同一套三行节奏：3 行 × 15px，行间由 space-between 均分剩余空间。
+   用 grid 而不是 flex 列，左右两列的行高、行距完全一致，
+   所以「+」永远落在第一行中线上、「−」永远落在第三行中线上，不会各走各的。 */
+.dsh-fairy-dock-toggles{flex:1 1 auto;min-width:0;display:grid;grid-template-rows:repeat(3,15px);align-content:space-between;row-gap:0}
+.dsh-fairy-dock-toggle{display:flex;align-items:center;justify-content:space-between;gap:4px;height:15px;width:100%}
+.dsh-fairy-dock-toggle .dsh-fairy-set-switch{width:26px;height:14px;flex:none}
+.dsh-fairy-dock-toggle .dsh-fairy-set-switch-knob{width:10px;height:10px;top:1px;left:1px}
+.dsh-fairy-dock-toggle .dsh-fairy-set-switch[data-on=true] .dsh-fairy-set-switch-knob{transform:translateX(12px)}
+/* 竖向区：上按钮（+）/ 中间音量读数 / 下按钮（−），同样走三行节奏。
    既不用 <input type=range>（宿主样式表对 input 的 background/height 有更高优先级，
    !important 也压不住），也不再自绘竖滑条：46px 高的轨道只有 3px 宽，
-   拖动目标细到几乎抓不住；换成两个 15px 高的点击按钮，命中率高得多，
-   而且上下两个按钮分别落在第一行、第三行的水平线上，读起来和左边三行是齐的。 */
-.dsh-fairy-dock-vol{flex:none;width:24px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:2px}
-.dsh-fairy-dock-volbtn{appearance:none;flex:none;display:flex;align-items:center;justify-content:center;width:24px;height:15px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1;font-weight:600;cursor:pointer;transition:background .12s,color .12s,border-color .12s}
+   拖动目标细到几乎抓不住；换成两个 15px 高的点击按钮，命中率高得多。 */
+.dsh-fairy-dock-vol{flex:none;width:24px;display:grid;grid-template-rows:repeat(3,15px);align-content:space-between;row-gap:0;justify-items:center;align-items:center}
+.dsh-fairy-dock-volbtn{appearance:none;display:flex;align-items:center;justify-content:center;width:24px;height:15px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1;font-weight:600;cursor:pointer;transition:background .12s,color .12s,border-color .12s}
 .dsh-fairy-dock-volbtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary)}
 .dsh-fairy-dock-volbtn:active:not(:disabled){transform:translateY(.5px)}
 .dsh-fairy-dock-volbtn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
