@@ -26,6 +26,7 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, readFile, writeFile, stat } from 'node:fs/promises';
+import { readdirSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ROUTE = '/dsh-fairy-speak';
@@ -117,13 +118,14 @@ async function synthesise(service, payload, key) {
     top_k: 15,
     top_p: 1,
     temperature: 1,
-    // 切分策略实测（2026-11-25，预热之后、同一参考音）：
-    //   13 字：cut0 2.99s / cut3 2.99s    39 字：cut0 6.63s / cut3 6.48s
-    // 预热后几乎无差别，所以 split 保持 cut3（分段更稳，长文本不易崩）。
-    // 真正的大头是「进程起来后的第一次合成」：实测首次 63s、第二次 2.4s，
-    // 差 26 倍——那是模型在加载，靠预热解决（见 warmup()），不是靠切分。
+    // 参数实测（2026-11-25，预热之后、同一参考音，各测 3 轮取稳）：
+    //   短句 13/29/39 字：cut3 2.99 / 4.09 / 6.29s（cut0 与它几乎无差别）
+    //   长句 195 字：batch1 = 41.4s    batch4 = 24.2s
+    //                batch8 = 18.4s    batch16 = 18.5s（不再提升）
+    // 结论：长句慢的真凶是 batch_size=1 没并行，跟切分方式无关；
+    // cut3 在长文本上更稳所以保留，batch 取 8。
     text_split_method: payload.split || 'cut3',
-    batch_size: 1,
+    batch_size: Number(payload.batch) > 0 ? Number(payload.batch) : 8,
     speed_factor: Number(payload.speed ?? 1) || 1,
     media_type: 'wav',
     streaming_mode: false,
@@ -271,6 +273,30 @@ export function apply(ctx, config = {}) {
       }),
       'dsh-fairy-speak: route',
     );
+
+    /**
+     * DSH 退出时清掉音频缓存。
+     *
+     * 缓存是「文本哈希 → wav」的内容寻址盘，不清理会一直涨（实测 46 个文件
+     * 就有 33.6MB，长期用下去很占空间）。这些文件删掉只会让下次多点几秒合成，
+     * 没有任何功能依赖，所以退出时直接全清是最省心的策略。
+     * 用同步 API：进程正在退出，异步 unlink 可能来不及跑完。
+     */
+    scoped.effect(() => () => {
+      try {
+        const names = readdirSync(CACHE_DIR);
+        for (const name of names) {
+          if (!name.endsWith('.wav')) continue;
+          try {
+            unlinkSync(join(CACHE_DIR, name));
+          } catch {
+            /* 单个文件删不掉不影响其它文件 */
+          }
+        }
+      } catch {
+        /* 目录不存在或没权限：退出阶段静默放弃 */
+      }
+    }, 'dsh-fairy-speak: cache cleanup on exit');
   });
 }
 

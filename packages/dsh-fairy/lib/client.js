@@ -3226,6 +3226,7 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			}
 			if (state.active) {
 				state.active.removeAttribute("data-speaking");
+				state.active.removeAttribute("data-paused");
 				// 失败/取消时必须一起清掉「合成中」，否则按钮会永久停在那个字样上。
 				state.active.removeAttribute("data-status");
 				state.active = null;
@@ -3238,6 +3239,40 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			if (!button) return;
 			if (value) button.setAttribute("data-status", value);
 			else button.removeAttribute("data-status");
+		}
+
+		/**
+		 * 暂停 / 继续当前这条朗读。
+		 *
+		 * 为什么不是「再按一下直接停」：长回复念到一半被打断，用户往往只是想
+		 * 先处理别的事，回来还想接着听。暂停保留 currentTime，继续时原地接上。
+		 */
+		function togglePause(button) {
+			if (!audio) return;
+			try {
+				if (audio.paused) {
+					void audio.play();
+					if (button) {
+						button.removeAttribute("data-paused");
+						button.setAttribute("data-speaking", "");
+						setStatus(button, "朗读中");
+					}
+					if (button) button.title = "朗读中（再按一下暂停）";
+				} else {
+					audio.pause();
+					if (button) {
+						// data-speaking 移除、data-paused 留下：两者都表示「这条仍是活动音频」，
+						// 再按一下继续而不是从头重念。
+						button.removeAttribute("data-speaking");
+						button.setAttribute("data-paused", "");
+						setStatus(button, "已暂停");
+					}
+					if (button) button.title = "已暂停（再按一下继续）";
+				}
+			} catch (ignored) {
+				void ignored;
+			}
+			emit();
 		}
 
 		async function speakText(text, button) {
@@ -3264,9 +3299,16 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 				const src = `${ROUTE}/audio?key=${payload.key}`;
 				audio = new Audio(src);
 				audio.volume = Math.min(1, Math.max(0, Number(state.volume) || 1));
-				// 合成已经结束，状态文字立刻撤掉；不要把「合成中」留到 play() 落地之后。
-				if (button) setStatus(button, "");
-				if (state.active) state.active.removeAttribute("data-speaking");
+				// 播放中的活动按钮必须与音频一起绑定，暂停/继续全靠它。
+				if (button) state.active = button;
+				// 合成已结束，把「合成中」换成「朗读中」。
+				// 注意：这里**不能**移除 data-speaking —— 它是播放中「再按一下就是暂停」
+				// 的唯一判据，移掉之后按钮就变成「重新合成」，暂停/继续全失效。
+				if (button) {
+					setStatus(button, "朗读中");
+					button.setAttribute("data-speaking", "");
+					button.title = "朗读中（再按一下暂停）";
+				}
 				audio.addEventListener("ended", () => stop(), { once: true });
 				audio.addEventListener("error", () => {
 					state.lastError = "音频播放失败";
@@ -3293,14 +3335,18 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			button.type = "button";
 			button.className = BTN_CLASS;
 			button.setAttribute(BTN_ATTR, "");
-			button.setAttribute("aria-label", "朗读这条回复");
-			button.title = "朗读这条回复";
+			button.setAttribute("aria-label", "朗读这条回复（再按一下暂停）");
+			button.title = "朗读这条回复（再按一下暂停）";
 			button.innerHTML = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 1.6a.75.75 0 0 1 .75.75v11.3a.75.75 0 0 1-1.28.53L4.3 11.03H2.5A1.5 1.5 0 0 1 1 9.53v-3.1A1.5 1.5 0 0 1 2.5 4.9h1.8L7.47 1.8A.75.75 0 0 1 8 1.6Zm3.23 2.6a.75.75 0 0 1 1.06 0 5.5 5.5 0 0 1 0 7.6.75.75 0 0 1-1.06-1.06 4 4 0 0 0 0-5.48.75.75 0 0 1 0-1.06Zm-1.6 1.6a.75.75 0 0 1 1.06 0 3.2 3.2 0 0 1 0 4.4.75.75 0 1 1-1.06-1.06 1.7 1.7 0 0 0 0-2.28.75.75 0 0 1 0-1.06Z"/></svg>';
 			button.addEventListener("click", (event) => {
 				event.preventDefault();
 				event.stopPropagation();
-				if (button.hasAttribute("data-speaking")) {
-					stop();
+				// 同一个按钮再按一下 = 暂停/继续；换一条回复才是重新朗读。
+				// 注意不要只看 data-speaking：暂停时它是被移除的，只看它会导致
+				// 「暂停后按一下变成从头重念」，而不是原地继续。
+				const isThisActive = audio && (state.active === button || button.hasAttribute("data-speaking") || button.hasAttribute("data-paused"));
+				if (isThisActive) {
+					togglePause(button);
 					return;
 				}
 				speakNode(node, button);
@@ -3468,6 +3514,27 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			listeners.clear();
 		}
 
+		/**
+		 * 只改音量，不碰其它设置。
+		 *
+		 * 为什么单独开一个口：侧边栏的音量按钮改完配置后，要等配置回写再触发
+		 * subscribe 才轮到 configure()，实测播放中这一段不生效——音频音量一直
+		 * 停在旧值，用户只觉得「调了没用」。这里直接落到当前播放的 element 上。
+		 */
+		function setVolume(next) {
+			const value = Number(next);
+			if (!Number.isFinite(value)) return;
+			state.volume = Math.min(1, Math.max(0, value));
+			if (audio) {
+				try {
+					audio.volume = state.volume;
+				} catch (ignored) {
+					void ignored;
+				}
+			}
+			emit();
+		}
+
 		module.exports = {
 			ROUTE,
 			MESSAGE_SELECTOR,
@@ -3475,6 +3542,7 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			subscribe,
 			snapshot,
 			configure,
+			setVolume,
 			probe,
 			preview,
 			stop,
@@ -8270,6 +8338,13 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				save(controller, "speakVolume", value);
 				// 语音包音量跟着走，避免「朗读小声、台词震耳」。
 				save(controller, "voicePackVolume", value);
+				// 直接推给 speak 模块：不要指望配置写回后再触发 subscribe——
+				// 实测那条路在播放中不生效（音频音量卡在旧值），这里显式同步一次。
+				try {
+					require_speak().setVolume(value);
+				} catch (ignored) {
+					void ignored;
+				}
 			};
 			const volumePress = useVolumePress(volume, setVolume);
 			const shownVolume = volumePress.display;
