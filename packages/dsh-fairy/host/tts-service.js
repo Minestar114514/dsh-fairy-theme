@@ -28,7 +28,7 @@
  * @module dsh-fairy-tts
  */
 import { execFile, spawn } from 'node:child_process';
-import { createWriteStream } from 'node:fs';
+import { openSync, closeSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -83,11 +83,24 @@ function killTree(pid) {
   });
 }
 
+/**
+ * Coerce one config value to a non-empty string, or fall back.
+ *
+ * Needed because schemastery (3.18.5) hands a *boxed* default back for
+ * `z.string().default('')` — the value arrives as `{}`, so a plain `String(v)`
+ * would yield the literal "[object Object]" and put the log file in a
+ * directory named that. Anything that is not a usable string falls back.
+ */
+function toPath(value, fallback) {
+  if (typeof value === 'string') return value.trim() || fallback;
+  return fallback;
+}
+
 export function createTtsService(config = {}) {
-  const python = String(config.python || 'F:\\FairyVoice\\_envs\\gsv\\pythonw.exe');
-  const script = String(config.script || 'F:\\FairyVoice\\start_tts.py');
-  const port = Number(config.port) || 9880;
-  const logDir = String(config.logDir || 'F:\\FairyVoice\\_logs');
+  const python = toPath(config.python, 'F:\\FairyVoice\\_envs\\gsv\\pythonw.exe');
+  const script = toPath(config.script, 'F:\\FairyVoice\\start_tts.py');
+  const port = Number(config.port) > 0 ? Number(config.port) : 9880;
+  const logDir = toPath(config.logDir, 'F:\\FairyVoice\\_logs');
   const logFile = join(logDir, 'tts.host.log');
   const base = `http://127.0.0.1:${port}`;
 
@@ -170,11 +183,13 @@ export function createTtsService(config = {}) {
     } catch {
       /* log directory is best-effort; a failure must not block the launch */
     }
-    let out;
+    // spawn() accepts a real fd, not a lazy fs.WriteStream (its fd is null until
+    // opened), so open the log file synchronously and hand the descriptor over.
+    let logFd = null;
     try {
-      out = createWriteStream(logFile, { flags: 'a' });
+      logFd = openSync(logFile, 'a');
     } catch {
-      out = null;
+      logFd = null;
     }
     try {
       // pythonw + windowsHide: no console window at all.
@@ -182,12 +197,15 @@ export function createTtsService(config = {}) {
         cwd: 'F:\\FairyVoice',
         windowsHide: true,
         detached: false,
-        stdio: ['ignore', out || 'ignore', out || 'ignore'],
+        stdio: ['ignore', logFd ?? 'ignore', logFd ?? 'ignore'],
       });
     } catch (error) {
       state.phase = 'error';
       state.detail = String(error?.message ?? error).slice(0, 200);
       return { ok: false, phase: state.phase, detail: state.detail };
+    } finally {
+      // The child inherited its own copy of the descriptor.
+      if (logFd !== null) try { closeSync(logFd); } catch { /* ignore */ }
     }
     state.phase = 'starting';
     state.pid = child.pid || 0;
@@ -219,13 +237,18 @@ export function createTtsService(config = {}) {
   async function stop() {
     clearPoll();
     if (!state.pid) {
-      // We did not spawn it, so we must not kill a process we do not own;
-      // but if it is ours-adopted and reachable, report honestly.
+      // We did not spawn it, so we must not kill a process we do not own.
+      // If an adopted service is still reachable, it is still RUNNING: flipping the
+      // phase to `stopped` here would make the switch flicker back on the next poll.
+      if (await probeReady(900)) {
+        state.phase = 'running';
+        state.ready = true;
+        state.detail = '这是外部启动的服务，本页无法停止；请用启动它的终端关闭。';
+        return { ok: true, phase: state.phase, detail: state.detail };
+      }
       state.phase = 'stopped';
       state.ready = false;
-      state.detail = state.detail.includes('外部启动')
-        ? '这是外部启动的服务，本页无法停止；请用启动它的终端关闭。'
-        : '服务未在运行';
+      state.detail = '服务未在运行';
       return { ok: true, phase: state.phase, detail: state.detail };
     }
     const pid = state.pid;
