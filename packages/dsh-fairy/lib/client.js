@@ -3402,6 +3402,15 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			}, AUTOREAD_IDLE_MS);
 		}
 
+		/**
+		 * 朗读按钮的样式。
+		 *
+		 * right 用 -12px 而不是正值：整体右移约一个汉字的宽度（14px 字号），
+		 * 让它贴近滚动条一侧而不是挤在正文里。抽成常量是为了让「每次扫描都同步
+		 * 一遍」和「新建时设置」共用同一份定义，避免两处写歪。
+		 */
+		const SPEAK_BTN_STYLE = "position:absolute;top:2px;right:-12px;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;opacity:0;transition:opacity .12s ease";
+
 		/** Attach exactly one button per assistant row; drop buttons on rows that no longer qualify. */
 		function scan() {
 			if (disposed) return;
@@ -3417,11 +3426,17 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 					if (existing) existing.remove();
 					continue;
 				}
-				if (existing) continue;
+				// 已有按钮也要同步样式：热加载会保留上一版代码创建的旧节点，
+				// 只写「创建时设一次」的话，改位置/尺寸必须整页刷新才看得到
+				// （表现为「改了一点变化都没有」）。这里每次扫描都覆盖一次。
+				if (existing) {
+					existing.style.cssText = SPEAK_BTN_STYLE;
+					row.style.position = row.style.position || "relative";
+					continue;
+				}
 				if (!String(row.textContent ?? "").trim()) continue;
 				const button = makeButton(row);
-				// right 从 2px 收到 -12px：整体右移约一个汉字的宽度（14px 字号）。
-				button.style.cssText = "position:absolute;top:2px;right:-12px;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;opacity:0;transition:opacity .12s ease";
+				button.style.cssText = SPEAK_BTN_STYLE;
 				row.style.position = row.style.position || "relative";
 				row.appendChild(button);
 			}
