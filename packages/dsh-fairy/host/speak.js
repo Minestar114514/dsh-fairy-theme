@@ -353,28 +353,63 @@ export function apply(ctx, config = {}) {
               res.statusCode = 200;
               res.setHeader('Content-Type', 'audio/wav');
               res.setHeader('Cache-Control', 'no-store');
-              // 不设 Content-Length（分块传输），让浏览器边下边解。
-              // 注意：这里**不能**先 getReader() 再 fromWeb(body) —— 同一个
-              // ReadableStream 被锁两次会抛 "Invalid state: ReadableStream is locked"。
-              // 只走 fromWeb 一条路，没有 body 时才整体缓冲。
               if (!upstream.body) {
                 const buf = Buffer.from(await upstream.arrayBuffer());
                 res.setHeader('Content-Length', String(buf.length));
                 res.end(buf);
                 return;
               }
+              /**
+               * 上游流式响应的 WAV 头里 RIFF/data 两个长度字段都是占位值
+               * （实测 36 和 0，实际数据 86KB+），浏览器据此判定「没有音频」，
+               * 表现是点了没声或播放断续。
+               *
+               * 修法：把这两个字段改写成 0xFFFFFFFF。这是流式 WAV 的惯例标记，
+               * 表示「长度未知，一直播到流结束」，Chrome/Edge 都支持。
+               * 必须**先读够头部再转发**，不能边读边盲转。
+               */
+              const reader = upstream.body.getReader();
+              let head = Buffer.alloc(0);
+              let headDone = false;
+              // 头部通常 44 字节；循环读到 data 块长度字段为止。
+              while (!headDone) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                head = Buffer.concat([head, Buffer.from(value)]);
+                if (head.length >= 44) {
+                  const dataPos = head.indexOf(Buffer.from('data'));
+                  if (dataPos >= 0 && head.length >= dataPos + 8) headDone = true;
+                  else if (head.length > 4096) headDone = true; // 异常头部：不再等
+                }
+              }
+              // 回填长度字段（小端）。
+              if (head.length >= 8) head.writeUInt32LE(0xffffffff, 4);
+              const dataAt = head.indexOf(Buffer.from('data'));
+              if (dataAt >= 0 && head.length >= dataAt + 8) {
+                head.writeUInt32LE(0xffffffff, dataAt + 4);
+              }
+              res.write(head);
               const { Readable } = await import('node:stream');
-              const nodeStream = Readable.fromWeb(upstream.body);
-              nodeStream.on('error', () => {
+              // 把剩余部分包成 Node 流继续转发。
+              const rest = new Readable({
+                read() {
+                  reader.read().then(({ value, done }) => {
+                    if (done) this.push(null);
+                    else this.push(Buffer.from(value));
+                  }).catch(() => this.destroy());
+                },
+              });
+              rest.on('error', () => {
                 try { res.destroy(); } catch { /* ignore */ }
               });
               // 浏览器提前断开（用户暂停后关页面）时别让上游流悬着。
               res.on('close', () => {
                 try {
-                  if (!nodeStream.destroyed) nodeStream.destroy();
+                  if (!rest.destroyed) rest.destroy();
+                  reader.cancel().catch(() => {});
                 } catch { /* ignore */ }
               });
-              nodeStream.pipe(res);
+              rest.pipe(res);
               return;
             }
 

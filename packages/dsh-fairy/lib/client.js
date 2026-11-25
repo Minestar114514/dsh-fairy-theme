@@ -3294,23 +3294,19 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			}
 			emit();
 			try {
-				// 走非流的 /tts + /audio：上游流式响应的 WAV 头里 RIFF/data 两个长度
-				// 字段都是占位值（实测 36 和 0，实际数据 86KB），浏览器按头部判断
-				// 「没有音频」，表现就是「按了播放没动静」和「朗读断断续续」。
-				// 完整拿到再用 blob URL 播，头部是浏览器自己算的，100% 可播。
-				const response = await fetch(`${ROUTE}/tts`, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ text, lang: "zh", speed: state.speed, service: state.service || void 0 }),
+				// 流式播放：宿主已经把上游那个占位长度的 WAV 头改写成
+				// 0xFFFFFFFF（= 长度未知，播到流结束），实测能正常解码播放。
+				// 好处是首块约 3.7 秒就能出声，不用等整段合成完（长句 10-40 秒）。
+				const query = new URLSearchParams({
+					text,
+					lang: "zh",
+					speed: String(state.speed || 1),
 				});
-				const payload = await response.json().catch(() => null);
-				if (!response.ok || !payload?.ok) {
-					throw new Error(payload?.error || `合成失败（HTTP ${response.status}）`);
-				}
-				const src = `${ROUTE}/audio?key=${payload.key}`;
-				if (state.active) state.active = button || state.active;
+				if (state.service) query.set("service", state.service);
+				const src = `${ROUTE}/stream?${query.toString()}`;
 				audio = new Audio(src);
 				audio.volume = Math.min(1, Math.max(0, Number(state.volume) || 1));
+				audio.preload = "auto";
 				// 播放中的活动按钮必须与音频一起绑定，暂停/继续全靠它。
 				if (button) state.active = button;
 				// 注意：这里**不能**移除 data-speaking —— 它是播放中「再按一下就是暂停」
