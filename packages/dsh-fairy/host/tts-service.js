@@ -110,11 +110,15 @@ export function createTtsService(config = {}) {
     detail: '',
     /** true once /docs answers, which is the real "model loaded" signal. */
     ready: false,
+    /** true once a throwaway synthesis finished, i.e. the model is really in VRAM. */
+    warmed: false,
     since: 0,
   };
   let child = null;
   let pollTimer = null;
   let readyDeadline = 0;
+  let warmTimer = null;
+  const WARM_TIMEOUT = 150_000;
 
   /** Is something already listening on the port? Used to adopt an externally started service. */
   async function probeReady(timeout = 2500) {
@@ -127,6 +131,54 @@ export function createTtsService(config = {}) {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * 预热：/docs 返回 200 只说明 HTTP 起来了，模型还没进显存。
+   * 实测首次 /tts 要 63 秒、第二次 2.4 秒（差 26 倍），第一句话就卡在那 60 秒上。
+   * 所以「就绪」之后立刻合成一个极短句，把模型权重的加载成本从用户身上挪走。
+   * 失败无所谓：预热只是加速，不能影响服务的可用性。
+   */
+  function warmUp() {
+    if (warmTimer) return;
+    const payload = JSON.stringify({
+      text: '嗯',
+      text_lang: 'zh',
+      ref_audio_path: 'F:\\FairyVoice\\_native\\zh\\a2f4052b37c2edfd.wav',
+      prompt_text: '主人，我等待着您从洗手间王者归来。',
+      prompt_lang: 'zh',
+      text_split_method: 'cut3',
+      batch_size: 1,
+      media_type: 'wav',
+      streaming_mode: false,
+    });
+    const deadline = Date.now() + WARM_TIMEOUT;
+    const attempt = async () => {
+      warmTimer = null;
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), WARM_TIMEOUT);
+        const response = await fetch(`${base}/tts`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        // 读掉 body，确保服务端真的把整段合成跑完（否则模型并未完全加载）。
+        await response.arrayBuffer().catch(() => null);
+        if (response.ok) {
+          state.warmed = true;
+          return;
+        }
+      } catch {
+        /* 预热失败不是错误，重试一次即可 */
+      }
+      if (Date.now() < deadline && state.phase === 'running') {
+        warmTimer = setTimeout(attempt, 4000);
+      }
+    };
+    warmTimer = setTimeout(attempt, 500);
   }
 
   function clearPoll() {
@@ -150,6 +202,7 @@ export function createTtsService(config = {}) {
         state.phase = 'running';
         state.detail = '服务已就绪';
         state.since = Date.now();
+        warmUp();
         return;
       }
       if (state.phase !== 'starting' && state.phase !== 'running') return;
@@ -176,6 +229,7 @@ export function createTtsService(config = {}) {
       state.pid = 0;
       state.detail = '服务已就绪（由外部启动）';
       state.since = Date.now();
+      warmUp();
       return { ok: true, phase: state.phase, pid: 0, ready: true, detail: state.detail };
     }
     try {
@@ -253,6 +307,12 @@ export function createTtsService(config = {}) {
     }
     const pid = state.pid;
     state.phase = 'stopping';
+    state.ready = false;
+    state.warmed = false;
+    if (warmTimer) {
+      clearTimeout(warmTimer);
+      warmTimer = null;
+    }
     state.detail = '正在停止…';
     await killTree(pid);
     // Give the exit handler a moment; then force the state regardless, because a
@@ -286,6 +346,8 @@ export function createTtsService(config = {}) {
       phase: state.phase,
       pid: state.pid,
       ready: state.ready,
+      // 就绪 ≠ 可秒出。warmed 之前第一条合成还要等模型进显存（实测约 60 秒）。
+      warmed: state.warmed,
       detail: state.detail,
       log: logFile,
       port,

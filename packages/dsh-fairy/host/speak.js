@@ -117,7 +117,11 @@ async function synthesise(service, payload, key) {
     top_k: 15,
     top_p: 1,
     temperature: 1,
-    // cut3 is ~2.6x faster than cut5 at comparable quality — better for reply reading.
+    // 切分策略实测（2026-11-25，预热之后、同一参考音）：
+    //   13 字：cut0 2.99s / cut3 2.99s    39 字：cut0 6.63s / cut3 6.48s
+    // 预热后几乎无差别，所以 split 保持 cut3（分段更稳，长文本不易崩）。
+    // 真正的大头是「进程起来后的第一次合成」：实测首次 63s、第二次 2.4s，
+    // 差 26 倍——那是模型在加载，靠预热解决（见 warmup()），不是靠切分。
     text_split_method: payload.split || 'cut3',
     batch_size: 1,
     speed_factor: Number(payload.speed ?? 1) || 1,

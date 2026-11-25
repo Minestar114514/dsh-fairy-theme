@@ -3410,6 +3410,15 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			state.enabled = next.enabled === true;
 			state.autoRead = next.autoRead !== false;
 			state.volume = Number(next.volume ?? 1);
+			// 音量要能实时生效：正在念的这一条也必须跟着变，
+			// 否则用户会以为「调了没反应」（只有下一条才生效，听起来就像完全失灵）。
+			if (audio) {
+				try {
+					audio.volume = Math.min(1, Math.max(0, Number(state.volume) || 1));
+				} catch (ignored) {
+					void ignored;
+				}
+			}
 			state.speed = Number(next.speed ?? 1);
 			state.clean = next.cleanMarkdown !== false;
 			state.maxChars = Number(next.maxChars ?? 600);
@@ -9379,15 +9388,18 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					if (timerRef.current) clearTimeout(timerRef.current);
 				};
 			}, []);
-			// 只在「加载中 / 停止中」时轮询，稳定后自己停，避免一直占着定时器。
+			// 只在「加载中 / 停止中 / 还没预热完」时轮询，稳定后自己停，避免一直占着定时器。
+			// 为什么 warmed 也要轮询：ready 只代表 HTTP 起来了，第一句还要等模型进显存
+			// （实测约 60 秒），不盯着就一直显示「已就绪」，用户点朗读会以为卡死。
 			React.useEffect(() => {
 				if (timerRef.current) clearTimeout(timerRef.current);
-				if (snap.phase !== "starting" && snap.phase !== "stopping") return;
+				const transient = snap.phase === "starting" || snap.phase === "stopping" || (snap.phase === "running" && snap.warmed !== true);
+				if (!transient) return;
 				timerRef.current = setTimeout(() => { void read(); }, 1500);
 				return () => {
 					if (timerRef.current) clearTimeout(timerRef.current);
 				};
-			}, [snap.phase, snap.pid, read]);
+			}, [snap.phase, snap.pid, snap.warmed, read]);
 			React.useEffect(() => { void read(); }, [read]);
 			const call = (action) => {
 				setBusy(true);
@@ -9419,7 +9431,9 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			else if (phase === "starting") tone = "warn";
 			let text = "尚未启动";
 			if (phase === "starting") text = "模型加载中，通常需要 30-60 秒…";
-			else if (phase === "running" && tts.snap.ready) text = "语音服务已就绪，可以朗读了";
+			else if (phase === "running" && tts.snap.ready && tts.snap.warmed === true) text = "语音服务已就绪，可以朗读了";
+			// ready 但还没预热：模型在进显存，这时候点朗读会等很久，必须说清楚。
+			else if (phase === "running" && tts.snap.ready) text = "模型预热中，第一句稍慢…";
 			else if (phase === "running") text = "服务在运行但尚未就绪";
 			else if (phase === "stopping") text = "正在停止…";
 			else if (phase === "error") text = tts.snap.detail || "启动失败";
