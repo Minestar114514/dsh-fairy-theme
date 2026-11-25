@@ -120,6 +120,12 @@ export function createTtsService(config = {}) {
   let pollTimer = null;
   let readyDeadline = 0;
   let warmTimer = null;
+  /** 预热正在进行（含重试等待），防止 status() 每次轮询都再排一次。 */
+  let warmPending = false;
+  /** 预热放弃/失败的原因，仅用于排查，不阻塞 UI。 */
+  let warmError = '';
+  /** 预热超时后放弃：UI 不再显示进度条，按「可以朗读」处理。 */
+  let warmedGaveUp = false;
   const WARM_TIMEOUT = 150_000;
 
   /** Is something already listening on the port? Used to adopt an externally started service. */
@@ -142,7 +148,8 @@ export function createTtsService(config = {}) {
    * 失败无所谓：预热只是加速，不能影响服务的可用性。
    */
   function warmUp() {
-    if (warmTimer) return;
+    if (state.warmed || warmPending) return;
+    warmPending = true;
     const payload = JSON.stringify({
       text: '嗯',
       text_lang: 'zh',
@@ -171,14 +178,21 @@ export function createTtsService(config = {}) {
         await response.arrayBuffer().catch(() => null);
         if (response.ok) {
           state.warmed = true;
+          warmPending = false;
           return;
         }
-      } catch {
-        /* 预热失败不是错误，重试一次即可 */
+        warmError = `预热返回 ${response.status}`;
+      } catch (error) {
+        warmError = String(error?.message ?? error).slice(0, 120);
       }
       if (Date.now() < deadline && state.phase === 'running') {
         warmTimer = setTimeout(attempt, 4000);
+        return;
       }
+      // 到点还没成功：放弃预热但**不要卡住界面**。warmed 保持 false 会让
+      // 进度条永远停在 90%，所以这里标记成「放弃」，UI 显示可朗读。
+      warmPending = false;
+      warmedGaveUp = true;
     };
     warmTimer = setTimeout(attempt, 500);
   }
@@ -375,6 +389,10 @@ export function createTtsService(config = {}) {
       clearTimeout(warmTimer);
       warmTimer = null;
     }
+    // 停止会释放显存；下次启动必须重新预热，所以三个标记一起复位。
+    warmPending = false;
+    warmedGaveUp = false;
+    warmError = '';
     state.detail = '正在停止…';
     await killTree(pid);
     // Give the exit handler a moment; then force the state regardless, because a
@@ -399,12 +417,22 @@ export function createTtsService(config = {}) {
         state.ready = true;
         state.detail = '服务已就绪（由外部启动）';
         state.since = Date.now();
+        // 收养外部实例时也要预热：否则 warmed 永远是 false，
+        // 进度条会一直挂着「加载中」，用户看到的就是「一直加载不完」。
+        warmUp();
       }
     } else if (state.phase === 'running' && !state.ready) {
       state.ready = await probeReady(900);
+      if (state.ready) warmUp();
+    }
+    // running 但还没预热、也没有在预热：补一次（宿主刚重启时状态是全新的）。
+    if (state.phase === 'running' && state.ready && !state.warmed && !warmPending) {
+      warmUp();
     }
     // 加载进度只在「启动中 / 启动了但还没预热完」时读；稳定运行时不碰磁盘。
-    const loading = state.phase === 'starting' || (state.phase === 'running' && !state.warmed);
+    // 预热放弃后也算「加载结束」，否则进度条会永远停在 90% 上。
+    const warmedDone = state.warmed || warmedGaveUp;
+    const loading = state.phase === 'starting' || (state.phase === 'running' && !warmedDone);
     const progress = loading ? await readProgress() : null;
     return {
       ok: true,
@@ -412,7 +440,9 @@ export function createTtsService(config = {}) {
       pid: state.pid,
       ready: state.ready,
       // 就绪 ≠ 可秒出。warmed 之前第一条合成还要等模型进显存（实测约 60 秒）。
-      warmed: state.warmed,
+      // 预热失败/超时也会给 true：模型没热起来不该让界面永远转圈。
+      warmed: warmedDone,
+      warmedError: warmError || undefined,
       progress,
       detail: state.detail,
       log: logFile,
