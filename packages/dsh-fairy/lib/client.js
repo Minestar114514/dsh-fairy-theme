@@ -8079,6 +8079,161 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		 * 缩小开关、把音量退化成「−/+」——挤出来的妥协没法靠调色救回来。
 		 * 全部直接读写同一份 controller 设置，和设置页是同一状态。
 		 */
+		function clampVolume(next) {
+			return Math.min(1, Math.max(0, Math.round(next * 100) / 100));
+		}
+		/**
+		 * 音量按钮的「点按 1% / 长按 1.5s 后加速连发」。
+		 *
+		 * 为什么不用 onClick：onClick 在指针抬起时才触发，拿不到「按住了多久」；
+		 * 而且长按结束还会补一次 click，和连发叠起来会多跳一格。用 pointerdown
+		 * 立刻走一步（点击有即时反馈），1.5s 内松手就只走这一格。
+		 *
+		 * 为什么要合并写配置（而不是每次点击都写）：controller.set 每次触发一次
+		 * 异步持久化，连点/连发会让多笔写入并行在途、**乱序落盘**——实测连点 5 次
+		 * 只掉 2%，日志里能看到 0.84 的旧回显在 0.82 之后才到达并被当成新值采信。
+		 * 所以步进全部先在本地累计并立刻反映到读数，停手 250ms 后只提交最终值，
+		 * 每次交互最多一次写入，也就不存在乱序。
+		 *
+		 * 为什么本地值不轻易清空：清空后就失去了识别「迟到旧回显」的依据。
+		 * 只有当回显既不等于本地值、也不在最近写过的那几个值里，才判定为
+		 * 外部改动（设置页 / 别处写入），这时才把控制权交还 settings。
+		 */
+		const VOL_HOLD_DELAY = 1500;
+		const VOL_REPEAT_FIRST = 80;
+		const VOL_REPEAT_MIN = 26;
+		const VOL_REPEAT_DECAY = 0.86;
+		// 停手多久后落盘；要大于连点间隔，才能把连点合并成一笔。
+		const VOL_WRITE_DELAY = 250;
+		// 记住最近写过的几个值，用于识别乱序迟到的回显。
+		const VOL_ECHO_HISTORY = 8;
+		function useVolumePress(volume, commit) {
+			const pressRef = React.useRef(null);
+			// 本地权威值；null = 完全跟随 settings。
+			const localRef = React.useRef(null);
+			// 最近提交过的值（判断回显是不是迟到的旧笔）。
+			const sentRef = React.useRef([]);
+			// 落盘定时器。
+			const writeRef = React.useRef(null);
+			// 给渲染用的本地值镜像。
+			const [localView, setLocalView] = React.useState(null);
+			// commit 走 ref：父组件每次渲染都重建 setVolume，若进 useCallback 依赖，
+			// stop 的引用就会每帧变化，卸载兜底那个 effect 每次重渲染都跑一遍 stop，
+			// 长按刚起步就被掐断。
+			const commitRef = React.useRef(commit);
+			commitRef.current = commit;
+			const applyLocal = React.useCallback((value) => {
+				localRef.current = value;
+				setLocalView(value);
+			}, []);
+			// 合并写：清掉上一个定时器，停手 VOL_WRITE_DELAY 后写当前本地值。
+			const scheduleWrite = React.useCallback(() => {
+				clearTimeout(writeRef.current);
+				writeRef.current = setTimeout(() => {
+					writeRef.current = null;
+					const value = localRef.current;
+					if (value === null) return;
+					const history = sentRef.current;
+					history.push(value);
+					if (history.length > VOL_ECHO_HISTORY) history.shift();
+					commitRef.current(value);
+				}, VOL_WRITE_DELAY);
+			}, []);
+			const stop = React.useCallback(() => {
+				const active = pressRef.current;
+				if (!active) return;
+				clearTimeout(active.hold);
+				clearTimeout(active.tick);
+				if (active.detach) active.detach();
+				pressRef.current = null;
+				scheduleWrite();
+			}, [scheduleWrite]);
+			// 组件卸载时兜底清定时器，并把未写出的值立即落盘。
+			React.useEffect(() => () => {
+				clearTimeout(writeRef.current);
+				const value = localRef.current;
+				if (value === null) return;
+				commitRef.current(value);
+			}, []);
+			// settings 回显处理：能确认是自己写的就保持本地值，能确认是外部改动才跟随。
+			React.useEffect(() => {
+				if (pressRef.current) return;
+				// 有未写出的本地值：此刻的 settings 一定是旧的，不采信。
+				if (writeRef.current) return;
+				const local = localRef.current;
+				if (local === null) return;
+				if (volume === local) return;
+				// 是我们最近写过的某个值：乱序迟到的旧回显，丢弃，别把读数拽回去。
+				if (sentRef.current.indexOf(volume) >= 0) return;
+				// 既不是本地值也不是写过的值：判定为外部改动，交给 settings。
+				sentRef.current = [];
+				applyLocal(volume);
+			}, [volume, applyLocal]);
+			const step = React.useCallback((dir) => {
+				const base = localRef.current === null ? volume : localRef.current;
+				const value = clampVolume(base + dir * 0.01);
+				if (value === base) return null;
+				applyLocal(value);
+				return value;
+			}, [volume, applyLocal]);
+			const start = React.useCallback((dir) => {
+				if (pressRef.current) return;
+				const value = step(dir);
+				if (value === null) return;
+				const active = {
+					dir,
+					value,
+					hold: null,
+					tick: null,
+					delay: VOL_REPEAT_FIRST,
+					detach: null
+				};
+				pressRef.current = active;
+				const finish = () => {
+					// 撞到 0% / 100%：就地收手，不用等松开。
+					stop();
+				};
+				const fire = () => {
+					if (pressRef.current !== active) return;
+					const next = clampVolume(active.value + active.dir * 0.01);
+					if (next === active.value) {
+						finish();
+						return;
+					}
+					active.value = next;
+					applyLocal(next);
+					active.delay = Math.max(VOL_REPEAT_MIN, active.delay * VOL_REPEAT_DECAY);
+					active.tick = setTimeout(fire, active.delay);
+				};
+				active.hold = setTimeout(fire, VOL_HOLD_DELAY);
+				// 指针在别处松开 / 窗口失焦也要收手：连发到 100% 时按钮会变
+				// disabled，pointerup 就不再落在按钮上，只靠元素事件会漏掉收尾。
+				const detach = () => {
+					window.removeEventListener("pointerup", stop);
+					window.removeEventListener("pointercancel", stop);
+					window.removeEventListener("blur", stop);
+				};
+				window.addEventListener("pointerup", stop);
+				window.addEventListener("pointercancel", stop);
+				window.addEventListener("blur", stop);
+				active.detach = detach;
+			}, [step, stop, applyLocal]);
+			// 鼠标/触控：按下即走，长按连发，松手后合并落盘。
+			const begin = React.useCallback((dir) => start(dir), [start]);
+			// 键盘：系统的按键连发自己决定节奏，每发走一格，
+			// 不走 press 锁（走了的话第二发会被 if (pressRef.current) return 挡掉）。
+			const keyDown = React.useCallback((dir) => {
+				if (pressRef.current) return;
+				if (step(dir) === null) return;
+				scheduleWrite();
+			}, [step, scheduleWrite]);
+			return {
+				begin,
+				stop,
+				keyDown,
+				display: localView === null ? volume : localView
+			};
+		}
 		function FairySidebarDock({ controller, wide }) {
 			const state = useController(controller);
 			const settings = state.settings;
@@ -8087,13 +8242,15 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			const greet = settings.greetOnEnter !== false;
 			const lowPower = settings.powerMode === "low-power";
 			// 音量取朗读音量（语音包音量跟随它一起写），夹在 0~1。
-			const volume = Math.min(1, Math.max(0, Number(settings.speakVolume ?? 1)));
+			const volume = clampVolume(Number(settings.speakVolume ?? 1));
 			const setVolume = (next) => {
-				const value = Math.min(1, Math.max(0, Math.round(next * 100) / 100));
+				const value = clampVolume(next);
 				save(controller, "speakVolume", value);
 				// 语音包音量跟着走，避免「朗读小声、台词震耳」。
 				save(controller, "voicePackVolume", value);
 			};
+			const volumePress = useVolumePress(volume, setVolume);
+			const shownVolume = volumePress.display;
 			React.useEffect(() => {
 				const root = document.documentElement;
 				root.setAttribute("data-dsh-fairy-dock", "on");
@@ -8143,7 +8300,8 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							})
 						]
 					}),
-					// ── 竖向区：上按钮（+）/ 中间音量读数 / 下按钮（−），每步 10% ──
+					// ── 竖向区：上按钮（+）/ 中间音量读数 / 下按钮（−）──
+					// 点按 1%，长按 1.5s 后加速连发（见 useVolumePress）。
 					jsxs("div", {
 						className: "dsh-fairy-dock-vol",
 						children: [
@@ -8151,20 +8309,49 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 								type: "button",
 								className: "dsh-fairy-dock-volbtn",
 								"data-glyph": "plus",
-								title: "调高音量",
+								title: "调高音量（点按 +1%，长按连续加速）",
 								"aria-label": "调高朗读音量",
-								disabled: volume >= 1,
-								onClick: () => setVolume(volume + 0.1)
+								disabled: shownVolume >= 1,
+								onPointerDown: (event) => {
+									// 只认主键；右键 / 中键不该调音量。
+									if (event.button !== 0) return;
+									// 阻止按住时的文本选择与拖动，避免指针被别处抢走。
+									event.preventDefault();
+									volumePress.begin(1);
+								},
+								onKeyDown: (event) => {
+									if (event.key !== "Enter" && event.key !== " ") return;
+									event.preventDefault();
+									// 键盘交给系统的按键连发决定节奏，这里只走一格。
+									volumePress.keyDown(1);
+								},
+								onKeyUp: (event) => {
+									if (event.key === "Enter" || event.key === " ") volumePress.stop();
+								},
+								onBlur: volumePress.stop
 							}),
-							jsx("span", { className: "dsh-fairy-dock-pct", children: `${Math.round(volume * 100)}%` }),
+							jsx("span", { className: "dsh-fairy-dock-pct", children: `${Math.round(shownVolume * 100)}%` }),
 							jsx("button", {
 								type: "button",
 								className: "dsh-fairy-dock-volbtn",
 								"data-glyph": "minus",
-								title: "调低音量",
+								title: "调低音量（点按 −1%，长按连续加速）",
 								"aria-label": "调低朗读音量",
-								disabled: volume <= 0,
-								onClick: () => setVolume(volume - 0.1)
+								disabled: shownVolume <= 0,
+								onPointerDown: (event) => {
+									if (event.button !== 0) return;
+									event.preventDefault();
+									volumePress.begin(-1);
+								},
+								onKeyDown: (event) => {
+									if (event.key !== "Enter" && event.key !== " ") return;
+									event.preventDefault();
+									volumePress.keyDown(-1);
+								},
+								onKeyUp: (event) => {
+									if (event.key === "Enter" || event.key === " ") volumePress.stop();
+								},
+								onBlur: volumePress.stop
 							})
 						]
 					})
