@@ -3157,6 +3157,9 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 		let audio = null;
 		let disposed = false;
 		let scanQueued = false;
+		// 「自动朗读」由关到开时，如果正有手动点读在播，就把补念排到播放结束之后
+		// （stop() 里消费这个标记）。不打断用户主动点的那一条。
+		let autoReadResume = false;
 
 		const emit = () => {
 			state.at = Date.now();
@@ -3240,6 +3243,17 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			}
 			state.busy = false;
 			emit();
+			// 「自动朗读」刚被打开、但当时正有手动点读在播，那条补念就排到这里：
+			// 等当前这段播完再念，既不打断用户主动点的，也不会永远不念。
+			if (autoReadResume && !disposed && state.enabled && state.autoRead) {
+				autoReadResume = false;
+				setTimeout(() => {
+					if (disposed || !state.enabled || !state.autoRead) return;
+					if (state.busy || audio) return;
+					speakLatest();
+				}, 80);
+			}
+			autoReadResume = false;
 		}
 
 		function setStatus(button, value) {
@@ -3566,16 +3580,24 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 		 *   关：停掉正在念的这一条，并清掉已排队的那次延迟朗读；
 		 *   开：念「最新且还没自动念过」的那一条，也就是关掉期间新生成的回答；
 		 *       已经听过的旧回复不会重念一遍。
+		 * 如果此时正有手动点读在播（audio 非空），不打断它：挂了 autoReadResume，
+		 * 等那条念完由 stop() 接着补念。
 		 */
 		function applyAutoReadTransition(enabled) {
 			autoReadPending = "";
 			if (autoReadTimer) clearTimeout(autoReadTimer);
 			autoReadTimer = 0;
+			autoReadResume = false;
 			if (!enabled) {
 				stop();
 				return;
 			}
-			if (state.enabled) speakLatest();
+			if (!state.enabled) return;
+			if (state.busy || audio) {
+				autoReadResume = true;
+				return;
+			}
+			speakLatest();
 		}
 
 		function configure(next) {
