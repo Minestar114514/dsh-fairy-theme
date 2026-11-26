@@ -56,8 +56,11 @@ export const Config = z.object({
   speakEnabled: z.boolean().default(false).volatile(),  // 自动朗读：回复生成完就念，不用手动点喇叭。默认开，关掉退回「只显示按钮」。
   speakAutoRead: z.boolean().default(true).volatile(),
   speakService: z.string().default(SPEAK_DEFAULT_SERVICE).volatile(),
+  // GPT-SoVITS 的参考音频（定音色的那段 wav）。必须由用户提供绝对路径：
+  // 留空时朗读会返回一条「未配置参考音频」的提示，而不是去找开发者机器上的固定路径。
+  speakRefAudio: z.string().default('').volatile(),
   // TTS 服务进程的三条路径。宿主用 pythonw + windowsHide 拉起，全程无控制台窗口；
-  // 留空则用 host/tts-service.js 里的默认值（F:\FairyVoice 下的固定路径）。
+  // 留空时从 TTS 脚本所在目录推断，没有任何硬编码的开发者路径。
   ttsPython: z.string().default('').volatile(),
   ttsScript: z.string().default('').volatile(),
   ttsPort: z.number().step(1).min(1024).max(65535).default(9880).volatile(),
@@ -79,7 +82,10 @@ export function apply(ctx, config = {}) {
     ['balance-routes', () => applyBalance(ctx)],
     ['model-balance-routes', () => applyModelBalance(ctx)],
     ['voice-pack-routes', () => applyVoicePack(ctx)],
-    ['speak-routes', () => applySpeak(ctx, { service: config?.speakService ?? SPEAK_DEFAULT_SERVICE })],
+    ['speak-routes', () => applySpeak(ctx, {
+      service: config?.speakService ?? SPEAK_DEFAULT_SERVICE,
+      refAudio: config?.speakRefAudio,
+    })],
     // 语音服务的启停也归宿主管：渲染层既不能 spawn 进程，也不能跨端口探测。
     ['tts-service', () => applyTtsService(ctx, {
       python: config?.ttsPython,

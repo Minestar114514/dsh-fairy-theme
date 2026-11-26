@@ -9,11 +9,24 @@
 | `shell.overlay` | `dsh-fairy-visual-stage` | HDD 舞台、mascot、背景、滚动条、hero/brand/power hosts |
 | `conversation.session.header.utilities` | `dsh-fairy-session-metrics` | 会话统计；order 80 |
 | 同上 | `dsh-fairy-visual-toggle` | HDD 与明暗切换；order 90 |
-| `settings.section` | `dsh-fairy-visual` | HDD 视觉；order 45 |
+| `settings.section` | `dsh-fairy-visual` | 「HDD 视觉」区块；order 45。内含 外观 / 渲染 / 主视觉 / 输入框 / 细节 / Fairy 语音包 / Fairy 朗读回复 七个分组 |
 | `conversation.hero.brand.mark` | `dsh-fairy-visual-hero-brand` | 新会话 Fairy 眼睛与字标 |
 | `sidebar.footer.action` | `balance-meter` | 余额 / 电量 / 电费 / 时段 |
+| 同上 | `dsh-fairy-dock` | 侧边栏 Fairy dock（音量 / 自动朗读 / 自动打招呼 / 省电）；order 15，排在余额卡(0)与远程控制(26)之间 |
 
 渠道余额采集器没有可见 slot，不修改模型选择器。HDD 输入坞由 Fairy 舞台挂载，是当前视觉的一部分，发布时保留。
+
+只有**一个** `settings.section` 注册（`dsh-fairy-visual`）。朗读与语音包的设置是它内部的分组，不是独立区块——这样设置页不会出现多个 Fairy 条目。
+
+宿主路由（全部只接受本机回环 + 本机 `Host`，经 `host/guard.js`）：
+
+| 路由 | 归属 | 作用 |
+| --- | --- | --- |
+| `/balance-meter` | `host/balance.js` | 余额、今日 token、电费、峰谷时段 |
+| `/model-balance` | `host/model-balance.js` | 渠道快照与 per-provider 用量 |
+| `/dsh-fairy-voice` | `host/voice-pack.js` | 语音包目录清单与音频字节（Range） |
+| `/dsh-fairy-speak` | `host/speak.js` | 朗读合成代理与缓存（`/tts`、`/stream`、`/audio`、`/clear`、`/health`） |
+| `/dsh-fairy-tts` | `host/tts-service.js` | 语音服务进程启停（`/status`、`/start`、`/stop`、`/restart`） |
 
 ## 第三方界面（不属于 Fairy）
 

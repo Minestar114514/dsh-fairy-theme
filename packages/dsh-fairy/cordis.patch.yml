@@ -3,9 +3,16 @@
 # The row id is the settings namespace: `fairy`. The client half is one module
 # under this single document, so the visual fields share one Config schema (below).
 #
-# Public defaults mirror the effective desktop state at packaging time (2026-11-19):
-# dark Fairy UI, hidden sidebar mascot and normal power mode. Every value can be
-# changed from Settings -> "HDD 视觉" without editing this file.
+# These are the PUBLIC defaults. They describe a usable theme on a machine that has
+# nothing else installed: the HDD look is on, the mascot is hidden, power is normal, and
+# every optional integration (balance channels, voice pack, read-aloud) starts disabled so
+# the plugin never spawns a process or makes a network call on its own. Every value can be
+# changed from Settings without editing this file.
+#
+# Deliberately absent: any absolute path. Reference audio, the TTS interpreter, the TTS
+# start script and the voice-pack directories are all user-supplied; shipping a
+# developer-specific `F:\...` default only produced a file-not-found the user could not
+# explain. See README「朗读回复」for the three-step setup.
 - insert:
     - id: fairy
       name: 'dsh-fairy'
@@ -23,3 +30,24 @@
         transitionSpeed: normal
         selectionLock: true
         composerDockHeight: 132
+        # Fairy 语音包：需要用户填绝对目录，默认关闭。
+        voicePackEnabled: false
+        voicePackPath: ''
+        voicePackVolume: 1
+        voicePackManualOnly: false
+        voiceAiEnabled: false
+        voiceAiPath: ''
+        voiceNativeFirst: true
+        # 朗读回复：需要用户先装好本机 GPT-SoVITS，默认全部关闭。
+        speakEnabled: false
+        speakAutoRead: true
+        speakService: 'http://127.0.0.1:9880'
+        speakVolume: 1
+        speakSpeed: 1
+        speakCleanMarkdown: true
+        speakMaxChars: 600
+        speakRefAudio: ''
+        ttsPython: ''
+        ttsScript: ''
+        ttsPort: 9880
+        ttsLogDir: ''

@@ -14,13 +14,16 @@
  *       → the audio bytes, with Range support so the renderer can seek.
  *
  * Security: loopback only, and the resolved file must stay inside the requested
- * directory. Path traversal is rejected rather than sanitised.
+ * directory. Path traversal is rejected rather than sanitised. Both checks are in
+ * ./guard.js: a string-prefix test alone is not enough because it does not resolve
+ * symlinks or junctions, so the directory and the candidate are compared with realpath.
  *
  * @module dsh-fairy-voice
  */
 import { createReadStream } from 'node:fs';
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, resolve, sep } from 'node:path';
+import { allowLocal, guardStream } from './guard.js';
 
 const ROUTE = '/dsh-fairy-voice';
 const AUDIO_EXT = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.flac', '.aac', '.opus', '.webm']);
@@ -44,12 +47,7 @@ const sendJson = (res, status, body) => {
   res.end(JSON.stringify(body));
 };
 
-const allowLoopback = (req, res) => {
-  const address = req?.socket?.remoteAddress;
-  if (!address || address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1') return true;
-  sendJson(res, 403, { ok: false, error: 'loopback-only' });
-  return false;
-};
+const allowLoopback = (req, res) => allowLocal(req, res, sendJson);
 
 /** Read `?dir=` and make sure it is an absolute, existing directory. */
 async function resolveDir(url) {
@@ -63,7 +61,15 @@ async function resolveDir(url) {
   } catch {
     return { error: '目录不存在或无法访问' };
   }
-  return { dir: absolute };
+  // Real path, so a junction or symlink in the configured directory is expanded once
+  // here instead of letting a later comparison be fooled by an unexpanded link.
+  let real;
+  try {
+    real = await realpath(absolute);
+  } catch {
+    return { error: '目录不存在或无法访问' };
+  }
+  return { dir: absolute, real };
 }
 
 /** `<dir>/voicepack.json` → an ordered list of at most LINE_COUNT filenames. */
@@ -149,14 +155,30 @@ async function scanAudio(dir) {
   }
 }
 
-/** Resolve `?file=` and refuse anything escaping the directory. */
-function resolveAudioFile(dir, file) {
+/**
+ * Resolve `?file=` and refuse anything escaping the directory.
+ *
+ * The string test alone is not a security boundary: a symlink or NTFS junction *inside*
+ * the configured directory resolves to a target outside it, and `resolve()` does not
+ * follow links. So the candidate's real path is compared against the directory's real
+ * path, and a name that realpath cannot resolve is treated as escaping.
+ */
+async function resolveAudioFile(dir, realDir, file) {
   const name = String(file ?? '').trim();
   if (!name) return { error: '缺少 file 参数' };
+  // Windows streams and device names (`a.wav:stream`, `CON`) are not audio files.
+  if (name.includes(':')) return { error: '文件名不合法' };
   const absolute = resolve(join(dir, name));
   if (absolute !== dir && !absolute.startsWith(dir + sep)) return { error: '文件不在目录内' };
   if (!AUDIO_EXT.has(extname(absolute).toLowerCase())) return { error: '不是支持的音频格式' };
-  return { file: absolute };
+  let real;
+  try {
+    real = await realpath(absolute);
+  } catch {
+    return { error: 'not-found' };
+  }
+  if (real !== realDir && !real.startsWith(realDir + sep)) return { error: '文件不在目录内' };
+  return { file: real };
 }
 
 /** Stream the file, honouring a single Range request. */
@@ -170,27 +192,54 @@ async function sendAudio(req, res, absolute) {
   }
   const type = MIME[extname(absolute).toLowerCase()] ?? 'application/octet-stream';
   const total = info.size;
-  const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers?.range ?? '').trim());
+  const range = parseRange(String(req.headers?.range ?? '').trim(), total);
   res.setHeader('Content-Type', type);
   res.setHeader('Accept-Ranges', 'bytes');
   res.setHeader('Cache-Control', 'no-store');
+  if (range === 'unsatisfiable') {
+    res.statusCode = 416;
+    res.setHeader('Content-Range', `bytes */${total}`);
+    return res.end();
+  }
   if (range) {
-    const start = range[1] ? Number(range[1]) : 0;
-    const end = range[2] ? Math.min(Number(range[2]), total - 1) : total - 1;
-    if (!Number.isFinite(start) || start > end || start >= total) {
-      res.statusCode = 416;
-      res.setHeader('Content-Range', `bytes */${total}`);
-      return res.end();
-    }
     res.statusCode = 206;
-    res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
-    res.setHeader('Content-Length', String(end - start + 1));
-    createReadStream(absolute, { start, end }).pipe(res);
+    res.setHeader('Content-Range', `bytes ${range.start}-${range.end}/${total}`);
+    res.setHeader('Content-Length', String(range.end - range.start + 1));
+    guardStream(createReadStream(absolute, { start: range.start, end: range.end }), res).pipe(res);
     return;
   }
   res.statusCode = 200;
   res.setHeader('Content-Length', String(total));
-  createReadStream(absolute).pipe(res);
+  guardStream(createReadStream(absolute), res).pipe(res);
+}
+
+/**
+ * Parse a single-range `Range` header against a known length.
+ *
+ * The previous regex collapsed `bytes=-500` (the *last* 500 bytes, RFC 7233 §2.1) into
+ * `start=0, end=500`, so a player seeking to the end got the beginning of the file.
+ * A suffix range has no start and a negative implied offset.
+ *
+ * @param header - the raw header value.
+ * @param total - the entity length.
+ * @returns undefined for "serve the whole file", the resolved bounds, or 'unsatisfiable'.
+ */
+function parseRange(header, total) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header);
+  if (!match) return undefined;
+  const [, rawStart, rawEnd] = match;
+  // `bytes=-` names no range at all: ignore the header rather than guess.
+  if (!rawStart && !rawEnd) return undefined;
+  if (!rawStart) {
+    const suffix = Number(rawEnd);
+    if (!Number.isFinite(suffix) || suffix <= 0) return 'unsatisfiable';
+    const start = Math.max(0, total - suffix);
+    return { start, end: total - 1 };
+  }
+  const start = Number(rawStart);
+  const end = rawEnd ? Math.min(Number(rawEnd), total - 1) : total - 1;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= total) return 'unsatisfiable';
+  return { start, end };
 }
 
 export function apply(ctx) {
@@ -222,7 +271,7 @@ export function apply(ctx) {
             if (tail === '/audio') {
               const target = await resolveDir(url);
               if (target.error) return sendJson(res, 400, { ok: false, error: target.error });
-              const picked = resolveAudioFile(target.dir, url.searchParams.get('file'));
+              const picked = await resolveAudioFile(target.dir, target.real, url.searchParams.get('file'));
               if (picked.error) return sendJson(res, 400, { ok: false, error: picked.error });
               return await sendAudio(req, res, picked.file);
             }

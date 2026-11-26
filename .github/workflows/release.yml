@@ -17,12 +17,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Build and verify
+      # Verify only. This must NOT rebuild the shipped client: `packages/dsh-fairy/lib/client.js`
+      # is the authoritative source, and the legacy merge (build/merge-bundles.mjs) deletes the
+      # speak / voice-pack / ZZZ / dock modules that exist nowhere else. A rebuild here would
+      # silently publish a featureless theme — that is how the 1.2.5 tarball lost them.
+      - name: Verify package and artifacts
         run: npm run build
       - name: Test
         run: npm test
       - name: Pack plugin
         run: npm run pack:plugin
+      # Assert on the tarball that will be uploaded, not on the working tree.
+      - name: Verify the packed tarball
+        run: npm run verify:release
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:

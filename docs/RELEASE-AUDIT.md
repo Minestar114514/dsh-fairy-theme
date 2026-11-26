@@ -1,5 +1,77 @@
 # dsh-fairy 发布终审记录
 
+## dsh-fairy-theme 1.2.6 · 插件市场上架前全量自检
+
+终审日期：2026-11-26。结论：**可上架。** 修复了两个会让发布物静默残废的构建缺陷，清掉 16 项
+安全/健壮性问题与 8 处硬编码开发者路径，bundle 减 71 KB，界面外观零变化。
+
+### 1. 三项上架阻断（均已修）
+
+| 阻断 | 事实 | 处置 |
+| --- | --- | --- |
+| 包名被占 | `registry.npmjs.org/dsh-fairy` → HTTP 200，仅 `0.0.1`，维护者 `dushaobindoudou`，2026-09-10 占名。`dsh-fairy-visual` / `dsh-balance-meter` / `dsh-model-balance` 亦全被占 | 公开发布名改 **`dsh-fairy-theme`**（已确认 FREE）；改名只在 `pack-release.mjs` 的临时暂存目录进行，仓库与 live profile 身份不变 |
+| 发布物是残废版 | 旧 `dsh-fairy-1.2.5.tgz` 148,319 B / 17 文件，缺 `host/speak.js`(22,595)、`host/tts-service.js`(20,153)、`host/voice-pack.js`(9,287)，`lib/client.js` 仅 574,495 B（无 `dsh-fairy-speak` / `dsh-fairy-tts` / `dsh-fairy-dock` / `FairySidebarDock` / `TtsServiceRow` / `speakAutoRead`） | 重打包 **321,391 B / 22 文件**；新增 `verify-release.mjs` 对 tarball 本身断言 11 项功能标记 |
+| 构建链会删功能 | `merge-bundles.mjs` 只合并 3 个旧源包，而 speak/voice-pack/ZZZ/dock 只存在于合并产物。实测 **900,205 → 572,243 B**，`speak.js` / `voice-pack.js` 两个 region 消失，`style.js` −230,750、`index.js` −46,953。且完整旧链路（compat→patch-balance→merge）**跑不完**：重建的 visual 半件仍带 `ae0a894` 已删的 identity 命名空间，撞 `no old identity namespace` 断言 | `merge-bundles.mjs` 默认 **dry-run**（列出将删除的功能、不写文件），删功能需 `--force`；`verify --build` 不再合并，重建半件改 `--rebuild-halves`；`release.yml` 只校验不重建 |
+
+### 2. 安全（10 项）
+
+| 级别 | 位置 | 问题 | 处置 |
+| --- | --- | --- | --- |
+| 严重→中 | 5 条路由 | 仅校验 `remoteAddress`，DSH webserver 只按 `new URL(req.url).pathname` 分发、不验 `Host`；恶意页 DNS rebinding 到 127.0.0.1 时 `Host` 仍是攻击者域名 | 新增 `host/guard.js`：回环地址 + `Host` 白名单（`127.0.0.1`/`localhost`/`[::1]`，可带端口），并区分 `host-missing` / `host-invalid` / `host-not-loopback`。Desktop 上原本另有 renderer token 门挡住普通浏览器，但兼容模式（`ordinaryBrowserEnabled`）没有，故按路由自身安全处理 |
+| 严重→中 | `speak.js` `/clear` + 退出清理 | 无校验删 `FAIRY_SPEAK_CACHE` 下**所有** `*.wav` | 只删 `^[0-9a-f]{40}\.wav$` |
+| 中 | `voice-pack.js` | `resolve(join(dir,name))` 仅字符串前缀比，符号链接 / junction 可越界 | 目录与候选文件双 `realpath` 比对；拒绝含 `:` 名 |
+| 中 | `model-balance.js` | `byProvider[provider] ??= {...}`，provider 来自 ledger 文件，`__proto__` 污染 `Object.prototype` | `Object.create(null)` + 跳过原型键 |
+| 中 | 多处 `createReadStream` | 未挂 `error`；文件在 `stat` 与首读间消失 → **宿主进程崩溃** | 统一 `guardStream()`，并监听 `res.close` 释放句柄 |
+| 中 | `speak.js` `/stream` | GET query 无长度上限（`/tts` 有 2000 字限制） | 复用 `MAX_TEXT` |
+| 中 | `tts-service.js` | 端口上任何返回 <500 的服务都被「收养」为 running（`pid=0`），永不启动自己的服务、用户永远无声 | 收养前要求 `/docs` 内容匹配 GPT-SoVITS 特征 |
+| 中 | `model-balance.js` 落盘 | 固定 `${path}.tmp`，并发 POST 互相覆盖 | 临时名加 pid + 时间 + 随机串，失败清理 |
+| 低 | `voice-pack.js` / `speak.js` `Range` | `bytes=-500` 被读成 `start=0,end=500`，player 拖末尾返错区间 | 按 RFC 7233 区分 suffix range |
+| 无 | `spawn` / `/audio` key / diagnostics | 无 `shell:true`、key 强制 40-hex、token/api-key 键 redact、balance 不回传凭据 | 已核查，无可用点 |
+
+### 3. 硬编码开发者路径（8 处全清）
+
+`F:\FairyVoice\...` 曾作为**默认值**随包发布：参考音频（`speak.js` ×1、`tts-service.js` ×1）、
+Python 解释器、启动脚本、日志目录、`spawn` 的 `cwd`。陌生人点「启动语音服务」只会看到指向别人
+磁盘的报错。
+
+处置：参考音频改为设置项 `speakRefAudio`（或 `FAIRY_REF_AUDIO`），留空返回可读提示而非假路径；
+`python` / `logDir` 由启动脚本目录推断；`cwd` 用脚本自身目录；启动前校验存在性、绝对路径与
+文件类型，缺失时点名具体字段。设置页补「参考音频」一行——此前 `ttsPython` / `ttsScript` /
+`ttsPort` / `ttsLogDir` 只存在于 Config，客户端 0 引用，用户无从修改。
+
+### 4. 性能（3 项，界面零变化）
+
+- **bundle 减 71,098 字节**：`runningEousCss` 里同一张 71,144 字符 webp 内联两次（SHA 相同），
+  提取为 `EOUS_RUNNING_WEBP` 常量后用插值引用。`verify-eous-css.mjs` 证明拼接后的 CSS 与
+  去重前**逐字节一致**（210,782 B，3 个 webp 全部保留）。
+- **常驻 rAF 循环真正遵守省电意图**：`startMotionLoop` 原本只判 `visualSuspended`，
+  `prefers-reduced-motion` 与「低功耗」都只关 CSS，每帧仍改写 7+ 节点 `transform`。
+  现加 `motionLoopAllowed()`，并在系统偏好变化 / 低功耗切换时即时启停。
+- **朗读 observer 有了清理点**：`MutationObserver` 监听整个 `document.body`，每次变更全量
+  `querySelectorAll` 消息行；`dispose()` 写好但全仓无调用点。已挂到插件作用域。
+
+### 5. 验证
+
+| 检查 | 结果 |
+| --- | --- |
+| `verify --build --package-only` | **10/10 PASS** |
+| `test-guard.mjs`（新增） | 通过：回环各写法、非回环、fail-closed、10 种恶意 Host、stream 崩溃防护 |
+| `test-host-routes.mjs`（新增） | 通过：5 条路由全部挂载；15 项拒绝（LAN / DNS rebinding / 无地址）；路径穿越、盘符相对、ADS、非音频扩展名、相对目录、`/stream` 超长、非法 key |
+| `test-merged-client.mjs` | 通过：5 slots / 0 parts errored |
+| `test-package.mjs` | 通过：21 文件 / 0 私有路径 / 4 个 manifest 字段齐全 / 可选集成默认关 |
+| 成品 tarball | `release/dsh-fairy-theme-1.2.6.tgz`，**321,391 B / 22 文件** |
+| tarball SHA-256 | `9277c2a287ca602d72b7c8cb305a7b70dec5259bbc6d1b7dd5bc0199bff52249` |
+| `verify-release.mjs`（新增） | 通过：发布名 ≠ 仓库名、21 运行时文件齐全、client 812,861 B 未缩水、11 项功能标记、0 私有路径、默认无绝对路径 |
+| 复现性 | 连续两次打包 SHA-256 一致 |
+| 本机 TTS 配置 | 参考音频 / pythonw / start_tts.py / _logs 四项均存在，已写入 live profile |
+
+### 6. 仍待用户决定
+
+- **本机安装身份**：仓库与 live profile 仍是 `dsh-fairy`。若要在本机改用 `dsh-fairy-theme`，
+  需重启 DSH Desktop 让模块 id 重新绑定——本次未动（用户明确不要擅自重启）。
+- **npm 登录**：本机 `npm whoami` → `ENEEDAUTH`，发布前需 `npm adduser`。
+- **GitHub 仓库地址**：manifest 里已填 `github.com/dsh-fairy/dsh-fairy` 占位，确定真实仓库后替换。
+
 ## dsh-fairy 1.2.5 · 打开性能优化
 
 终审日期：2026-11-21。结论：**构建、契约、独立安装与静态渲染检查通过；本版是纯性能改动，渲染结果要求与 1.2.4 逐像素一致。**

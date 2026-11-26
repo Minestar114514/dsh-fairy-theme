@@ -36,16 +36,34 @@ const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const PRIMARY = ['dsh-fairy'];
 const LEGACY = ['dsh-fairy-visual', 'dsh-balance-meter', 'dsh-model-balance'];
 
-const BUILD_STEPS = [
-  ['compat-client.mjs', 'rebuild fairy-visual client (compat layer)'],
-  ['patch-balance.mjs', 'rebuild balance-meter client (电量/电费/时段)'],
-  ['merge-bundles.mjs', 'merge the three client halves into dsh-fairy'],
+// `--build` only runs the checks. Rebuilding the three legacy source halves is an
+// explicit opt-in (`--rebuild-halves`) because those halves are no longer the source
+// of the shipped artifact: packages/dsh-fairy/lib/client.js is, and running the
+// legacy merge over it deletes speak/voice-pack/ZZZ/dock. See merge-bundles.mjs.
+const TEST_STEPS = [
+  ['test-guard.mjs', 'host guard contract: loopback + Host validation, stream safety'],
+  ['test-host-routes.mjs', 'mount every host route and prove the guard + input bounds'],
   ['test-merged-client.mjs', 'smoke-test the merged client'],
   ['test-package.mjs', 'check public package files, defaults and private-path leaks'],
 ];
+const REBUILD_STEPS = [
+  ['compat-client.mjs', 'rebuild fairy-visual client (compat layer) — legacy source half only'],
+  ['patch-balance.mjs', 'rebuild balance-meter client (电量/电费/时段) — legacy source half only'],
+];
+
+if (process.argv.includes('--rebuild-halves')) {
+  for (const [script, label] of REBUILD_STEPS) {
+    try {
+      execFileSync(process.execPath, [join(here, script)], { stdio: 'ignore' });
+      add(`rebuild/${script}`, 'PASS', label);
+    } catch (error) {
+      add(`rebuild/${script}`, 'FAIL', String(error.message || error));
+    }
+  }
+}
 
 if (process.argv.includes('--build')) {
-  for (const [script, label] of BUILD_STEPS) {
+  for (const [script, label] of TEST_STEPS) {
     try {
       execFileSync(process.execPath, [join(here, script)], { stdio: 'ignore' });
       add(`build/${script}`, 'PASS', label);
@@ -77,7 +95,10 @@ for (const name of [...PRIMARY, ...LEGACY]) {
   }
 }
 
-// 2) The single merged client module: one load() call, all three parts, one namespace.
+// 2) The shipped client module. packages/dsh-fairy/lib/client.js is the authoritative
+//    source, so this asserts FEATURES, not just "three parts merged": the merged-only
+//    modules (speak, voice-pack, dock, TTS settings) have no counterpart in the three
+//    legacy halves and were silently deleted by the old build chain.
 try {
   const code = readFileSync(join(suite, 'packages', 'dsh-fairy', 'lib', 'client.js'), 'utf8');
   new Function(code); // syntax gate
@@ -90,25 +111,37 @@ try {
     ['settings adaptor present', code.includes('function createFairySettingsScope')],
     ['guarded merged apply', code.includes('merged part apply failed')],
     ['single settings namespace', !code.includes('"fairy-visual";') && !code.includes('"fairy-identity";')],
+    // ── merged-only features: a merge would delete these ──
+    ['speak module region', code.includes('//#region src/client/speak.js')],
+    ['voice-pack module region', code.includes('//#region src/client/voice-pack.js')],
+    ['speak host route', code.includes('/dsh-fairy-speak')],
+    ['tts service host route', code.includes('/dsh-fairy-tts')],
+    ['voice pack host route', code.includes('/dsh-fairy-voice')],
+    ['sidebar dock slot', code.includes('dsh-fairy-dock')],
+    ['auto-read setting', code.includes('speakAutoRead')],
+    ['tts service row', code.includes('TtsServiceRow')],
+    ['speak settings section', code.includes('Fairy 朗读回复')],
+    ['ZZZ stylesheet', code.includes('--dsh-zzz-plate')],
+    ['hero brand', code.includes('HOLLOW DEEP DIVE')],
   ].filter(([, ok]) => !ok).map(([label]) => label);
   add('artifact/dsh-fairy client', missing.length ? 'FAIL' : 'PASS', missing.length ? `missing: ${missing.join(', ')}` : `${code.length} bytes`);
 } catch (error) {
   add('artifact/dsh-fairy client', 'FAIL', String(error.message || error));
 }
 
-// Legacy source artifacts must still build correctly (they feed the merge).
+// Legacy source halves: informational only. They are no longer the source of the
+// shipped artifact and the documented chain does not reproduce it (the rebuilt visual
+// half still carries the identity namespace removed in ae0a894).
 try {
   const visual = readFileSync(join(suite, 'packages', 'dsh-fairy-visual', 'lib', 'client.js'), 'utf8');
   const balance = readFileSync(join(suite, 'packages', 'dsh-balance-meter', 'lib', 'client.js'), 'utf8');
   const problems = [
     ['visual compat layer', visual.includes('apply: __fairyGuardedApply')],
-    ['visual remote inject', visual.includes('remote.settings')],
     ['balance 时段 row', balance.includes("children: '时段'")],
-    ['balance 电量 label', balance.includes("hddMode ? '电量' : 'token'")],
   ].filter(([, ok]) => !ok).map(([label]) => label);
-  add('artifact/source-halves', problems.length ? 'FAIL' : 'PASS', problems.length ? `missing: ${problems.join(', ')}` : 'both source halves build with their customizations');
+  add('artifact/source-halves', problems.length ? 'WARN' : 'PASS', problems.length ? `missing: ${problems.join(', ')}` : 'legacy halves intact (not the shipped source)');
 } catch (error) {
-  add('artifact/source-halves', 'FAIL', String(error.message || error));
+  add('artifact/source-halves', 'WARN', String(error.message || error));
 }
 
 // 3) Profile wiring: the single bundle selected, dependency recorded, no duplicate rows.

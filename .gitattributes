@@ -1,0 +1,15 @@
+# Line endings are part of the contract for the generated bundles, not a preference.
+#
+# `core.autocrlf=true` is the Windows default, so a fresh clone would convert these
+# artifacts to CRLF — and `build/test-package.mjs` asserts the shipped client is LF-only
+# (it is injected as a JavaScript module body, and the tested artifact is the LF one).
+# Pin exactly those four files; leave the rest to the normal autocrlf behaviour.
+packages/dsh-fairy/lib/client.js text eol=lf
+packages/dsh-fairy-visual/lib/client.js text eol=lf
+packages/dsh-balance-meter/lib/client.js text eol=lf
+packages/dsh-model-balance/lib/client.js text eol=lf
+
+# Release artifacts are binary; a tarball or image must never be normalized.
+*.tgz binary
+*.png binary
+*.ico binary

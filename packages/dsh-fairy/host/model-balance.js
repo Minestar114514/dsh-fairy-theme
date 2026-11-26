@@ -17,9 +17,10 @@
  *
  * @module dsh-model-balance
  */
-import { readFileSync, writeFileSync, renameSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { allowLocal } from './guard.js';
 
 const DSH_HOME = process.env.DSH_HOME || join(homedir(), '.dsh');
 const SETTINGS = join(DSH_HOME, 'our-free-model', 'settings.json');
@@ -86,10 +87,16 @@ function usageToday() {
   const days = ledger?.days ?? {};
   const key = Object.keys(days).sort().at(-1);
   if (!key) return { date: null, byProvider: {} };
-  const byProvider = {};
+  // A null-prototype map: the key is a provider id read from a JSON file, and a ledger
+  // entry named `__proto__` / `constructor` would otherwise write straight onto
+  // Object.prototype (`byProvider[provider] ??= {...}` plus `+=` on its fields).
+  const byProvider = Object.create(null);
   for (const [entryKey, row] of Object.entries(days[key] ?? {})) {
     const [, provider] = entryKey.split('|');
     if (!provider) continue;
+    // Still skip keys that are only meaningful to the prototype chain, so a hostile
+    // ledger cannot pollute `Object.keys` output for consumers that expect plain data.
+    if (provider === '__proto__' || provider === 'constructor' || provider === 'prototype') continue;
     const bucket = (byProvider[provider] ??= { requests: 0, errors: 0, inputTokens: 0, outputTokens: 0, ttftSumMs: 0, ttftCount: 0, tpsSum: 0, tpsCount: 0 });
     bucket.requests += Number(row.requests) || 0;
     bucket.errors += Number(row.errors) || 0;
@@ -104,7 +111,9 @@ function usageToday() {
     bucket.avgTtftMs = bucket.ttftCount ? Math.round(bucket.ttftSumMs / bucket.ttftCount) : null;
     bucket.avgTps = bucket.tpsCount ? Math.round(bucket.tpsSum / bucket.tpsCount) : null;
   }
-  return { date: key, byProvider };
+  // Back to a plain object so JSON.stringify and the client's own `?? {}` handling see
+  // familiar data, not a null-prototype map.
+  return { date: key, byProvider: { ...byProvider } };
 }
 
 /** Last snapshot pushed by a browser page, loaded from disk on first use. */
@@ -127,12 +136,22 @@ function loadSnapshot() {
 
 function persist(next) {
   snapshot = next;
+  // A per-write unique temp name: two POSTs overlapping used to share `<path>.tmp`, so
+  // they raced on the same file and the rename could publish a half-written snapshot or
+  // fail with ENOENT after the other request consumed it.
+  const suffix = `${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   for (const path of SNAPSHOTS) {
+    const temp = `${path}.${suffix}.tmp`;
     try {
-      writeFileSync(`${path}.tmp`, JSON.stringify(next, null, 1), 'utf8');
-      renameSync(`${path}.tmp`, path);
+      writeFileSync(temp, JSON.stringify(next, null, 1), 'utf8');
+      renameSync(temp, path);
     } catch {
-      /* a read-only or missing target must not break the route */
+      // a read-only or missing target must not break the route
+      try {
+        unlinkSync(temp);
+      } catch {
+        /* temp never existed, or already renamed */
+      }
     }
   }
 }
@@ -186,10 +205,7 @@ function send(res, status, body) {
 }
 
 function allowLoopback(req, res) {
-  const address = req?.socket?.remoteAddress;
-  if (!address || address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1') return true;
-  send(res, 403, { ok: false, error: 'loopback-only' });
-  return false;
+  return allowLocal(req, res, send);
 }
 
 /** Host plugin entry: mount the loopback route once a web server exists. */

@@ -28,16 +28,21 @@ import { createReadStream } from 'node:fs';
 import { mkdir, readFile, writeFile, stat } from 'node:fs/promises';
 import { readdirSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { allowLocal, guardStream } from './guard.js';
 
 const ROUTE = '/dsh-fairy-speak';
 const DEFAULT_SERVICE = 'http://127.0.0.1:9880';
 /**
  * GPT-SoVITS 需要一段参考音频来定音色；`ref_audio_path` 在它的接口里是必填项，
- * 缺省会导致 400。这里给的是 Fairy 的一句游戏原声（最短最干净的一句），
- * 可在设置里用环境变量覆盖，但默认值必须能直接工作。
+ * 缺省会导致 400。
+ *
+ * 这里**故意不给默认值**：以前的默认值是开发者本机的 `F:\FairyVoice\...`，那个路径
+ * 会随包发给所有人，陌生人点「启动语音服务」只会看到一句找不到文件的报错。现在必须由
+ * 用户通过 `FAIRY_REF_AUDIO` 环境变量或设置里的参考音频字段提供；都没给时合成会返回
+ * 一条能看懂的提示，而不是一个指向别人机器的绝对路径。
  */
-const DEFAULT_REF_AUDIO = 'F:\\FairyVoice\\_native\\zh\\a2f4052b37c2edfd.wav';
-const DEFAULT_REF_TEXT = '主人，我等待着您从洗手间王者归来。';
+const REF_AUDIO_ENV = 'FAIRY_REF_AUDIO';
+const REF_TEXT_ENV = 'FAIRY_REF_TEXT';
 /** Wongyong-style guard: refuse absurd payloads before they reach the TTS model. */
 const MAX_TEXT = 2000;
 const CACHE_DIR = join(process.env.FAIRY_SPEAK_CACHE || join(process.env.USERPROFILE || '.', '.dsh', 'state', 'fairy-speak-cache'));
@@ -50,12 +55,31 @@ const sendJson = (res, status, body) => {
   res.end(JSON.stringify(body));
 };
 
-const allowLoopback = (req, res) => {
-  const address = req?.socket?.remoteAddress;
-  if (!address || address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1') return true;
-  sendJson(res, 403, { ok: false, error: 'loopback-only' });
-  return false;
-};
+/**
+ * Last-resort reference clip from the Host config (`speakRefAudio`), set by apply().
+ * Kept module-level so the request handlers, which are created inside `apply`, can read
+ * it without threading it through every call.
+ */
+let configRefAudio = '';
+
+/**
+ * Resolve the reference clip.
+ *
+ * Precedence: an explicit per-request value, then FAIRY_REF_AUDIO, then the Host config
+ * field (`speakRefAudio`). There is deliberately NO built-in default: the old one was a
+ * developer-machine `F:\FairyVoice\...` path that shipped to every user and failed on
+ * their machine.
+ *
+ * @param payload - the decoded request body or query payload.
+ * @returns `{ value }` or `{ error }` for a 400.
+ */
+function resolveRefAudio(payload) {
+  const value = String(payload?.refAudio ?? process.env[REF_AUDIO_ENV] ?? configRefAudio ?? '').trim();
+  if (!value) return { error: `未配置参考音频：请在设置「朗读回复」里填入参考音频的绝对路径，或设置环境变量 ${REF_AUDIO_ENV}` };
+  return { value };
+}
+
+const allowLoopback = (req, res) => allowLocal(req, res, sendJson);
 
 /** Only a loopback TTS endpoint is acceptable; anything else is a misconfiguration we refuse to proxy. */
 function normalizeService(raw) {
@@ -141,15 +165,32 @@ function fixPolyphones(text) {
   }
   return out;
 }
+/**
+ * Delete cached clips, but only files this plugin could have written.
+ *
+ * The old version unlinked every `*.wav` in CACHE_DIR. CACHE_DIR honours
+ * `FAIRY_SPEAK_CACHE`, so a user who pointed it at (or whose environment pointed it at)
+ * a music folder would lose every `.wav` there on `/clear` and again on DSH exit. An
+ * accepted cache entry is `<40 hex>.wav`, so that is the only shape removed now, and
+ * anything else in the directory is left alone.
+ */
+const CACHE_FILE = /^[0-9a-f]{40}\.wav$/;
+
+function collectCacheFiles(names) {
+  return names.filter((name) => CACHE_FILE.test(name));
+}
+
 /** Ask the TTS service to synthesise, then persist the bytes under the cache key. */
 async function synthesise(service, payload, key) {
+  const ref = resolveRefAudio(payload);
+  if (ref.error) throw new Error(ref.error);
   const body = {
     // 送进合成前统一修多音字；缓存键已按原文算好，替换不影响去重。
     text: fixPolyphones(payload.text),
     text_lang: payload.lang || 'zh',
-    // The reference clip is a real in-game Fairy line, so the timbre anchor is genuine.
-    ref_audio_path: payload.refAudio || process.env.FAIRY_REF_AUDIO || DEFAULT_REF_AUDIO,
-    prompt_text: payload.promptText || process.env.FAIRY_REF_TEXT || DEFAULT_REF_TEXT,
+    // The reference clip anchors the timbre; it is user-supplied (see resolveRefAudio).
+    ref_audio_path: ref.value,
+    prompt_text: String(payload.promptText ?? process.env[REF_TEXT_ENV] ?? ''),
     prompt_lang: payload.promptLang || payload.lang || 'zh',
     top_k: 15,
     top_p: 1,
@@ -197,28 +238,51 @@ async function sendCached(req, res, key) {
   res.setHeader('Accept-Ranges', 'bytes');
   res.setHeader('Cache-Control', 'no-store');
   if (range) {
-    const match = /bytes=(\d*)-(\d*)/.exec(String(range));
+    const match = /^bytes=(\d*)-(\d*)$/.exec(String(range).trim());
     if (match) {
-      let start = match[1] ? Number(match[1]) : 0;
-      let end = match[2] ? Number(match[2]) : total - 1;
-      if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= total) {
-        res.statusCode = 416;
-        res.setHeader('Content-Range', `bytes */${total}`);
-        return res.end();
+      // A suffix range (`bytes=-500`) means the LAST 500 bytes; the old code read it as
+      // `start=0, end=500`, so seeking to the end of a clip replayed the beginning.
+      let start;
+      let end;
+      if (!match[1] && match[2]) {
+        const suffix = Number(match[2]);
+        if (!Number.isFinite(suffix) || suffix <= 0) {
+          res.statusCode = 416;
+          res.setHeader('Content-Range', `bytes */${total}`);
+          return res.end();
+        }
+        start = Math.max(0, total - suffix);
+        end = total - 1;
+      } else if (!match[1] && !match[2]) {
+        // `bytes=-` names no range; fall through to the whole file.
+        start = undefined;
+      } else {
+        start = Number(match[1]);
+        end = match[2] ? Math.min(Number(match[2]), total - 1) : total - 1;
       }
-      end = Math.min(end, total - 1);
-      res.statusCode = 206;
-      res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
-      res.setHeader('Content-Length', String(end - start + 1));
-      return createReadStream(file, { start, end }).pipe(res);
+      if (start !== undefined) {
+        if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= total) {
+          res.statusCode = 416;
+          res.setHeader('Content-Range', `bytes */${total}`);
+          return res.end();
+        }
+        res.statusCode = 206;
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+        res.setHeader('Content-Length', String(end - start + 1));
+        return guardStream(createReadStream(file, { start, end }), res).pipe(res);
+      }
     }
   }
   res.statusCode = 200;
   res.setHeader('Content-Length', String(total));
-  return createReadStream(file).pipe(res);
+  return guardStream(createReadStream(file), res).pipe(res);
 }
 
 export function apply(ctx, config = {}) {
+  // The reference clip is user-owned data: the settings box wins per request, so Config
+  // is only the fallback for an unset field. Reading it here (not at module load) also
+  // means a Config edit is picked up on the next apply.
+  configRefAudio = typeof config?.refAudio === 'string' ? config.refAudio : '';
   ctx.inject(['webServer'], (scoped) => {
     const server = scoped.webServer;
     /**
@@ -285,12 +349,12 @@ export function apply(ctx, config = {}) {
 
             if (tail === '/clear') {
               // Cache is content-addressed and harmless to drop; let the UI reclaim space.
+              // Only filenames this plugin writes are removed — see collectCacheFiles.
               await mkdir(CACHE_DIR, { recursive: true });
               const { readdir, unlink } = await import('node:fs/promises');
-              const names = await readdir(CACHE_DIR);
+              const names = collectCacheFiles(await readdir(CACHE_DIR));
               let removed = 0;
               for (const name of names) {
-                if (!name.endsWith('.wav')) continue;
                 try {
                   await unlink(join(CACHE_DIR, name));
                   removed += 1;
@@ -323,6 +387,10 @@ export function apply(ctx, config = {}) {
                 service: url.searchParams.get('service') || undefined,
               };
               if (!payload.text) return sendJson(res, 400, { ok: false, error: '缺少 text' });
+              // `/tts` enforces MAX_TEXT on its JSON body; this GET path had no bound at
+              // all, so a caller could push an unbounded string into the TTS model (and
+              // into the URL) straight from a query string.
+              if (payload.text.length > MAX_TEXT) return sendJson(res, 400, { ok: false, error: `文本过长（上限 ${MAX_TEXT} 字）` });
               const svc = resolveService(payload.service);
               if (svc.error) return sendJson(res, 400, { ok: false, error: svc.error });
               /**
@@ -342,14 +410,16 @@ export function apply(ctx, config = {}) {
                * 首块 6.6s 太慢，而 4 的 0.74x 已经够用。
                */
               const isLong = String(payload.text || '').length > 60;
+              const ref = resolveRefAudio(payload);
+              if (ref.error) return sendJson(res, 400, { ok: false, error: ref.error });
               const upstream = await fetch(`${svc.base}/tts`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   text: fixPolyphones(payload.text),
                   text_lang: payload.lang || 'zh',
-                  ref_audio_path: payload.refAudio || process.env.FAIRY_REF_AUDIO || DEFAULT_REF_AUDIO,
-                  prompt_text: payload.promptText || process.env.FAIRY_REF_TEXT || DEFAULT_REF_TEXT,
+                  ref_audio_path: ref.value,
+                  prompt_text: String(payload.promptText ?? process.env[REF_TEXT_ENV] ?? ''),
                   prompt_lang: payload.promptLang || payload.lang || 'zh',
                   top_k: 15,
                   top_p: 1,
@@ -448,9 +518,10 @@ export function apply(ctx, config = {}) {
      */
     scoped.effect(() => () => {
       try {
-        const names = readdirSync(CACHE_DIR);
+        // Only files this plugin writes: CACHE_DIR is configurable through
+        // FAIRY_SPEAK_CACHE, and clearing every *.wav there would delete user audio.
+        const names = collectCacheFiles(readdirSync(CACHE_DIR));
         for (const name of names) {
-          if (!name.endsWith('.wav')) continue;
           try {
             unlinkSync(join(CACHE_DIR, name));
           } catch {

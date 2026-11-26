@@ -1,15 +1,18 @@
 {
   "name": "fairy-suite",
-  "version": "1.2.1",
+  "version": "1.2.6",
   "private": true,
   "type": "module",
-  "description": "Reproducible source and release tooling for the single dsh-fairy DSH bundle",
+  "description": "Reproducible source and release tooling for the single dsh-fairy DSH bundle (published as dsh-fairy-theme)",
   "scripts": {
     "build": "node build/verify.mjs --build --package-only",
-    "test": "node build/test-merged-client.mjs && node build/test-package.mjs && node --test packages/dsh-balance-meter/test/*.test.js",
+    "test": "node build/test-guard.mjs && node build/test-host-routes.mjs && node build/test-merged-client.mjs && node build/test-package.mjs && node --test packages/dsh-balance-meter/test/*.test.js",
     "verify": "node build/verify.mjs --package-only",
     "verify:desktop": "node build/verify.mjs",
-    "pack:plugin": "node build/pack-release.mjs"
+    "verify:release": "node build/verify-release.mjs",
+    "pack:plugin": "node build/pack-release.mjs",
+    "release": "node build/verify.mjs --build --package-only && node build/pack-release.mjs && node build/verify-release.mjs",
+    "rebuild:halves": "node build/verify.mjs --rebuild-halves --package-only"
   },
   "engines": {
     "node": ">=20"

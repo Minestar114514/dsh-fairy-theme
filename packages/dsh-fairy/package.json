@@ -1,18 +1,36 @@
 {
   "name": "dsh-fairy",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "private": false,
   "type": "module",
-  "description": "Complete Fairy HDD theme for DSH: animated eye and hero brand, light/dark and low-power modes, identity settings, sidebar balance and optional channel credits",
+  "description": "Complete Fairy HDD theme for DSH: animated eye and hero brand, light/dark and low-power modes, sidebar balance, Fairy voice pack and read-aloud replies through a local GPT-SoVITS service",
   "author": "dsh-fairy contributors",
   "license": "MIT AND Apache-2.0",
+  "homepage": "https://github.com/dsh-fairy/dsh-fairy#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dsh-fairy/dsh-fairy.git",
+    "directory": "packages/dsh-fairy"
+  },
+  "bugs": {
+    "url": "https://github.com/dsh-fairy/dsh-fairy/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "keywords": [
     "dsh",
+    "dsh-plugin",
     "deepseek-harness",
     "cordis",
+    "cordis-plugin",
     "theme",
     "fairy",
-    "hdd"
+    "hdd",
+    "zzz",
+    "tts",
+    "text-to-speech"
   ],
   "engines": {
     "node": ">=20",
@@ -35,10 +53,12 @@
     "host/voice-pack.js",
     "host/speak.js",
     "host/tts-service.js",
+    "host/guard.js",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
     "README.md",
+    "CHANGELOG.md",
     "FONT-LICENSES.md",
     "LICENSE",
     "NOTICE",

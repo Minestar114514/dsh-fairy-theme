@@ -2,6 +2,7 @@ import { chmodSync, readFileSync, renameSync, unlinkSync, writeFileSync } from '
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createFairyDiagnostics } from '../lib/diagnostics.js';
+import { allowLocal } from './guard.js';
 
 const DSH_HOME = process.env.DSH_HOME || join(homedir(), '.dsh');
 const CREDENTIALS_FILE = join(DSH_HOME, '.credentials.yaml');
@@ -42,6 +43,40 @@ function recordScalar(block, field) {
 }
 
 /**
+ * Hosts a signed-in DeepSeek/Doubao account grant may legitimately point at.
+ *
+ * The issuer comes from a credentials file, so it is data, not a constant. Taking
+ * `new URL(issuer).origin` and appending it to a request that carries
+ * `x-dsh-auth-token` means a swapped credentials file would ship the token to any host
+ * the file names. The origin must therefore be https and belong to a known domain.
+ */
+const ALLOWED_ISSUER_SUFFIXES = [
+  '.deepseek.com',
+  '.doubao.com',
+  '.volces.com',
+  '.bytepluses.com',
+];
+
+/**
+ * Whether an origin is a host this plugin is willing to send an account token to.
+ *
+ * @param origin - an `https://host` origin string.
+ */
+function isTrustedIssuer(origin) {
+  let parsed;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return false;
+  }
+  // Plain http would put the token on the wire in clear text.
+  if (parsed.protocol !== 'https:') return false;
+  const host = parsed.hostname.toLowerCase();
+  if (host === 'deepseek.com' || host === 'doubao.com') return true;
+  return ALLOWED_ISSUER_SUFFIXES.some((suffix) => host.endsWith(suffix));
+}
+
+/**
  * The signed-in account grant (`{ token, issuer }`) from the credentials document.
  * Server-only like the API key: the token is used for one request and never returned.
  */
@@ -52,11 +87,14 @@ function parseAccountGrant(content) {
   const token = recordScalar(block[1], 'token');
   const issuer = recordScalar(block[1], 'issuer');
   if (!token || !issuer) return undefined;
+  let origin;
   try {
-    return { token, issuer: new URL(issuer).origin };
+    origin = new URL(issuer).origin;
   } catch {
     return undefined;
   }
+  if (!isTrustedIssuer(origin)) return undefined;
+  return { token, issuer: origin };
 }
 
 function readAccountGrant() {
@@ -313,14 +351,15 @@ export function apply(ctx) {
       kind: 'exact',
       path: '/balance-meter',
       handler: async (req, res) => {
-        const remoteAddress = req?.socket?.remoteAddress;
-        if (remoteAddress && !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remoteAddress)) {
-          res.statusCode = 403;
-          res.setHeader('Content-Type', 'application/json');
-          res.setHeader('Cache-Control', 'no-store');
-          res.end(JSON.stringify({ ok: false, error: 'loopback-only' }));
-          return;
-        }
+        // Shared guard: loopback socket AND a loopback Host. A missing remote address is
+        // refused rather than admitted, and a DNS-rebound page cannot reach this route
+        // with its own Host header.
+        if (!allowLocal(req, res, (response, status, body) => {
+          response.statusCode = status;
+          response.setHeader('Content-Type', 'application/json');
+          response.setHeader('Cache-Control', 'no-store');
+          response.end(JSON.stringify(body));
+        })) return;
         rollDay();
         const balance = await getBalance();
         if (res.writableEnded || res.destroyed) return;

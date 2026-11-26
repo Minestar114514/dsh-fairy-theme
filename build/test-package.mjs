@@ -16,17 +16,37 @@ assert.equal(manifest.license, 'MIT AND Apache-2.0');
 assert.equal(manifest.main, './lib/index.js');
 assert.equal(manifest.exports?.['./client'], './lib/client.js');
 assert.ok(manifest.engines?.dsh, 'declare the tested DSH compatibility range');
+// Market listings show the source repository and support links; a bare package reads as
+// unattributed. These four were all missing before the 1.2.6 audit.
+for (const field of ['homepage', 'repository', 'bugs', 'publishConfig']) {
+  assert.ok(manifest[field], `published manifest must declare ${field}`);
+}
+assert.equal(manifest.publishConfig?.access, 'public');
+assert.equal(manifest.repository?.type, 'git');
 
 const required = [
   'lib/index.js', 'lib/client.js', 'lib/diagnostics.js',
   'host/balance.js', 'host/model-balance.js',
-  'host/voice-pack.js', 'host/speak.js', 'host/tts-service.js',
+  'host/voice-pack.js', 'host/speak.js', 'host/tts-service.js', 'host/guard.js',
   'cordis.patch.yml',
   'locale/en.json', 'locale/zh.json', 'icon.svg',
-  'README.md', 'FONT-LICENSES.md', 'LICENSE', 'NOTICE',
+  'README.md', 'CHANGELOG.md', 'FONT-LICENSES.md', 'LICENSE', 'NOTICE',
   'licenses/Apache-2.0.txt', 'licenses/Fairy-DSH-NOTICE.txt', 'licenses/ZZZ-theme-MIT.txt',
 ];
 for (const file of required) assert.ok(existsSync(join(pkg, file)), `missing package file: ${file}`);
+// `files` must actually publish what the runtime needs; a missing entry ships a package
+// whose lib/index.js cannot resolve its own imports.
+for (const file of required) {
+  if (file.startsWith('licenses/')) {
+    assert.ok(manifest.files.includes('licenses/*.txt'), 'licenses must be published');
+    continue;
+  }
+  if (file.startsWith('locale/')) {
+    assert.ok(manifest.files.includes('locale/*.json'), 'locale must be published');
+    continue;
+  }
+  assert.ok(manifest.files.includes(file), `${file} must be listed in package.json files`);
+}
 // Every runtime host module the client half imports must also be in `files`,
 // or the tarball ships a package whose lib/index.js cannot resolve its imports.
 const hostFiles = readdirSync(join(pkg, 'host')).filter((name) => name.endsWith('.js'));
@@ -111,30 +131,92 @@ assert.ok(captionBlock.includes('background-color:rgba(0,0,0,.125)'), 'caption s
 // .dshDesktopFrame painted a flat rgb(19,19,19) over the textured body.
 assert.ok(zzzSource.includes('[class*="dshDesktopFrame"]'), 'shell frame must not paint over the halftone above the conversation surface');
 
-const runtimeFiles = [
+// Every shipped runtime file is checked for developer-machine paths and credentials —
+// including the ones added later (guard.js, speak.js, tts-service.js), which the old list
+// omitted. That omission is why `F:\FairyVoice\...` shipped in five places while this test
+// stayed green.
+const shipped = [
   'package.json', 'cordis.patch.yml', 'lib/index.js', 'lib/client.js',
   'lib/diagnostics.js', 'host/balance.js', 'host/model-balance.js',
+  'host/voice-pack.js', 'host/speak.js', 'host/tts-service.js', 'host/guard.js',
+  'README.md', 'CHANGELOG.md', 'NOTICE', 'FONT-LICENSES.md',
+  'locale/en.json', 'locale/zh.json',
 ];
-for (const file of runtimeFiles) {
+// `F:\FairyVoice`, `D:/runningfile`, `C:\Users\<name>`, and the local account id.
+//
+// Prose in a comment may legitimately *describe* the path that used to ship (the fix is
+// worth documenting); what must never appear is an executable path. So comments and the
+// changelog are stripped before matching, and the docs are checked only for a real
+// drive-letter path outside backticks.
+const PRIVATE_PATH = /[A-Za-z]:[\\/](?:FairyVoice|runningfile|deepseek\b)|C:[\\/]Users[\\/](?!<)|21051/;
+
+/** Remove line comments, block comments, and Markdown fenced blocks. */
+function stripProse(text, file) {
+  if (file.endsWith('.md')) {
+    return text.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
+  }
+  if (file.endsWith('.yml')) return text.replace(/^\s*#.*$/gm, '');
+  return text
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+}
+
+for (const file of shipped) {
   const source = readFileSync(join(pkg, file), 'utf8');
-  assert.doesNotMatch(source, /D:\/runningfile|E:\/deepseek|21051/, `${file} contains a developer-machine path`);
+  assert.doesNotMatch(stripProse(source, file), PRIVATE_PATH, `${file} contains a developer-machine path`);
   assert.doesNotMatch(source, /sk-[A-Za-z0-9]{16,}/, `${file} appears to contain a credential`);
 }
-for (const file of ['lib/index.js', 'lib/diagnostics.js', 'host/balance.js', 'host/model-balance.js']) {
+// A default that names a real absolute path is the same leak as a literal one: on a
+// stranger's machine it points at a file they do not have.
+for (const file of shipped.filter((name) => name.endsWith('.js') || name.endsWith('.yml'))) {
+  const source = readFileSync(join(pkg, file), 'utf8');
+  assert.doesNotMatch(
+    source,
+    /(?:python|script|logDir|refAudio|voicePackPath|voiceAiPath)\s*:\s*['"][A-Za-z]:/,
+    `${file} configures an absolute path as a default`,
+  );
+}
+for (const file of ['lib/index.js', 'lib/diagnostics.js', 'host/balance.js', 'host/model-balance.js', 'host/voice-pack.js', 'host/speak.js', 'host/tts-service.js', 'host/guard.js']) {
   execFileSync(process.execPath, ['--check', join(pkg, file)], { stdio: 'ignore' });
 }
 const clientSource = readFileSync(join(pkg, 'lib/client.js'), 'utf8');
 assert.ok(!clientSource.includes('\r\n'), 'generated client must use normalized LF line endings');
 new Function(clientSource);
 
+// The LF assertion above only holds if git does not undo it on checkout.
+// `core.autocrlf=true` is the Windows default, so without .gitattributes a fresh clone
+// would fail this very test with CRLF and look like a code defect.
+const attributesPath = join(suite, '.gitattributes');
+assert.ok(existsSync(attributesPath), 'the suite must ship .gitattributes so LF survives a Windows checkout');
+const attributes = readFileSync(attributesPath, 'utf8');
+for (const artifact of [
+  'packages/dsh-fairy/lib/client.js',
+  'packages/dsh-fairy-visual/lib/client.js',
+  'packages/dsh-balance-meter/lib/client.js',
+  'packages/dsh-model-balance/lib/client.js',
+]) {
+  assert.ok(
+    new RegExp(`${artifact.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+text\\s+eol=lf`).test(attributes),
+    `${artifact} must be pinned to LF in .gitattributes`,
+  );
+}
+
 const patch = readFileSync(join(pkg, 'cordis.patch.yml'), 'utf8');
 for (const setting of ['enabled: true', 'theme: dark', 'mascotVisible: false', 'powerMode: normal', 'composerDockHeight: 132']) {
   assert.ok(patch.includes(setting), `public default missing: ${setting}`);
 }
+// Optional integrations must default OFF: installing a theme must not spawn a process.
+for (const setting of ['voicePackEnabled: false', 'voiceAiEnabled: false', 'speakEnabled: false']) {
+  assert.ok(patch.includes(setting), `optional integration must default off: ${setting}`);
+}
 const modelHost = readFileSync(join(pkg, 'host/model-balance.js'), 'utf8');
 assert.ok(modelHost.includes("join(DSH_HOME, 'model-balance-snapshot.json')"));
 assert.ok(modelHost.includes('FAIRY_BALANCE_MIRROR_FILE'));
-assert.ok(modelHost.includes('loopback-only'));
-assert.ok(readFileSync(join(pkg, 'host/balance.js'), 'utf8').includes('loopback-only'));
+// Every loopback route now shares host/guard.js, which owns the 403 verdict.
+const guardHost = readFileSync(join(pkg, 'host/guard.js'), 'utf8');
+assert.ok(guardHost.includes("'loopback-only'"), 'guard must own the loopback verdict');
+for (const file of ['host/balance.js', 'host/model-balance.js', 'host/voice-pack.js', 'host/speak.js', 'host/tts-service.js']) {
+  assert.ok(readFileSync(join(pkg, file), 'utf8').includes('guard.js'), `${file} must use the shared host guard`);
+}
 
 console.log(JSON.stringify({ ok: true, package: manifest.name, version: manifest.version, files: required.length, defaults: 'current-desktop', privatePaths: 0 }, null, 2));

@@ -30,12 +30,16 @@
 import { execFile, spawn } from 'node:child_process';
 import { openSync, closeSync } from 'node:fs';
 import { mkdir, stat, open } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
+import { allowLocal } from './guard.js';
 
 const ROUTE = '/dsh-fairy-tts';
 /** How long to wait for the model to finish loading before giving up on `starting`. */
 const READY_TIMEOUT = 180_000;
 const READY_POLL_MS = 1200;
+/** Same names the speak route honours, so one environment variable configures both. */
+const REF_AUDIO_ENV = 'FAIRY_REF_AUDIO';
+const REF_TEXT_ENV = 'FAIRY_REF_TEXT';
 
 const sendJson = (res, status, body) => {
   if (res.writableEnded || res.destroyed) return;
@@ -45,23 +49,42 @@ const sendJson = (res, status, body) => {
   res.end(JSON.stringify(body));
 };
 
-const allowLoopback = (req, res) => {
-  const address = req?.socket?.remoteAddress;
-  if (!address || address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1') return true;
-  sendJson(res, 403, { ok: false, error: 'loopback-only' });
-  return false;
-};
+const allowLoopback = (req, res) => allowLocal(req, res, sendJson);
 
+/**
+ * Read a JSON request body with a hard size cap.
+ *
+ * The old version only stopped *collecting* past the limit: it never answered 413 and
+ * never destroyed the socket, so a slow oversized body could hold the connection open
+ * for as long as the client kept trickling bytes.
+ *
+ * @param req - the node:http request.
+ * @param limit - maximum accepted bytes.
+ * @returns the parsed body, `{}` for an empty body, or a Promise rejection.
+ */
 function readBody(req, limit = 8 * 1024) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
+    let settled = false;
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      req.destroy();
+      reject(error);
+    };
     req.on('data', (chunk) => {
+      if (settled) return;
       size += chunk.length;
-      if (size > limit) return;
+      if (size > limit) {
+        fail(new Error('请求体过大'));
+        return;
+      }
       chunks.push(chunk);
     });
     req.on('end', () => {
+      if (settled) return;
+      settled = true;
       if (!chunks.length) return resolve({});
       try {
         resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
@@ -69,7 +92,7 @@ function readBody(req, limit = 8 * 1024) {
         resolve({});
       }
     });
-    req.on('error', () => resolve({}));
+    req.on('error', fail);
   });
 }
 
@@ -96,11 +119,36 @@ function toPath(value, fallback) {
   return fallback;
 }
 
+/**
+ * Path defaults derived from the TTS script the user configured.
+ *
+ * The old defaults were absolute `F:\FairyVoice\...` constants — the developer's own disk
+ * layout, packaged and shipped to every user. On any other machine they point at a file
+ * that does not exist, so "start the voice service" fails with a path the user has never
+ * seen. The only honest anchor is the script itself: a conda environment's `pythonw.exe`
+ * sits next to it in practice, and logs belong in a subdirectory of that folder.
+ *
+ * @param script - the configured start script, already coerced to a string.
+ */
+function defaultsFor(script) {
+  if (!script) return { python: '', logDir: '' };
+  const home = dirname(script);
+  return { python: join(home, 'pythonw.exe'), logDir: join(home, '_logs') };
+}
+
 export function createTtsService(config = {}) {
-  const python = toPath(config.python, 'F:\\FairyVoice\\_envs\\gsv\\pythonw.exe');
-  const script = toPath(config.script, 'F:\\FairyVoice\\start_tts.py');
+  const script = toPath(config.script, '');
+  const defaults = defaultsFor(script);
+  const python = toPath(config.python, defaults.python);
+  // cwd follows the script instead of a hardcoded drive: relative imports inside the
+  // script resolve against its own folder, which is the only layout that can work.
+  const cwd = script ? dirname(script) : '';
   const port = Number(config.port) > 0 ? Number(config.port) : 9880;
-  const logDir = toPath(config.logDir, 'F:\\FairyVoice\\_logs');
+  const logDir = toPath(config.logDir, defaults.logDir);
+  // Warm-up uses the same timbre anchor as real synthesis. Both are user-supplied: no
+  // built-in default may point at a path from the developer's machine.
+  const refAudio = toPath(config.refAudio, toPath(process.env[REF_AUDIO_ENV], ''));
+  const refText = toPath(config.refText, toPath(process.env[REF_TEXT_ENV], ''));
   const logFile = join(logDir, 'tts.host.log');
   // start_tts.py 把 api_v2.py 的输出重定向到这里；解析它就能看到模型加载到哪一步。
   const childLog = join(logDir, 'tts.child.log');
@@ -120,6 +168,8 @@ export function createTtsService(config = {}) {
   let pollTimer = null;
   let readyDeadline = 0;
   let warmTimer = null;
+  /** The 2.5 s "force the state regardless" timer in stop(); must not outlive dispose. */
+  let stopTimer = null;
   /** 预热正在进行（含重试等待），防止 status() 每次轮询都再排一次。 */
   let warmPending = false;
   /** 预热放弃/失败的原因，仅用于排查，不阻塞 UI。 */
@@ -128,14 +178,26 @@ export function createTtsService(config = {}) {
   let warmedGaveUp = false;
   const WARM_TIMEOUT = 150_000;
 
-  /** Is something already listening on the port? Used to adopt an externally started service. */
+  /**
+   * Is GPT-SoVITS already listening on the port?
+   *
+   * Used to adopt an externally started service instead of spawning a second copy that
+   * cannot bind. The old test was `status < 500`, so ANY HTTP server on the port — a dev
+   * server, a proxy, an unrelated app — was adopted, `pid` stayed 0, and the plugin then
+   * reported "running" while every synthesis failed. The user was left with no voice and
+   * no error. Adoption now requires the OpenAPI document to look like GPT-SoVITS.
+   */
   async function probeReady(timeout = 2500) {
     try {
       const response = await fetch(`${base}/docs`, {
         method: 'GET',
         signal: AbortSignal.timeout(timeout),
       });
-      return response.status < 500;
+      if (response.status >= 500) return false;
+      // Must look like GPT-SoVITS's OpenAPI document: either it names the project, or it
+      // documents the /tts path. Anything else on this port is not ours to adopt.
+      const text = await response.text().catch(() => '');
+      return /gpt[-_ ]?sovits/i.test(text) || /"\/tts"/.test(text);
     } catch {
       return false;
     }
@@ -150,11 +212,19 @@ export function createTtsService(config = {}) {
   function warmUp() {
     if (state.warmed || warmPending) return;
     warmPending = true;
+    // The warm-up needs the same reference clip the real synthesis uses; without one
+    // there is nothing to warm, so skip instead of failing on a made-up path.
+    if (!refAudio) {
+      warmPending = false;
+      warmError = `未配置参考音频（设置「朗读回复」或环境变量 ${REF_AUDIO_ENV}）`;
+      warmedGaveUp = true;
+      return;
+    }
     const payload = JSON.stringify({
       text: '嗯',
       text_lang: 'zh',
-      ref_audio_path: 'F:\\FairyVoice\\_native\\zh\\a2f4052b37c2edfd.wav',
-      prompt_text: '主人，我等待着您从洗手间王者归来。',
+      ref_audio_path: refAudio,
+      prompt_text: refText,
       prompt_lang: 'zh',
       text_split_method: 'cut3',
       batch_size: 1,
@@ -313,6 +383,31 @@ export function createTtsService(config = {}) {
     } catch {
       /* log directory is best-effort; a failure must not block the launch */
     }
+    // Refuse a launch that cannot work, with a message naming the actual field. The old
+    // code spawned whatever strings Config held and reported a raw ENOENT.
+    const missing = [];
+
+    if (!script) missing.push('TTS 启动脚本');
+    else if (!isAbsolute(script)) missing.push('TTS 启动脚本必须是绝对路径');
+    if (!python) missing.push('Python 解释器');
+    else if (!isAbsolute(python)) missing.push('Python 解释器必须是绝对路径');
+    if (missing.length > 0) {
+      state.phase = 'error';
+      state.detail = `语音服务未配置：${missing.join('、')}（设置 → Fairy 朗读回复 → 语音服务）`;
+      return { ok: false, phase: state.phase, detail: state.detail };
+    }
+    // Both must exist before spawning: a mistyped path otherwise surfaces as a child that
+    // exits instantly, which reads to the user as "启动没反应".
+    for (const [label, target] of [['TTS 启动脚本', script], ['Python 解释器', python]]) {
+      try {
+        const info = await stat(target);
+        if (!info.isFile()) throw new Error('not a file');
+      } catch {
+        state.phase = 'error';
+        state.detail = `${label}不存在或不是文件：${target}`;
+        return { ok: false, phase: state.phase, detail: state.detail };
+      }
+    }
     // spawn() accepts a real fd, not a lazy fs.WriteStream (its fd is null until
     // opened), so open the log file synchronously and hand the descriptor over.
     let logFd = null;
@@ -322,9 +417,10 @@ export function createTtsService(config = {}) {
       logFd = null;
     }
     try {
-      // pythonw + windowsHide: no console window at all.
+      // pythonw + windowsHide: no console window at all. cwd is the script's own folder so
+      // relative imports inside it resolve; a hardcoded drive only worked on one machine.
       child = spawn(python, [script], {
-        cwd: 'F:\\FairyVoice',
+        cwd: cwd || undefined,
         windowsHide: true,
         detached: false,
         stdio: ['ignore', logFd ?? 'ignore', logFd ?? 'ignore'],
@@ -397,7 +493,9 @@ export function createTtsService(config = {}) {
     await killTree(pid);
     // Give the exit handler a moment; then force the state regardless, because a
     // hung process must not leave the UI stuck on "正在停止".
-    setTimeout(() => {
+    if (stopTimer) clearTimeout(stopTimer);
+    stopTimer = setTimeout(() => {
+      stopTimer = null;
       if (state.phase === 'stopping') {
         state.phase = 'stopped';
         state.ready = false;
@@ -452,6 +550,17 @@ export function createTtsService(config = {}) {
 
   function dispose() {
     clearPoll();
+    // Timers created outside the poll loop used to survive dispose and keep fetching
+    // 127.0.0.1 after the plugin was unloaded. Clear every one of them.
+    if (warmTimer) {
+      clearTimeout(warmTimer);
+      warmTimer = null;
+    }
+    if (stopTimer) {
+      clearTimeout(stopTimer);
+      stopTimer = null;
+    }
+    warmPending = false;
     // Never kill on dispose: the host may reload while the user is still talking
     // to Fairy. Stopping is an explicit user action, not a side effect of a reload.
     child = null;
@@ -509,16 +618,22 @@ export function apply(ctx, config = {}) {
         const method = String(req.method ?? 'GET').toUpperCase();
         try {
           if (tail === '/status') return sendJson(res, 200, await service.status());
-          if (tail === '/start' && method === 'POST') {
-            await readBody(req);
-            return sendJson(res, 200, await service.start());
-          }
-          if (tail === '/stop' && method === 'POST') {
-            await readBody(req);
-            return sendJson(res, 200, await service.stop());
-          }
-          if (tail === '/restart' && method === 'POST') {
-            await readBody(req);
+          // The POST routes take no parameters; the body is drained only so a client that
+          // sends one does not leave the socket half-read. An oversized body is the one
+          // case worth distinguishing, because it is a client bug, not a server fault.
+          const drain = async () => {
+            try {
+              await readBody(req);
+              return true;
+            } catch {
+              sendJson(res, 413, { ok: false, error: '请求体过大' });
+              return false;
+            }
+          };
+          if ((tail === '/start' || tail === '/stop' || tail === '/restart') && method === 'POST') {
+            if (!(await drain())) return undefined;
+            if (tail === '/start') return sendJson(res, 200, await service.start());
+            if (tail === '/stop') return sendJson(res, 200, await service.stop());
             return sendJson(res, 200, await service.restart());
           }
           return sendJson(res, 404, { ok: false, error: 'unknown-route' });

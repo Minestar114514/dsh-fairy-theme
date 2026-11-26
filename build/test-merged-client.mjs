@@ -139,6 +139,35 @@ for (const slot of ['shell.overlay', 'sidebar.footer.action', 'conversation.sess
   if (!slotCalls.includes(slot)) throw new Error(`merged apply did not reach the slot "${slot}" (a part is missing)`);
 }
 
+// The whole suite must claim exactly ONE settings.section. Voice-pack and read-aloud
+// settings are groups inside it, not separate entries: a second registration would show
+// up as a duplicate "HDD 视觉" row in the settings sidebar.
+const settingsSections = slotRenders.filter((entry) => entry.name === 'settings.section');
+if (settingsSections.length !== 1) {
+  throw new Error(`expected exactly 1 settings.section registration, got ${settingsSections.length}`);
+}
+
+// The sidebar dock is the only surface that exposes 自动朗读, so its registration must
+// survive a rebuild. Losing it silently is what a lossy merge looked like.
+const dockSlot = slotRenders.filter((entry) => entry.name === 'sidebar.footer.action');
+if (dockSlot.length < 2) {
+  throw new Error(`sidebar.footer.action must carry both the balance card and the dock, got ${dockSlot.length}`);
+}
+
+// Merged-only modules: these exist in no legacy source half. Asserting on them here means a
+// rebuild that drops them fails the smoke test instead of shipping a featureless theme.
+for (const marker of [
+  '//#region src/client/speak.js',
+  '//#region src/client/voice-pack.js',
+  '/dsh-fairy-speak',
+  '/dsh-fairy-tts',
+  'dsh-fairy-dock',
+  'TtsServiceRow',
+  'Fairy 朗读回复',
+]) {
+  if (!source.includes(marker)) throw new Error(`merged client lost a merged-only feature: ${marker}`);
+}
+
 // Hold the host write hostage: the local UI must still switch first. This is
 // the actual responsiveness contract; a slow profile save must not freeze mode.
 const stage = slotRenders.find((entry) => entry.name === 'shell.overlay');

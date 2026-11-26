@@ -1,5 +1,79 @@
 # Changelog
 
+## 1.2.6 — 2026-11-26
+
+上架插件市场前的全量自检。以**安全加固、可发布性、构建可复现**为主，界面外观不变。
+包级细节见 [packages/dsh-fairy/CHANGELOG.md](packages/dsh-fairy/CHANGELOG.md)。
+
+### 修复了两个会让发布物残废的构建缺陷
+
+- **合并链会删功能。** `packages/dsh-fairy/lib/client.js` 已是权威源码，朗读 `speak.js`、
+  语音包 `voice-pack.js`、ZZZ 样式表、侧边栏 dock、TTS 设置界面**只存在于这个产物里**。
+  旧 `merge-bundles.mjs` 覆盖它时会一并删掉：实测 900,205 → 572,243 字节，两个 region
+  消失，`style.js` −230,750、`index.js` −46,953。现在脚本默认 **dry-run**，列出将被删除的
+  功能且不写文件；删功能需显式 `--force`。
+- **CI 第一步就是重建。** `release.yml` 的 `npm run build` 曾调用 `verify --build` → 合并，
+  也就是每次推 tag 都会先把功能清空再发布。现在 `--build` 只跑测试，重建遗留半件改为
+  `--rebuild-halves` 显式开关。
+
+顺带确认：完整的旧链路（compat → patch-balance → merge）**根本跑不完**——重建出的 visual
+半件仍带 `ae0a894` 已删除的 identity 命名空间，merge 撞在自己的断言上。旧分包不再是产物来源。
+
+### 上架阻断项
+
+- **包名冲突。** npm 上 `dsh-fairy` 已被他人占用（`0.0.1`，2026-09-10），`dsh-fairy-visual` /
+  `dsh-balance-meter` / `dsh-model-balance` 也全被占。公开发布名改为 **`dsh-fairy-theme`**，
+  在 `pack-release.mjs` 的暂存目录里改名；仓库与 live profile 身份保持不变（改工作树会让
+  客户端模块 id 变化，正在运行的主题要重启才恢复）。
+- **发布 tarball 是残废版。** 旧的 `dsh-fairy-1.2.5.tgz`（148,319 B / 17 文件）缺
+  `host/speak.js`、`host/tts-service.js`、`host/voice-pack.js`，`lib/client.js` 只有 574,495 B。
+  新 tarball 321,391 B / 22 文件，并经 `verify-release.mjs` 对**产物本身**断言 11 项功能标记。
+- **manifest 缺 4 个字段。** `homepage` / `repository` / `bugs` / `publishConfig` 全缺，市场条目
+  没有源码入口。已补，并加 `CHANGELOG.md`。
+
+### 安全
+
+- 新增 `host/guard.js`，五条回环路由共用：
+  - 拿不到 `remoteAddress` **拒绝**（原来放行）；
+  - 校验 `Host` 必须是本机名，挡住 DNS rebinding（只查 `remoteAddress` 挡不住）。
+  - 配套契约测试 `build/test-guard.mjs`。
+- 语音包 `/audio` 目录与文件双 `realpath` 比对，堵住符号链接 / junction 越界；拒绝带 `:` 名。
+- `Range` 正确处理 suffix range（`bytes=-500` 原本读成 `start=0,end=500`）。
+- 朗读缓存清理只删 `<40 hex>.wav`（原来 `/clear` 与退出会删目录下所有 `*.wav`）。
+- `model-balance` 的 `byProvider` 改 null-prototype，`__proto__` 不再污染 `Object.prototype`；
+  落盘临时名加 pid + 随机串，并发不再互相覆盖。
+- `createReadStream` 全挂 `error`（文件中途消失原本会打崩宿主进程）。
+- `/dsh-fairy-speak/stream` 补 2000 字上限；`/dsh-fairy-tts` 超限改 413 + `destroy`。
+- 账户 `issuer` 限定 https + 域名白名单，凭据被替换也不会把令牌发到任意主机。
+
+### 修正
+
+- **移除全部硬编码开发者路径**：`F:\FairyVoice\...` 曾作为默认值随包发布（参考音频、
+  Python、启动脚本、日志目录、spawn `cwd`，共 8 处）。参考音频改为设置项 `speakRefAudio`，
+  其余由启动脚本目录推断；启动前校验存在性与绝对路径，缺失时点名具体字段。
+- 语音服务「收养」校验：端口上任何返回 <500 的服务原本都被当 GPT-SoVITS 接管（`pid=0`），
+  导致永不启动自己的服务、用户永远无声。现在要求 `/docs` 内容像 GPT-SoVITS。
+- `dispose()` 清理全部定时器（卸载后仍在轮询 127.0.0.1）。
+- 设置页「朗读回复」新增「参考音频」；`ttsPython` / `ttsScript` / `ttsPort` / `ttsLogDir`
+  此前只存在于 Config，客户端从未暴露。
+
+### 性能
+
+- Eous 样式表里同一张 71 KB webp 内联两次，提取为常量后 **bundle 减 71,098 字节**，
+  注入的 CSS 逐字节不变（`build/dedupe-eous-webp.mjs`，另有 `verify-eous-css.mjs` 佐证）。
+- 唯一常驻 rAF 循环（眼睛连续动效）此前只受「暂停」约束：`prefers-reduced-motion` 与
+  「低功耗」都只关 CSS。现在两者都真正停循环，切换即时生效。
+- 朗读模块的 `MutationObserver`（监听整个 `document.body`，每次变更全量扫描消息行）
+  此前 `dispose()` 无调用点，插件卸载后仍在扫。已挂到插件作用域清理。
+
+### 文档
+
+- README 增加「朗读回复（需要本机 GPT-SoVITS）」完整章节；此前整篇 0 次提及朗读/TTS。
+- 删除已失效的「身份『铃』」描述（身份模块在 `ae0a894` 已移除），locale 同步。
+- 新增 `verify-release.mjs`：对 tarball 断言身份（发布名 ≠ 仓库名）、21 个运行时文件齐全、
+  client 体积未缩水、11 项功能标记、无私有路径、可选集成默认关闭。
+- `npm run release` 一条命令串起 build + pack + verify-release。
+
 ## 1.2.5 — 2026-11-21
 
 ### 打开性能优化（外观与布局零变化）

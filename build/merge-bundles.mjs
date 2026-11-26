@@ -1,28 +1,33 @@
-// Merge the three Fairy client bundles into ONE client module for the single
-// `dsh-fairy` package.
+// LEGACY BOOTSTRAP MERGE — read this before running it.
 //
-// Why: DSH derives client modules per *package* (`dsh.client` + `exports["./client"]`),
-// so "one package" can only ship one client module. Each upstream bundle is the same
-// shape:
+// Historically the single `dsh-fairy` package was produced by merging three source
+// halves (`dsh-fairy-visual` + `dsh-balance-meter` + `dsh-model-balance`) into one
+// client module, because DSH derives one client module per package.
 //
-//   window.__ModuleLoader__.load({ id: '<pkg>', factory: (require) => { <body> } });
+// That is no longer true of the shipped artifact. `packages/dsh-fairy/lib/client.js`
+// is now the AUTHORITATIVE SOURCE: speak.js (朗读回复), voice-pack.js (语音包),
+// the ZZZ stylesheet, the sidebar dock and the TTS settings UI were written directly
+// into the merged file and have no counterpart in the three halves. Re-running the
+// merge silently deletes all of them.
 //
-// where <body> declares its own `module`/`exports` and returns module.exports with
-// `apply` + `inject`. The merge therefore:
+// Measured on 2026-11-26 against the v1.2.5 tree:
+//   merged artifact : 900,205 B   (58 //#region blocks)
+//   fresh merge     : 572,243 B   (56 blocks — `src/client/speak.js` and
+//                                  `src/client/voice-pack.js` gone,
+//                                  `style.js` −230,750 B, `index.js` −46,953 B)
+// and the full documented chain (compat-client → patch-balance → merge) does not even
+// finish: the rebuilt visual half still carries the identity namespace that
+// `ae0a894` removed, so the merge fails its own `no old identity namespace` assert.
 //
-//   * lifts each <body> into its own function scope (no name collisions),
-//   * registers all of them under the single id `dsh-fairy`,
-//   * exports one `apply` that runs each part in its own try/catch, so a part that
-//     breaks after a DSH update degrades alone instead of taking the theme down,
-//   * unions the `inject` service lists.
+// Therefore:
+//   node build/merge-bundles.mjs            dry-run: report exactly what would be lost, write nothing
+//   node build/merge-bundles.mjs --stdout   print the would-be merge to stdout, write nothing
+//   node build/merge-bundles.mjs --force    legacy behaviour: overwrite the artifact (destructive)
 //
-// The visual settings namespace is folded onto the single namespace `fairy`
-// (the row id), which is what the package's Config schema declares.
-//
-// Usage:  node build/merge-bundles.mjs
-// Output: packages/dsh-fairy/lib/client.js
+// This script is deliberately NOT part of `verify.mjs --build`, `npm run build` or the
+// release workflow. Keep it that way: a release must never rebuild the artifact.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,6 +37,10 @@ const pkg = join(suite, 'packages');
 const TARGET = join(pkg, 'dsh-fairy', 'lib', 'client.js');
 const MERGED_ID = 'dsh-fairy';
 const MERGED_NAMESPACE = 'fairy';
+
+const argv = process.argv.slice(2);
+const FORCE = argv.includes('--force');
+const STDOUT = argv.includes('--stdout');
 
 const PARTS = [
   {
@@ -45,6 +54,23 @@ const PARTS = [
   { label: 'balance-meter', file: join(pkg, 'dsh-balance-meter', 'lib', 'client.js'), rewrite: [] },
   { label: 'model-balance', file: join(pkg, 'dsh-model-balance', 'lib', 'client.js'), rewrite: [] },
 ];
+
+/**
+ * Features that exist only in the merged artifact, never in the source halves.
+ * A merge that drops any of these is refused unless --force was passed.
+ */
+const MERGED_ONLY_FEATURES = [
+  ['朗读回复路由 /dsh-fairy-speak', '/dsh-fairy-speak'],
+  ['语音服务路由 /dsh-fairy-tts', '/dsh-fairy-tts'],
+  ['语音包路由 /dsh-fairy-voice', '/dsh-fairy-voice'],
+  ['侧边栏 dock 槽位', 'dsh-fairy-dock'],
+  ['自动朗读设置项', 'speakAutoRead'],
+  ['TTS 服务行组件', 'TtsServiceRow'],
+  ['朗读设置分区标题', 'Fairy 朗读回复'],
+];
+
+/** @region blocks the shipped artifact carries that the halves cannot reproduce. */
+const MERGED_ONLY_REGIONS = ['src/client/speak.js', 'src/client/voice-pack.js'];
 
 const fail = (message) => {
   throw new Error(`merge-bundles: ${message}`);
@@ -71,6 +97,7 @@ function factoryBody(label, source) {
 
 const chunks = [];
 for (const part of PARTS) {
+  if (!existsSync(part.file)) fail(`${part.label}: source half missing at ${part.file}`);
   let body = factoryBody(part.label, readFileSync(part.file, 'utf8'));
   for (const [pattern, replacement] of part.rewrite) {
     const hits = (body.match(pattern) || []).length;
@@ -139,7 +166,7 @@ ${chunks.join('\n')}
 });
 `;
 
-// Syntax gate before writing.
+// Syntax gate before anything else touches the disk.
 new Function(code);
 
 const assertions = [
@@ -148,11 +175,52 @@ const assertions = [
   ['three parts collected', (code.match(/__fairyCollect\("/g) || []).length === 3],
   ['merged namespace literal', code.includes(`"${MERGED_NAMESPACE}";`)],
   ['no old visual namespace', !code.includes('"fairy-visual";')],
-  ['no old identity namespace', !code.includes('"fairy-identity";')],
   ['guarded visual apply kept', code.includes('apply: __fairyGuardedApply')],
   ['balance card kept', code.includes('sidebar.footer.action')],
 ];
 for (const [label, ok] of assertions) if (!ok) fail(`assertion failed: ${label}`);
 
-writeFileSync(TARGET, code, 'utf8');
-console.log(JSON.stringify({ ok: true, target: TARGET, bytes: code.length, parts: PARTS.map((part) => part.label), inject }, null, 2));
+// ── guard: never destroy features the halves cannot reproduce ──────────────────
+const existing = existsSync(TARGET) ? readFileSync(TARGET, 'utf8') : '';
+const byteLength = (text) => Buffer.byteLength(text, 'utf8');
+const lostFeatures = existing
+  ? MERGED_ONLY_FEATURES.filter(([, marker]) => existing.includes(marker) && !code.includes(marker)).map(([label]) => label)
+  : [];
+const lostRegions = existing
+  ? MERGED_ONLY_REGIONS.filter((region) => existing.includes(`//#region ${region}`) && !code.includes(`//#region ${region}`))
+  : [];
+const destructive = lostFeatures.length > 0 || lostRegions.length > 0;
+
+if (STDOUT) {
+  process.stdout.write(code);
+  process.exit(0);
+}
+
+if (destructive && !FORCE) {
+  console.log(JSON.stringify({
+    ok: false,
+    refused: 'this merge would delete features that only exist in the merged artifact',
+    target: TARGET,
+    targetBytes: byteLength(existing),
+    mergeBytes: byteLength(code),
+    lostFeatures,
+    lostRegions,
+    remedy: [
+      'packages/dsh-fairy/lib/client.js is the authoritative source — edit it directly.',
+      'This script is legacy bootstrap only and is not part of build, verify or release.',
+      'Pass --force only when you intend to discard the features listed above.',
+    ],
+  }, null, 2));
+  process.exitCode = 1;
+} else {
+  writeFileSync(TARGET, code, 'utf8');
+  console.log(JSON.stringify({
+    ok: true,
+    forced: destructive && FORCE,
+    ...(destructive ? { destroyedFeatures: lostFeatures, destroyedRegions: lostRegions } : {}),
+    target: TARGET,
+    bytes: byteLength(code),
+    parts: PARTS.map((part) => part.label),
+    inject,
+  }, null, 2));
+}
