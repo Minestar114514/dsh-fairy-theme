@@ -3514,11 +3514,12 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 		/**
 		 * 朗读按钮的样式。
 		 *
-		 * right 用 -12px 而不是正值：整体右移约一个汉字的宽度（14px 字号），
-		 * 让它贴近滚动条一侧而不是挤在正文里。抽成常量是为了让「每次扫描都同步
-		 * 一遍」和「新建时设置」共用同一份定义，避免两处写歪。
+		 * right 用负值而不是 0：整体右移，让它贴近滚动条一侧而不是挤在正文里。
+		 * 14px 字号下一个汉字宽 14px，-26px ≈ 两个汉字宽。
+		 * 抽成常量是为了让「每次扫描都同步一遍」和「新建时设置」共用同一份定义，
+		 * 避免两处写歪。
 		 */
-		const SPEAK_BTN_STYLE = "position:absolute;top:2px;right:-12px;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;opacity:0;transition:opacity .12s ease";
+		const SPEAK_BTN_STYLE = "position:absolute;top:2px;right:-26px;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;opacity:0;transition:opacity .12s ease";
 
 		/** Attach exactly one button per assistant row; drop buttons on rows that no longer qualify. */
 		function scan() {
