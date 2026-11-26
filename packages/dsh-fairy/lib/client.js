@@ -3305,6 +3305,8 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 				if (state.service) query.set("service", state.service);
 				const src = `${ROUTE}/stream?${query.toString()}`;
 				audio = new Audio(src);
+				// 记住本次的 element：预缓冲 await 之后用它判断「中途是否已被 stop()」。
+				const currentAudio = audio;
 				audio.volume = Math.min(1, Math.max(0, Number(state.volume) || 1));
 				audio.preload = "auto";
 				// 播放中的活动按钮必须与音频一起绑定，暂停/继续全靠它。
@@ -3343,6 +3345,10 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 					}
 					if (button) setStatus(button, "缓冲中");
 				});
+				// 预缓冲期间用户可能已经关掉「自动朗读」或点了暂停：stop() 会把
+				// audio 置空/换掉。这时必须安静退出，否则后面的 addEventListener
+				// 会对 null 抛错，再被外层 catch 记成一条假的「播放失败」。
+				if (!audio || audio !== currentAudio) return;
 				audio.addEventListener("ended", () => stop(), { once: true });
 				audio.addEventListener("error", () => {
 					const code = audio?.error?.code;
@@ -3362,6 +3368,10 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 				emit();
 				await audio.play();
 			} catch (error) {
+				// AbortError = 播放被 pause()/stop() 打断（关开关、切歌都会走到），
+				// 这不是故障：不写 lastError，也不能去 stop() 掉可能已经开始的新一条。
+				if (error?.name === "AbortError") return;
+				if (audio !== currentAudio) return;
 				state.lastError = String(error?.message ?? error).slice(0, 200);
 				stop();
 			}
@@ -3406,6 +3416,9 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 		 * 给「刚打开自动朗读开关」这种场景用：那个时刻页面上的消息早已静止，
 		 * MutationObserver 不会再触发，靠 maybeAutoRead 的 1.5s 稳定窗口永远
 		 * 等不到下一次变化，用户看到的就是「开了没效果」。
+		 *
+		 * 只念「还没自动念过的那一条」：开关关掉再打开时，不把已经听过的
+		 * 旧回复重念一遍，而是把期间生成、还没念的新回答补上。
 		 */
 		function speakLatest() {
 			if (disposed || !state.enabled) return;
@@ -3547,6 +3560,24 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			scheduleScan();
 		}
 
+		/**
+		 * 自动朗读开关切换时的即时动作。开/关两个方向都必须立刻生效，
+		 * 不能等下一次 MutationObserver——页面静止时那条路根本不触发。
+		 *   关：停掉正在念的这一条，并清掉已排队的那次延迟朗读；
+		 *   开：念「最新且还没自动念过」的那一条，也就是关掉期间新生成的回答；
+		 *       已经听过的旧回复不会重念一遍。
+		 */
+		function applyAutoReadTransition(enabled) {
+			autoReadPending = "";
+			if (autoReadTimer) clearTimeout(autoReadTimer);
+			autoReadTimer = 0;
+			if (!enabled) {
+				stop();
+				return;
+			}
+			if (state.enabled) speakLatest();
+		}
+
 		function configure(next) {
 			if (!next || typeof next !== "object") return;
 			const wasAuto = state.autoRead;
@@ -3566,21 +3597,26 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			state.clean = next.cleanMarkdown !== false;
 			state.maxChars = Number(next.maxChars ?? 600);
 			state.service = String(next.service ?? "");
-			// 刚打开自动朗读时补一次机会：设置页里改完开关，最新那条也能念。
-			if (!wasAuto && state.autoRead) {
-				autoReadPending = "";
-				if (autoReadTimer) clearTimeout(autoReadTimer);
-				autoReadTimer = 0;
-				// 打开开关就直接念当前最新一条，不要等下一次 MutationObserver。
-				// 原来的实现只重置了去重键，然后等 1.5s 稳定窗口——那条路在
-				// 「历史消息已静止」时根本不会再被触发，表现就是「开了没反应」。
-				if (state.enabled) {
-					speakLatest();
-				}
-			}
+			// 自动朗读：开→关 立刻停，关→开 立刻念最新一条。
+			if (wasAuto !== state.autoRead) applyAutoReadTransition(state.autoRead);
 			if (state.enabled) startObserving();
 			scheduleScan();
 			if (!state.enabled) stop();
+			emit();
+		}
+
+		/**
+		 * 只改自动朗读开关，不碰其它设置。
+		 *
+		 * 为什么单独开一个口：侧边栏那个开关改完配置后要等配置回写再触发
+		 * subscribe 才轮到 configure()，实测这一段有肉眼可见的延迟——
+		 * 用户关掉了声音还在响，会觉得开关坏了。这里直接落到播放上。
+		 */
+		function setAutoRead(next) {
+			const value = next !== false;
+			if (value === state.autoRead) return;
+			state.autoRead = value;
+			applyAutoReadTransition(value);
 			emit();
 		}
 
@@ -3646,6 +3682,7 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			snapshot,
 			configure,
 			setVolume,
+			setAutoRead,
 			probe,
 			preview,
 			stop,
@@ -8479,7 +8516,16 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 									jsx(SettingsSwitch, {
 										checked: autoRead,
 										label: "自动朗读回复",
-										onChange: (next) => save(controller, "speakAutoRead", next)
+										onChange: (next) => {
+											// 先直接改播放器状态：开→关立刻停声、关→开立刻念最新一条。
+											// 配置写回再触发 subscribe 是异步的，等它生效用户会觉得开关坏了。
+											try {
+												require_speak().setAutoRead(next);
+											} catch (ignored) {
+												void ignored;
+											}
+											save(controller, "speakAutoRead", next);
+										}
 									})
 								]
 							}),
