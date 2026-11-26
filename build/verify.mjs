@@ -124,7 +124,9 @@ try {
     ['ZZZ stylesheet', code.includes('--dsh-zzz-plate')],
     ['hero brand', code.includes('HOLLOW DEEP DIVE')],
   ].filter(([, ok]) => !ok).map(([label]) => label);
-  add('artifact/dsh-fairy client', missing.length ? 'FAIL' : 'PASS', missing.length ? `missing: ${missing.join(', ')}` : `${code.length} bytes`);
+  // Byte length, not string length: the bundle carries CJK strings, so
+  // code.length counts UTF-16 code units and under-reports the file size by ~18 KB.
+  add('artifact/dsh-fairy client', missing.length ? 'FAIL' : 'PASS', missing.length ? `missing: ${missing.join(', ')}` : `${Buffer.byteLength(code, 'utf8')} bytes`);
 } catch (error) {
   add('artifact/dsh-fairy client', 'FAIL', String(error.message || error));
 }
