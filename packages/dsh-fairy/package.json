@@ -6,14 +6,14 @@
   "description": "Complete Fairy HDD theme for DSH: animated eye and hero brand, light/dark and low-power modes, sidebar balance, Fairy voice pack and read-aloud replies through a local GPT-SoVITS service",
   "author": "dsh-fairy contributors",
   "license": "MIT AND Apache-2.0",
-  "homepage": "https://github.com/dsh-fairy/dsh-fairy#readme",
+  "homepage": "https://github.com/Minestar114514/dsh-fairy-theme#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dsh-fairy/dsh-fairy.git",
+    "url": "git+https://github.com/Minestar114514/dsh-fairy-theme.git",
     "directory": "packages/dsh-fairy"
   },
   "bugs": {
-    "url": "https://github.com/dsh-fairy/dsh-fairy/issues"
+    "url": "https://github.com/Minestar114514/dsh-fairy-theme/issues"
   },
   "publishConfig": {
     "access": "public",

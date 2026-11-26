@@ -163,7 +163,7 @@ console.log(JSON.stringify({
   bytes: bytes.length,
   sha256,
   files: [...entries.keys()].filter((name) => !name.endsWith('/')).length,
-  clientBytes: shippedClient.length,
+  clientBytes: shippedClientBytes,
   features: FEATURES.length,
   leakedPaths: 0,
 }, null, 2));

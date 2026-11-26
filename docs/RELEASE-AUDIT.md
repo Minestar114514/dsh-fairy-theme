@@ -59,9 +59,10 @@ Python 解释器、启动脚本、日志目录、`spawn` 的 `cwd`。陌生人�
 | `test-host-routes.mjs`（新增） | 通过：5 条路由全部挂载；15 项拒绝（LAN / DNS rebinding / 无地址）；路径穿越、盘符相对、ADS、非音频扩展名、相对目录、`/stream` 超长、非法 key |
 | `test-merged-client.mjs` | 通过：5 slots / 0 parts errored |
 | `test-package.mjs` | 通过：21 文件 / 0 私有路径 / 4 个 manifest 字段齐全 / 可选集成默认关 |
-| 成品 tarball | `release/dsh-fairy-theme-1.2.6.tgz`，**321,391 B / 22 文件** |
-| tarball SHA-256 | `9277c2a287ca602d72b7c8cb305a7b70dec5259bbc6d1b7dd5bc0199bff52249` |
-| `verify-release.mjs`（新增） | 通过：发布名 ≠ 仓库名、21 运行时文件齐全、client 812,861 B 未缩水、11 项功能标记、0 私有路径、默认无绝对路径 |
+| 成品 tarball | `release/dsh-fairy-theme-1.2.6.tgz`，**321,402 B / 22 文件** |
+| tarball SHA-256 | `37597ecd4aebbc994e8d601b9cc1615c7ef45d7f2f99365d715ff6514776dbef` |
+| `verify-release.mjs`（新增） | 通过：发布名 ≠ 仓库名、21 运行时文件齐全、client 831,144 B 未缩水、11 项功能标记、0 私有路径、默认无绝对路径 |
+| client 字节说明 | 源 831,132 B，包内 831,144 B（+12）：`pack-release.mjs` 把两处 `'dsh-fairy'` 改成 `'dsh-fairy-theme'`，每处 +6 字符，属预期 |
 | 复现性 | 连续两次打包 SHA-256 一致 |
 | 本机 TTS 配置 | 参考音频 / pythonw / start_tts.py / _logs 四项均存在，已写入 live profile |
 
@@ -70,7 +71,10 @@ Python 解释器、启动脚本、日志目录、`spawn` 的 `cwd`。陌生人�
 - **本机安装身份**：仓库与 live profile 仍是 `dsh-fairy`。若要在本机改用 `dsh-fairy-theme`，
   需重启 DSH Desktop 让模块 id 重新绑定——本次未动（用户明确不要擅自重启）。
 - **npm 登录**：本机 `npm whoami` → `ENEEDAUTH`，发布前需 `npm adduser`。
-- **GitHub 仓库地址**：manifest 里已填 `github.com/dsh-fairy/dsh-fairy` 占位，确定真实仓库后替换。
+- **GitHub 仓库地址**：已定 `github.com/Minestar114514/dsh-fairy-theme`（先私有跑通再转公开），
+  manifest 的 `homepage` / `repository` / `bugs` 已替换为真实地址。
+- **npm 发布顺序**：必须先转公开再 `npm publish`，否则 npm 页面上的 `repository`
+  链接指向未登录者看不到的私有仓，且该字段发版后不可修改。
 
 ## dsh-fairy 1.2.5 · 打开性能优化
 
