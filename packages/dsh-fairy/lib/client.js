@@ -11020,7 +11020,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							}),
 							jsx(SettingsRow, {
 								label: "原生语音包目录",
-								hint: "必须是绝对路径，例如 F:\\FairyVoice\\voicepack-native。支持 voicepack.json 清单，也支持 01.wav…20.wav 序号命名。",
+								hint: "必须是绝对路径，例如 D:\\Voice\\fairy-native。支持 voicepack.json 清单，也支持 01.wav…20.wav 序号命名。",
 								wide: true,
 								disabled: !enabled || settings.voicePackEnabled !== true,
 								children: jsx(VoicePackField, {
@@ -11038,7 +11038,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 									controller,
 									field: "voiceAiPath",
 									label: "AI 语音包目录",
-									placeholder: "F:\\FairyVoice\\voicepack-ai",
+									placeholder: "D:\\Voice\\fairy-ai",
 									value: String(settings.voiceAiPath || ""),
 									disabled: !enabled || settings.voicePackEnabled !== true
 								})

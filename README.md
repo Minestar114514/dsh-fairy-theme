@@ -1,88 +1,155 @@
 # Fairy Suite for DSH
 
-`dsh-fairy` 的可复现源码与发布工程。对使用者只交付 **一个 Bundle**：Fairy/HDD 视觉、眼睛与新会话品牌、全部现有开关、侧栏余额卡、可选渠道余额采集、Fairy 语音包，以及用本机 GPT-SoVITS 朗读回复。
+这是 `dsh-fairy` 的源码和打包工程。你只需要装**一个** Bundle，就能得到一整套 Fairy：HDD 那套界面、新会话页的大眼睛和字标、全部开关、侧栏余额卡、可选的渠道额度采集、Fairy 语音包，还有让小助手把回复念出来（走你自己电脑上的 GPT-SoVITS）。
 
-> 当前发布版本：`dsh-fairy-theme` **1.2.6**（仓库内与本地 profile 仍叫 `dsh-fairy`，打包时在暂存目录改名）。已实测环境：Windows 11、DSH Desktop 2.0.18、Harness `0.2.1-rc.2`。
+> 现在发的是 `dsh-fairy-theme` **1.2.6**。仓库里和本机 profile 里它都还叫 `dsh-fairy`，只有打包那一刻会在临时目录里改名。实测跑得起来的是 Windows 11 + DSH Desktop 2.0.18 + Harness `0.2.1-rc.2`。
 
-## 使用者安装
+## 怎么装
 
-从 GitHub Release 或插件市场安装 `dsh-fairy-theme-1.2.6.tgz`，核对其 SHA-256，然后在 DSH 中执行：
+去 Release 下载 `dsh-fairy-theme-1.2.6.tgz`，先核对一下 SHA-256，然后在 DSH 里让 AI 跑这一句：
 
 ```text
 plugin_manager({ action: "install_bundle", target: "<tarball 的绝对路径>" })
 ```
 
-或使用该 DSH 版本提供的图形化 Bundle 本地安装入口。安装后完全退出并重启 DSH Desktop。详细的界面、默认值、隐私和共存说明见 [packages/dsh-fairy/README.md](packages/dsh-fairy/README.md)。
+你要是有图形界面的"从磁盘安装 Bundle"入口，直接选那个 tgz 也一样。装完**完全退出 DSH Desktop 再打开**，Ctrl+R 不够——宿主和清单得重启才认。
 
-**只安装这一个包。不要再启用四个旧分包。**
+界面长什么样、默认值是什么、隐私怎么处理、跟别的插件怎么相处，都写在 [packages/dsh-fairy/README.md](packages/dsh-fairy/README.md)。
 
-## 发布内容
+**就装这一个。别再启用那四个老分包。**
 
-| 路径 | 作用 |
+## 语音功能：装完不会自己出声，得你自己配
+
+这一点先讲清楚，免得装完以为坏了。插件本身**不带**任何音频、模型或字体——那些东西动辄几百 MB，也没法替你分发。所有跟声音有关的功能默认全关：不会有进程被拉起，也不会有声音。
+
+想让 Fairy 说话，你得自己准备三样东西：
+
+| 你要有的 | 干什么用 | 从哪来 |
+| --- | --- | --- |
+| 一个放台词语音的目录 | 新会话页那 12 句台词念出声 | 你自己的音频文件，或自己合成 |
+| 一个放 AI 补位音频的目录 | 原声缺哪句，就用合成的补上 | 你自己用 GPT-SoVITS 生成 |
+| 本机跑着的 GPT-SoVITS | 把回复念出来 | 自己安装，见下文 |
+
+### 一、语音包目录（台词）
+
+设置 →「HDD 视觉」→「Fairy 语音包」，填一个**你自己电脑上的绝对路径**，比如 `D:\Voice\fairy-native`。别照抄别人的路径——那指向的是别人硬盘。
+
+目录里放音频有两种规矩，插件都能认：
+
+**按序号命名（最省事）**
+
+```
+D:\Voice\fairy-native\
+  01.mp3    ← 槽位 1
+  03.mp3    ← 槽位 3
+  04.mp3    ← 槽位 4
+  ...
+```
+
+目录一共 **20 个槽位**（`01`–`20`），但台词只用其中 12 个：`1 3 4 8 9 10 11 13 16 17 18 19`。其他槽位放了文件也不会被念。
+
+**或者写个 `voicepack.json` 清单**
+
+```json
+{
+  "lines": {
+    "1": "opening.mp3",
+    "5": "idle.wav"
+  }
+}
+```
+
+支持 `mp3 / wav / ogg / m4a / flac / aac / opus / webm`。填完点「检查目录」会告诉你匹配上几句。
+
+### 二、AI 补位目录
+
+同一个设置页往下，有「AI 语音包目录」和「启用 AI 补位」。把 GPT-SoVITS 合成出来的音频按槽位序号命名丢进去，原声缺的那几句就由它补。
+
+### 三、让助手把回复念出来
+
+这一步要**你自己装 GPT-SoVITS**，插件不打包它。装好之后确认它的 `api` 服务能启动、`http://127.0.0.1:9880/docs` 打得开，然后回到设置页填：
+
+- **朗读服务地址**：留空就是 `http://127.0.0.1:9880`
+- **参考音频**：一段 wav 的绝对路径，GPT-SoVITS 拿它定音色，**这个必填**
+- **启动脚本 / Python 解释器 / 日志目录**：只有想让插件帮你启停服务时才要填；都留空就用已经跑起来的那个服务
+
+填完打开「启用朗读按钮」，每条回复旁边就会多个喇叭。
+
+> 不想折腾也没关系。不配这些，主题本身**完全正常**——只是没有声音。把「启用朗读按钮」关掉，喇叭按钮也就不显示了。
+
+### 关于分发的边界
+
+仓库里**没有**、也**不会有**这些东西：语音音频、GPT-SoVITS 权重、训练集、字体文件。原因很简单：体积大、版权也不都在作者手上。
+
+如果你自己做了一套语音包想分享，**请单独发布**，别塞进这个插件包——`verify-release.mjs` 会拦下不该出现在包里的私人路径。
+
+## 仓库里都有什么
+
+| 路径 | 干什么用的 |
 | --- | --- |
-| `packages/dsh-fairy/` | 唯一公开发布的完整单包，含宿主、客户端、patch、locale、图标、文档与许可证 |
-| └ `lib/client.js` | **权威源码**（见下方〈构建模型〉），不再由旧分包合成 |
-| └ `host/guard.js` | 五条本机回环路由共用的 Host / loopback 校验与 stream 保护 |
-| `packages/dsh-fairy-visual/` | 遗留构建输入 A；**不是**发布产物的来源 |
-| `packages/dsh-balance-meter/` | 遗留构建输入 B：余额卡与契约测试 |
-| `packages/dsh-model-balance/` | 遗留构建输入 C：渠道余额采集 |
-| `vendor/` | 干净克隆所需的 pristine 客户端与诊断输入，不依赖 suite 外目录 |
-| `build/merge-bundles.mjs` | 遗留合并脚本；**默认 dry-run**，会先报告将删除哪些功能 |
-| `build/dedupe-eous-webp.mjs` | 一次性 codemod：把 Eous 样式表里重复的内联 webp 提取为常量 |
-| `build/verify.mjs` | 一键体检；`--build` 只跑测试，`--rebuild-halves` 才重建遗留半件 |
-| `build/test-guard.mjs` | `host/guard.js` 契约测试（回环、Host、DNS rebinding、stream 崩溃） |
-| `build/test-merged-client.mjs` | 假 0.2.x context 下验证 5 类 slot 和单一设置订阅 |
-| `build/test-package.mjs` | 公开包文件、默认配置、语法、私人路径与凭据泄漏检查 |
-| `build/pack-release.mjs` | 暂存改名后生成 tarball、SHA-256 与 release manifest |
-| `build/verify-release.mjs` | 对**打好的 tarball** 断言身份、完整性与功能标记 |
+| `packages/dsh-fairy/` | 真正发布的那一个完整包。宿主、客户端、patch、语言包、图标、文档、许可证全在这儿 |
+| └ `lib/client.js` | **这才是正式源码**（原因见下面〈一个坑〉），不再从老分包拼出来 |
+| └ `host/guard.js` | 五条本机路由共用的门卫，管 Host 和回环校验，顺带保护 stream |
+| `packages/dsh-fairy-visual/` | 老分件 A。**不是**发布物的来源，留着只为跑回归 |
+| `packages/dsh-balance-meter/` | 老分件 B：余额卡和它的契约测试 |
+| `packages/dsh-model-balance/` | 老分件 C：渠道额度采集 |
+| `vendor/` | 干净克隆要用的原始客户端和诊断输入，不依赖仓库外面的目录 |
+| `build/merge-bundles.mjs` | 老的合并脚本。**默认只演练不落盘**，先告诉你它会删掉什么 |
+| `build/dedupe-eous-webp.mjs` | 一次性的小手术：把 Eous 样式表里重复的内联 webp 抽成常量 |
+| `build/verify.mjs` | 一键体检。`--build` 只跑测试，`--rebuild-halves` 才会重建老分件 |
+| `build/test-guard.mjs` | `host/guard.js` 的契约测试（回环、Host、DNS rebinding、stream 崩不崩） |
+| `build/test-merged-client.mjs` | 拿假的 0.2.x context 试，看 5 类 slot 和"只订阅一次设置"是否成立 |
+| `build/test-package.mjs` | 查发布包文件齐不齐、默认配置对不对、语法过不过、有没有漏私人路径和密钥 |
+| `build/pack-release.mjs` | 在临时目录改名 → 打包 → 出 SHA-256 和 manifest |
+| `build/verify-release.mjs` | 拿**已经打好的 tarball** 去验身份、完整性和功能标记 |
 
-## 构建模型（重要）
+## 一个坑：别去跑老合并链
 
-`packages/dsh-fairy/lib/client.js` 是**权威源码**，直接编辑它。它曾经由三个旧分包合成，但现在朗读（`speak.js`）、语音包（`voice-pack.js`）、ZZZ 样式表、侧边栏 dock、TTS 设置界面都**只存在于这个合并产物里**，三个旧分包里没有对应源码。
+`packages/dsh-fairy/lib/client.js` 是**正式源码，直接改它**。它以前是三个老分包拼出来的，但现在朗读（`speak.js`）、语音包（`voice-pack.js`）、ZZZ 样式表、侧栏 dock、TTS 设置界面**只活在这一个文件里**，三个老分包里根本没对应源码。
 
-重新运行旧的合并链会静默删掉它们。实测（2026-11-26，v1.2.5 树）：
+你要是手一抖重跑一遍老合并链，它们会**悄悄消失**。实测过（2026-11-26，v1.2.5 的树）：
 
-| | 字节 | `//#region` 块 |
+| | 字节数 | `//#region` 块 |
 | --- | --- | --- |
 | 合并产物 | 900,205 | 58 |
-| 重新合并后 | 572,243 | 56（`speak.js`、`voice-pack.js` 消失，`style.js` −230,750，`index.js` −46,953） |
+| 重新合并后 | 572,243 | 56（`speak.js`、`voice-pack.js` 没了，`style.js` −230,750，`index.js` −46,953） |
 
-而且完整的旧链路（compat → patch-balance → merge）根本跑不完：重建出的 visual 半件仍带着 `ae0a894` 已删除的 identity 命名空间，merge 会撞在自己的 `no old identity namespace` 断言上。
+而且完整的旧链路（compat → patch-balance → merge）压根跑不完：重建出来的 visual 分件还带着 `ae0a894` 早就删掉的 identity 命名空间，merge 会撞在自己的 `no old identity namespace` 断言上。
 
-因此：
+所以规矩是：
 
-- `merge-bundles.mjs` 默认 **dry-run**，只报告会丢什么、不写文件；删功能需显式 `--force`。
-- `verify --build` **不再**重建合并，只跑测试；重建遗留半件是 `--rebuild-halves`。
+- `merge-bundles.mjs` 默认 **dry-run**，只报告会丢什么、不写文件。真想删功能得显式 `--force`。
+- `verify --build` **不再**重建合并，只跑测试。要重建老分件请用 `--rebuild-halves`。
 - CI 的发布流程只做校验，绝不重建客户端。
 
-## 生成发布物
+## 自己出发布物
 
-只需 Node.js 20+，无需安装 npm 依赖，也无需原始 Fairy-DSH 仓库。
+只要 Node.js 20+，不用装任何 npm 依赖，也不需要原始的 Fairy-DSH 仓库。
 
 ```sh
 npm run release          # = build + pack + verify-release
-# 或分步：
+# 想分步走：
 npm run build            # 校验（不重建客户端）
 npm test                 # guard / merged-client / package / balance 契约
-npm run pack:plugin      # 暂存改名 → release/dsh-fairy-theme-<ver>.tgz
-npm run verify:release   # 对 tarball 断言身份、完整性、功能标记、无私有路径
+npm run pack:plugin      # 临时改名 → release/dsh-fairy-theme-<ver>.tgz
+npm run verify:release   # 对 tarball 验身份、完整性、功能标记、有没有私人路径
 ```
 
-产物写入 `release/`：
+产物落在 `release/` 里：
 
 - `dsh-fairy-theme-1.2.6.tgz`
 - `dsh-fairy-theme-1.2.6.tgz.sha256`
-- `release-manifest.json`（含 `publishName` 与 `repoName` 两个身份）
+- `release-manifest.json`（`publishName` 和 `repoName` 两个身份都在里面）
 
-### 为什么打包时改名
+### 打包的时候为什么要改名
 
-npm 上 `dsh-fairy` 已被他人占用（`0.0.1`，2026-09-10）。仓库与本地 profile 仍用 `dsh-fairy`：那是 live profile 依赖与 `dsh.profile.bundles` 里写死的身份，改工作树会让客户端模块 id 变化（DSH 从包名派生 id），正在运行的主题要重启才恢复。
+因为 npm 上 `dsh-fairy` 早被别人占了（`0.0.1`，2026-09-10 占的）。但仓库和本机 profile 还得继续叫 `dsh-fairy`——那是 live profile 依赖和 `dsh.profile.bundles` 里写死的身份，改工作树会让客户端模块 id 跟着变（DSH 是从包名派生 id 的），正在跑的主题就得重启才能恢复。
 
-所以改名只发生在 `pack-release.mjs` 的临时暂存目录里，同步改写：`package.json` 的 `name`、`cordis.patch.yml` 的加载行 `name`、`lib/index.js` 的 `export const name`、`lib/client.js` 的 `__ModuleLoader__.load({ id })` 与 `module.exports.name`。设置命名空间 `fairy` 是另一回事（它是设置行 id），**不动**。
+所以改名只发生在 `pack-release.mjs` 的临时目录里，一次性改这几处：`package.json` 的 `name`、`cordis.patch.yml` 的加载行 `name`、`lib/index.js` 的 `export const name`、`lib/client.js` 里 `__ModuleLoader__.load({ id })` 和 `module.exports.name`。设置命名空间 `fairy` 是另一码事（它是设置行 id），**不动**。
 
-## 本机 DSH 体检
+## 体检本机 DSH
 
-公开构建不假设 DSH 安装位置。需要检查本机 profile / runtime 时：
+公开构建不猜你的 DSH 装在哪。要查本机 profile / runtime 时：
 
 ```powershell
 $env:DSH_APP_DIR = 'X:\path\to\DSH Desktop\resources\app'
@@ -90,43 +157,43 @@ npm run verify:desktop
 node build/post-restart-check.mjs
 ```
 
-也可用 `DSH_PROFILE_DIR` 指定 profile、`DSH_DESKTOP_LOG_DIR` 指定日志目录。`post-restart-check.mjs --record` 将本地版本基线写进已被忽略的 `.local/`。
+也可以用 `DSH_PROFILE_DIR` 指定 profile、`DSH_DESKTOP_LOG_DIR` 指定日志目录。`post-restart-check.mjs --record` 会把本地版本基线写进已经被 git 忽略的 `.local/`。
 
-profile 中根级 `- id: fairy` 是合法的用户设置覆盖，不会被误判为重复 insert。不要手工新增第二个同名 insert。
+profile 根上那条 `- id: fairy` 是合法的用户设置覆盖，不会被误判成重复 insert。别手工再加第二条同名 insert。
 
-## 兼容策略
+## 跟别的插件怎么相处
 
-- 设置：旧 `ctx.settingsScope` → 0.2.x `remote.settings` → 内存降级；合并后两个旧命名空间共享一个 `fairy` 文档和 revision。
-- 会话：旧 sessions snapshot → DOM 语义标记；观察器只处理会话相关变更，dispose 时取消 RAF / timer。
-- 模块：视觉、余额、渠道采集分别在独立作用域和 `try/catch` 中运行；一个半区失败不拖垮其他界面。
-- UI：只使用 Fairy 自有 slot id；保留 `better-sidebar`、Pojia、MemSearch、our-free-model 等第三方条目。
-- 主题：第三方页面通过 DSH 变量继承 Fairy 配色，不复制或接管第三方组件。
-- 动态效果：正常模式保留当前设计；低功耗与 `prefers-reduced-motion` 都会**真正停掉**常驻 rAF 循环（1.2.6 起，此前只关 CSS）。
-- 升级：无法识别的服务或 DOM 会降级，不以安全模式换取“必须完整启动”。
+- **设置**：老的 `ctx.settingsScope` → 0.2.x 的 `remote.settings` → 再不济就内存降级。合并后两个老命名空间共用一个 `fairy` 文档和一个 revision。
+- **会话**：老的 sessions snapshot → DOM 语义标记。观察器只处理跟会话有关的变更，dispose 时把 RAF / timer 全取消。
+- **模块**：视觉、余额、渠道采集各自在独立作用域和 `try/catch` 里跑。一个半区挂了不会拖垮别的界面。
+- **UI**：只用 Fairy 自己的 slot id。`better-sidebar`、Pojia、MemSearch、our-free-model 这些都原样留着。
+- **主题**：第三方页面通过 DSH 变量继承 Fairy 配色，不去复制也不接管人家的组件。
+- **动态效果**：正常模式保留现在的设计；低功耗和 `prefers-reduced-motion` 都会**真把常驻 rAF 循环停掉**（1.2.6 起，以前只关 CSS）。
+- **升级**：认不出来的服务或 DOM 就降级，不会为了"必须完整启动"而切进安全模式。
 
-详细边界和已验证的 slot 归属见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)，ZZZ 换肤规则见 [docs/ZZZ-ADAPTATION.md](docs/ZZZ-ADAPTATION.md)，最终发布逐项验收结果见 [docs/RELEASE-AUDIT.md](docs/RELEASE-AUDIT.md)。
+详细边界和验证过的 slot 归属见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)，ZZZ 换肤规则见 [docs/ZZZ-ADAPTATION.md](docs/ZZZ-ADAPTATION.md)，最终逐项验收结果见 [docs/RELEASE-AUDIT.md](docs/RELEASE-AUDIT.md)。
 
 ## 安全与隐私
 
-不会打包 `.credentials.yaml`、个人快照、用户配置或本机路径。
+`.credentials.yaml`、个人快照、用户配置、本机路径，一样都不会打进包里。
 
-五条本机回环路由（`/balance-meter`、`/model-balance`、`/dsh-fairy-voice`、`/dsh-fairy-speak`、`/dsh-fairy-tts`）统一经 `host/guard.js`：
+五条本机路由（`/balance-meter`、`/model-balance`、`/dsh-fairy-voice`、`/dsh-fairy-speak`、`/dsh-fairy-tts`）统一走 `host/guard.js`：
 
-- socket 必须是回环地址，**拿不到 `remoteAddress` 一律拒绝**（此前是放行）；
-- `Host` 必须是 `127.0.0.1` / `localhost` / `[::1]`（可带端口），否则 403 —— 挡住 DNS rebinding，这是只校验 `remoteAddress` 挡不住的。
+- socket 必须是回环地址，**拿不到 `remoteAddress` 就一律拒绝**（以前是放行的）；
+- `Host` 必须是 `127.0.0.1` / `localhost` / `[::1]`（可以带端口），否则 403 —— 这是为了挡 DNS rebinding，只查 `remoteAddress` 挡不住。
 
-宿主端才读取 DeepSeek 凭据；客户端没有凭据字段。账户签发方（`issuer`）限定 https + 已知域名白名单。公开包 gate 和 `verify-release` 会扫描开发者路径与疑似密钥，且会剥掉注释与行内代码后再判——历史说明可以提路径，可执行代码里不行。
+凭据只在宿主端读，客户端里根本没有凭据字段。账户签发方（`issuer`）限定 https + 已知域名白名单。公开包 gate 和 `verify-release` 都会扫开发者路径和疑似密钥，而且是**先把注释和行内代码剥掉再判**——文档里提路径可以，可执行代码里不行。
 
-仍不要把 DSH Web 服务暴露到公网或不可信网络。
+不过还是那句：别把 DSH 的 Web 服务暴露到公网或不可信网络。
 
-## 发布到 GitHub
+## 发到 GitHub
 
-本目录可以直接作为独立仓库根目录。`packages/dsh-fairy/package.json` 已声明 `homepage` / `repository` / `bugs` / `publishConfig`（1.2.6 起），确定真实仓库地址后替换即可。
+这个目录可以直接当一个独立仓库的根。`packages/dsh-fairy/package.json` 里 `homepage` / `repository` / `bugs` / `publishConfig` 都填好了（1.2.6 起的真实地址）。
 
 1. `npm run release`（构建校验 + 打包 + 产物校验）。
-2. 提交并打 `v1.2.6` 标签。
-3. 上传 `release/` 中的 tarball、`.sha256` 与 manifest，或推送标签让 `.github/workflows/release.yml` 自动构建并发布。
+2. 提交，打个 `v1.2.6` 标签。
+3. 把 `release/` 里的 tarball、`.sha256` 和 manifest 传上去；或者直接推标签，让 `.github/workflows/release.yml` 自动构建发布。
 
 ## 许可证
 
-新增定制：MIT。Fairy-DSH 上游：Apache-2.0，保留原 NOTICE。静态 ZZZ 视觉与水印参考 dsh-theme-zzz，MIT 原文在 `licenses/`。见 [LICENSE](LICENSE)、[NOTICE](NOTICE) 和 [licenses/](licenses/)。
+新增的定制部分走 MIT。Fairy-DSH 上游是 Apache-2.0，原 NOTICE 保留。静态 ZZZ 视觉和水印参考了 dsh-theme-zzz，MIT 原文在 `licenses/`。详见 [LICENSE](LICENSE)、[NOTICE](NOTICE) 和 [licenses/](licenses/)。

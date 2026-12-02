@@ -132,7 +132,11 @@ for (const [file, route] of [
 // A comment or a Markdown code span may legitimately *name* a path that used to ship —
 // documenting the fix is the point. What must never appear is an executable path, so
 // strip comments, fenced blocks, and inline code spans before matching.
-const PRIVATE_PATH = /[A-Za-z]:[\\/](?:FairyVoice|runningfile|deepseek\b)|C:[\\/]Users[\\/](?!<)|21051/;
+//
+// The source spells these as JS string literals (`F:\\FairyVoice`), so a separator may
+// appear once or twice. Matching only a single `[\\/]` is what let `F:\\FairyVoice`
+// ship through a green `leakedPaths: 0`, so both spellings must match.
+const PRIVATE_PATH = /[A-Za-z]:[\\/]{1,2}(?:FairyVoice|runningfile|deepseek\b)|C:[\\/]{1,2}Users[\\/]{1,2}(?!<)|21051/;
 const leaky = [];
 for (const [name, body] of entries) {
   if (!/\.(?:js|json|yml|md)$/.test(name)) continue;
