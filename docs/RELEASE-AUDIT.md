@@ -50,8 +50,8 @@
 | `test-host-routes.mjs`（新增） | 通过：5 条路由全部挂载；15 项拒绝（LAN / DNS rebinding / 无地址）；路径穿越、盘符相对、ADS、非音频扩展名、相对目录、`/stream` 超长、非法 key |
 | `test-merged-client.mjs` | 通过：5 slots / 0 parts errored |
 | `test-package.mjs` | 通过：21 文件 / 0 私有路径 / 4 个 manifest 字段齐全 / 可选集成默认关 |
-| 成品 tarball | `release/dsh-fairy-theme-1.2.6.tgz`，**365,390 B / 22 文件** |
-| tarball SHA-256 | `c2d7dc3e7214c0c8a29779e589f044d3fbde385d6ed69e16564f738dc3a542c4` |
+| 成品 tarball | `release/dsh-fairy-theme-1.2.6.tgz`，**365,616 B / 22 文件** |
+| tarball SHA-256 | `8310281256b855abcb2a014d2c5de1a831d0c53cb2c2328de3dcb65ea56b4d84` |
 | `verify-release.mjs`（新增） | 通过：发布名 ≠ 仓库名、21 个运行时文件齐全、client 896,570 B 没缩水、11 项功能标记、0 私有路径、默认无绝对路径 |
 | client 字节说明 | 源码 896,558 B，包内 896,570 B（+12）：`pack-release.mjs` 把两处 `'dsh-fairy'` 改成 `'dsh-fairy-theme'`，每处 +6 字符，属于预期 |
 | 复现性 | 连续两次打包 SHA-256 一致 |
@@ -60,9 +60,8 @@
 ### 6. 还得你拍板的事
 
 - **本机安装身份**：仓库和 live profile 还是 `dsh-fairy`。要在本机改用 `dsh-fairy-theme`，得重启 DSH Desktop 让模块 id 重新绑定——这次没动（你说过不要擅自重启）。
-- **npm 登录**：本机 `npm whoami` 返回 `ENEEDAUTH`，发布前得先 `npm adduser`。
-- **GitHub 仓库地址**：定为 `github.com/Minestar114514/dsh-fairy-theme`（先私有跑通再转公开），manifest 的 `homepage` / `repository` / `bugs` 已经换成真实地址。
-- **npm 发布顺序**：必须先把仓库转公开再 `npm publish`，否则 npm 页面上 `repository` 那个链接指向未登录者看不到的私有仓，而且这个字段发版后就改不了了。
+- **GitHub 仓库地址**：定为 `github.com/Minestar114514/dsh-fairy-theme`，manifest 的 `homepage` / `repository` / `bugs` 已经换成真实地址。
+- **不再发布预编译包**：仓库只放源码，谁要谁自己 `npm run release` 打一个。所以 `npm publish` 和 GitHub Release 这两个动作都搁置了——`publishConfig` 字段留着不影响，`.github/workflows/verify.yml` 只做校验不上传。
 
 ## dsh-fairy 1.2.5 · 打开性能优化
 

@@ -6,13 +6,26 @@
 
 ## 怎么装
 
-去 Release 下载 `dsh-fairy-theme-1.2.6.tgz`，先核对一下 SHA-256，然后在 DSH 里让 AI 跑这一句：
+这里**不提供打包好的 tgz**。你自己（或者你的智能体）从源码构建一个出来，再装进去。整个过程是确定性的：同样的源码打出来的字节完全一样，所以不需要谁替谁背书一个二进制。
+
+把下面这段直接丢给你的智能体，让它照做：
 
 ```text
-plugin_manager({ action: "install_bundle", target: "<tarball 的绝对路径>" })
+把 https://github.com/Minestar114514/dsh-fairy-theme 克隆到本地，然后：
+1. cd 进仓库根目录，确认 node -v 是 20 或更高
+2. 跑 npm run release        # 校验 + 打包 + 对产物校验，全程无 npm 依赖
+3. 产物在 release/dsh-fairy-theme-<version>.tgz，同时有 .sha256 和 manifest
+4. 用 plugin_manager({ action: "install_bundle", target: "<那个 tgz 的绝对路径>" }) 装上
+5. 完全退出 DSH Desktop 再重新打开
 ```
 
-你要是有图形界面的"从磁盘安装 Bundle"入口，直接选那个 tgz 也一样。装完**完全退出 DSH Desktop 再打开**，Ctrl+R 不够——宿主和清单得重启才认。
+一共要三步，每步都别跳：
+
+1. **构建**：`npm run release`。它会先跑完 5 套测试（`build/verify.mjs --build`），再打包，最后拿打出来的 tarball 自己去验身份、完整性、11 项功能标记和有没有混进私人路径。任何一步不过就停下，不会给你一个残缺的包。只需要 Node.js 20+，**不用 `npm install`**，这个仓库没有任何运行时依赖。
+2. **安装**：`plugin_manager({ action: "install_bundle", target: "<tgz 的绝对路径>" })`。要是你那版 DSH 有图形化的"从磁盘安装 Bundle"，直接选那个 tgz 也行。
+3. **重启**：**完全退出 DSH Desktop 再打开**。Ctrl+R 只刷客户端，宿主和清单变不了。
+
+> 装完想核对一下也行：`Get-FileHash release\dsh-fairy-theme-1.2.6.tgz -Algorithm SHA256`，和旁边那个 `.sha256` 文件对一下。同一份源码在任何机器上打出来的哈希都一样，所以你那份跟别人那份对得上，就说明源码没被动过。
 
 界面长什么样、默认值是什么、隐私怎么处理、跟别的插件怎么相处，都写在 [packages/dsh-fairy/README.md](packages/dsh-fairy/README.md)。
 
@@ -186,13 +199,13 @@ profile 根上那条 `- id: fairy` 是合法的用户设置覆盖，不会被误
 
 不过还是那句：别把 DSH 的 Web 服务暴露到公网或不可信网络。
 
-## 发到 GitHub
+## 这个仓库怎么发
 
-这个目录可以直接当一个独立仓库的根。`packages/dsh-fairy/package.json` 里 `homepage` / `repository` / `bugs` / `publishConfig` 都填好了（1.2.6 起的真实地址）。
+这个目录可以直接当一个独立仓库的根。`packages/dsh-fairy/package.json` 里 `homepage` / `repository` / `bugs` 都填好了真实地址。
 
-1. `npm run release`（构建校验 + 打包 + 产物校验）。
-2. 提交，打个 `v1.2.6` 标签。
-3. 把 `release/` 里的 tarball、`.sha256` 和 manifest 传上去；或者直接推标签，让 `.github/workflows/release.yml` 自动构建发布。
+**有意不发布预编译的 tgz。** 想用的人从源码构建，构建过程是确定性的，谁打都一样。这样不用有人替一个二进制文件背书，也不会出现"仓库里的源码跟发出去的包对不上"这种事——1.2.5 那次就是包比源码少了三个文件、少了一整个朗读功能，好几个月没人发现。
+
+`.github/workflows/verify.yml` 是给 push 到 `main` 的改动做校验的：跑构建、跑测试、打出 tarball 再对这一份产物验一遍。它**不上传也不发布**任何东西，只是证明源码现在还能产出可用的包。日常不需要它：别人 clone 下来跑 `npm run release` 就够了。
 
 ## 许可证
 

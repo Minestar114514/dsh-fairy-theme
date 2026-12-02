@@ -25,13 +25,23 @@
 
 ## 怎么装
 
-要求：Windows 11 + DSH Desktop 2.0.18 / Harness `0.2.1-rc.2`（Chromium 157）实测过。Bundle 声明的兼容范围是 `>=0.2.1-rc.2 <0.3.0`，其他版本有降级保护，但不保证像素级一致。装成品不需要 Node.js 或任何 npm 依赖；只有自己从源码构建才要 Node.js 20+。
+要求：Windows 11 + DSH Desktop 2.0.18 / Harness `0.2.1-rc.2`（Chromium 157）实测过。Bundle 声明的兼容范围是 `>=0.2.1-rc.2 <0.3.0`，其他版本有降级保护，但不保证像素级一致。
 
-1. 去 Release 下载 `dsh-fairy-theme-<version>.tgz` 和对应的 `.sha256`。先在 PowerShell 里对一下哈希（路径换成你实际下载的地方）：
+**这里不提供打包好的 tgz**，得从源码自己打一个。只要 Node.js 20+，不用 `npm install`——这个仓库没有任何运行时依赖。
+
+1. 把仓库克隆下来，进到根目录，确认 `node -v` 是 20 以上，然后：
+
+   ```sh
+   npm run release
+   ```
+
+   这一条会先跑完 5 套测试，再打包，最后拿打出来的 tarball 自己去验身份、完整性、11 项功能标记和有没有混进私人路径。任何一步不过就停下，不会给你一个残缺的包。产物在 `release/dsh-fairy-theme-<version>.tgz`，旁边还有 `.sha256` 和 `release-manifest.json`。
+
+   顺手核对一下也行（同一份源码在任何机器上打出来的哈希都一样）：
 
    ```powershell
-   Get-FileHash 'C:\path\to\dsh-fairy-theme-1.2.6.tgz' -Algorithm SHA256
-   Get-Content 'C:\path\to\dsh-fairy-theme-1.2.6.tgz.sha256'
+   Get-FileHash '.\release\dsh-fairy-theme-1.2.6.tgz' -Algorithm SHA256
+   Get-Content '.\release\dsh-fairy-theme-1.2.6.tgz.sha256'
    ```
 
    两处 SHA-256 得一样。
@@ -44,7 +54,7 @@
 
    要是你这版 DSH 有图形化的「安装 Bundle / 从磁盘安装」，直接选那个 tgz 也行。
 
-3. 确认它启用了（从市场装的话名字是 `dsh-fairy-theme`），然后**完全退出 DSH Desktop 再打开**。Ctrl+R 只能刷新客户端，宿主和清单变不了。
+3. 确认它启用了（发布名是 `dsh-fairy-theme`），然后**完全退出 DSH Desktop 再打开**。Ctrl+R 只能刷新客户端，宿主和清单变不了。
 
 4. 重启后该看到：新会话页有 Fairy 眼睛和字标；顶栏有 HDD 和明暗控制；设置里有「HDD 视觉」「Fairy 语音包」「Fairy 朗读回复」；侧栏有余额卡。没装 `channel-pack` 的话，渠道额度是空的，这是正常的。
 
