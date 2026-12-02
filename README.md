@@ -9,11 +9,11 @@
 这里是全部资源包:https://pan.删除baidu.com/s/1nt9删除Q6box35zUMb删除C4pBUxMg?pwd=rfz3
 你自己（或者你的智能体）从源码构建一个出来，再装进去。整个过程是确定性的：同样的源码打出来的字节完全一样，所以不需要谁替谁背书一个二进制。
 
-把下面这段直接丢给你的智能体，让它照做：
+把下面这段直接丢给你的智能体，然后下载好资源包，把绝对路径给它，让它照做：
 
 ```text
 把 https://github.com/Minestar114514/dsh-fairy-theme 克隆到本地，然后：
-1. cd 进仓库根目录，确认 node -v 是 20 或更高
+1. cd 进仓库根目录，确认 node -v 是 20 或更高，资源包路径在：“自己填写”
 2. 跑 npm run release        # 校验 + 打包 + 对产物校验，全程无 npm 依赖
 3. 产物在 release/dsh-fairy-theme-<version>.tgz，同时有 .sha256 和 manifest
 4. 用 plugin_manager({ action: "install_bundle", target: "<那个 tgz 的绝对路径>" }) 装上
