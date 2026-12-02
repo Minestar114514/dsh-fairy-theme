@@ -209,6 +209,23 @@ for (const setting of ['enabled: true', 'theme: dark', 'mascotVisible: false', '
 for (const setting of ['voicePackEnabled: false', 'voiceAiEnabled: false', 'speakEnabled: false']) {
   assert.ok(patch.includes(setting), `optional integration must default off: ${setting}`);
 }
+// Every field the schema declares must also appear in the shipped patch, otherwise the
+// file silently relies on a schema default and drifts from the documented config. This
+// is how `ttsAutoStart` and `greetOnEnter` were missing for several releases.
+{
+  const schemaKeys = [
+    ...readFileSync(join(pkg, 'lib/index.js'), 'utf8')
+      .slice(readFileSync(join(pkg, 'lib/index.js'), 'utf8').indexOf('export const Config'))
+      .matchAll(/^ {2}([A-Za-z][A-Za-z0-9]*):\s*z\./gm),
+  ].map((match) => match[1]);
+  assert.ok(schemaKeys.length >= 30, `schema key scan found only ${schemaKeys.length} fields`);
+  for (const key of schemaKeys) {
+    assert.ok(
+      new RegExp(`^ {8}${key}:`, 'm').test(patch),
+      `cordis.patch.yml is missing schema field: ${key}`,
+    );
+  }
+}
 const modelHost = readFileSync(join(pkg, 'host/model-balance.js'), 'utf8');
 assert.ok(modelHost.includes("join(DSH_HOME, 'model-balance-snapshot.json')"));
 assert.ok(modelHost.includes('FAIRY_BALANCE_MIRROR_FILE'));

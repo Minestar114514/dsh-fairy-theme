@@ -209,22 +209,118 @@ window.__ModuleLoader__.load({
 	}));
 
 //#endregion
+//#region src/client/audio-arbiter.js
+	/**
+	 * 全局音频互斥仲裁器。
+	 *
+	 * 为什么需要它：本插件里有**三处**互相独立的播放逻辑——
+	 *   ① 消息朗读（speakText）：持有模块级 `audio` / `currentAudio`
+	 *   ② 语音包台词/问候（voice-pack `play`）：持有自己的局部 `audio`
+	 *   ③ 设置页试听（preview）：复用 ② 的 play
+	 * 它们各自 stop() 只清自己的引用，谁也看不见谁。于是「正在念消息时
+	 * 切到新会话」会同时触发问候，两条音轨叠在一起放（实测复现）。
+	 *
+	 * 做法：所有要出声的 <audio> 元素在播放前 register()，由仲裁器统一
+	 * 记录当前「唯一有权出声」的元素；新元素登记时，其余登记过的元素
+	 * 立即 pause()。这样不管调用方是哪个模块，同一时刻只有一条音轨在放。
+	 *
+	 * 注意：这里**不是**要替调用方做 stop —— 各模块自己的状态（按钮文案、
+	 * pendingSegment）仍由各自的 stop() 清理；仲裁器只负责「别同时响」。
+	 */
+	var audio_arbiter_exports = /* @__PURE__ */ __exportAll({
+		registerAudio: () => registerAudio,
+		releaseAudio: () => releaseAudio,
+		stopOtherAudio: () => stopOtherAudio
+	});
+	// 必须先声明再赋值：本模块的函数定义在 __esmMin 的回调里，靠 init 阶段绑定。
+	// 漏掉这行 var 声明，__exportAll 的箭头函数引用的是未声明标识符，模块初始化时
+	// 抛 ReferenceError 并**中断整个 IIFE**，后面所有 part 都注册不上——表现为
+	// 设置页整页空白 + 「speak.snapshot is not a function」。对照 constants 模块
+	// 的写法（先 var 声明再 __esmMin）即可确认。
+	var registerAudio, releaseAudio, stopOtherAudio;
+	var init_audio_arbiter = /* @__PURE__ */ __esmMin(() => {
+		/** 当前唯一有权出声的元素（弱引用语义：只记一个，不持有整个集合）。 */
+		let owner = null;
+		/** 所有登记过的元素，用于把「非 owner」的旧音轨静音。 */
+		const live = new Set();
+
+		function pauseQuietly(element) {
+			if (!element) return;
+			try {
+				if (!element.paused) element.pause();
+			} catch (ignored) {
+				void ignored;
+			}
+		}
+
+		/**
+		 * 登记一个新的发声元素：它将成为唯一 owner，其余全部暂停。
+		 * @param {HTMLAudioElement} element
+		 */
+		function arbRegister(element) {
+			if (!element) return element;
+			// 先清掉已结束的、不可回收的旧元素
+			for (const old of live) {
+				if (old === element) continue;
+				// 已经播完/已失效的，直接从登记表剔除
+				if (old.ended || old.error) live.delete(old);
+				else pauseQuietly(old);
+			}
+			live.add(element);
+			owner = element;
+			// 元素自然结束或出错时自动退登记，避免集合无限增长
+			const drop = () => {
+				live.delete(element);
+				if (owner === element) owner = null;
+			};
+			element.addEventListener("ended", drop, { once: true });
+			element.addEventListener("error", drop, { once: true });
+			return element;
+		}
+
+		/** 主动释放（stop() 时调用）。 */
+		function arbRelease(element) {
+			if (!element) return;
+			live.delete(element);
+			if (owner === element) owner = null;
+		}
+
+		/** 把除 element 之外的所有已登记音轨暂停。 */
+		function arbStopOther(element) {
+			for (const other of live) {
+				if (other === element) continue;
+				pauseQuietly(other);
+			}
+		}
+
+		// 把内部函数暴露给外层的 var 绑定。
+		// 注意：内层函数**不能**与外层同名 —— `function registerAudio(){}` 会遮蔽外层的
+		// `var registerAudio`，写成 `registerAudio = registerAudio` 就是自我赋值，
+		// 外层永远是 undefined，__exportAll 导出的 getter 会返回 undefined
+		// （正是「speak.snapshot is not a function」那类崩溃的同源问题）。
+		registerAudio = arbRegister;
+		releaseAudio = arbRelease;
+		stopOtherAudio = arbStopOther;
+	});
+
+//#endregion
 //#region src/client/constants.js
 	var constants_exports = /* @__PURE__ */ __exportAll({
 		DEFAULT: () => DEFAULT,
-		HERO_PLACEHOLDERS: () => HERO_PLACEHOLDERS,
+		HERO_LINES: () => HERO_LINES,
 		MODE_ATTR: () => MODE_ATTR,
 		POWER_MODE_ATTR: () => POWER_MODE_ATTR,
 		RENDER_MODE_ATTR: () => RENDER_MODE_ATTR,
 		TRANSITION_SPEED_ATTR: () => TRANSITION_SPEED_ATTR,
 		SELECTION_LOCK_ATTR: () => SELECTION_LOCK_ATTR,
+		HERO_LINES_ATTR: () => HERO_LINES_ATTR,
 		POWER_TOGGLE_HEIGHT: () => 22,
 		POWER_TOGGLE_WIDTH: () => 82,
 		SETTINGS_NAMESPACE: () => SETTINGS_NAMESPACE,
 		STYLE_ID: () => STYLE_ID,
 		THEME_ATTR: () => THEME_ATTR
 	});
-	var SETTINGS_NAMESPACE, STYLE_ID, MODE_ATTR, POWER_MODE_ATTR, RENDER_MODE_ATTR, TRANSITION_SPEED_ATTR, SELECTION_LOCK_ATTR, THEME_ATTR, POWER_TOGGLE_WIDTH, POWER_TOGGLE_HEIGHT, DEFAULT, HERO_PLACEHOLDERS;
+	var SETTINGS_NAMESPACE, STYLE_ID, MODE_ATTR, POWER_MODE_ATTR, RENDER_MODE_ATTR, TRANSITION_SPEED_ATTR, SELECTION_LOCK_ATTR, HERO_LINES_ATTR, THEME_ATTR, POWER_TOGGLE_WIDTH, POWER_TOGGLE_HEIGHT, DEFAULT, HERO_LINES;
 	var init_constants = __esmMin((() => {
 		SETTINGS_NAMESPACE = "fairy";
 		STYLE_ID = "dsh-fairy-visual-style";
@@ -233,6 +329,10 @@ window.__ModuleLoader__.load({
 		RENDER_MODE_ATTR = "data-dsh-fairy-render-mode";
 		TRANSITION_SPEED_ATTR = "data-dsh-fairy-transition-speed";
 		SELECTION_LOCK_ATTR = "data-dsh-fairy-selection-lock-enabled";
+		// 「启用 Fairy 台词」的 DOM 镜像。写成常量而不是散落的字面量，
+		// 是因为写入方（syncDocumentMode）和读取/监听方（HeroHost、
+		// ActiveComposerPlaceholder）必须拼得一模一样，拼错就会静默不生效。
+		HERO_LINES_ATTR = "data-dsh-fairy-hero-lines";
 		THEME_ATTR = "data-dsh-fairy-theme";
 		POWER_TOGGLE_WIDTH = 82;
 		POWER_TOGGLE_HEIGHT = 22;
@@ -270,27 +370,40 @@ window.__ModuleLoader__.load({
 		//   Tips_100xxx    —— 空洞内待机（Fairy 专属短句区）
 		// 每条都可在 TextMap 中按 key 反查，中/英/日/韩四语齐全，
 		// 语音包按同一顺序下标一一对应。
-		HERO_PLACEHOLDERS = [
-			"祝你好运。",
-			"主人，我正处在空闲中。",
-			"挂机的时候，双倍耗电哦。",
-			"主人，您已经放弃了思考吗？",
-			"主人，您发呆的样子很好看。",
-			"相信我，我链接了高清摄像头。",
-			"如果您想小憩，请允许我挑选曲目。",
-			"我会用轻音乐和白噪声，编织您的梦。",
-			"主人，我正在待机。",
-			"感谢您赐予了我偷懒的机会。",
-			"主人，我等待着您从洗手间王者归来。",
-			"叮咚？门口有您的快递！",
-			"…没有回应，连快递都无法唤醒您？",
-			"主人，您发呆的姿态简直就是艺术品。",
-			"堪比古典雕塑「马桶上的沉思者」。",
-			"迷路了？需要我播放哀乐吗？",
-			"我不会压力过大，只会电压过大。",
-			"生命诚可贵，药剂价更高。",
-			"人生没有后悔药。",
-			"要是您也有存档功能就好了。"
+		/*
+		* 台词池：只留适合「主动问候」的 12 句。
+		*
+		* slot 是这句在语音包清单里的**固定槽位**（0 起，与 files[] 下标一一对应）。
+		* 之所以显式写 slot 而不是靠数组下标：守则里删句子会让后面的音频全部错位——
+		* 删掉第 0 句「祝你好运。」后若重新按下标取音频，第 1 句就会念到 03.wav 的内容。
+		* 保留原生下标既不用重做语音包，也不会念错词。
+		*
+		* 删掉的 8 句（祝你好运 / 挂机的时候，双倍耗电哦 / 相信我，我链接了高清摄像头 /
+		* 如果您想小憩，请允许我挑选曲目 / 我会用轻音乐和白噪声，编织您的梦 /
+		* …没有回应，连快递都无法唤醒您？ / 堪比古典雕塑「马桶上的沉思者」 /
+		* 迷路了？需要我播放哀乐吗？）音频文件仍留在 voicepack-native 目录里，
+		* 只是不再被引用；想恢复其中某句，把它按原 slot 加回本数组即可。
+		*/
+		/*
+		* face 是这句配的颜文字，接在 text 后面一起显示。
+		*
+		* 单独一个字段而不是直接写进 text：语音包的槽位对应关系、设置页的
+		* 「试听」提示都拿 text 当纯台词读，颜文字混进去会污染那份清单。
+		* 只有真正往输入框里写的那一处拼上 face（见 pickHeroLine）。
+		*/
+		HERO_LINES = [
+			{ slot: 1, text: "主人，我正处在空闲中", face: "(￣ω￣)" },
+			{ slot: 3, text: "主人，您已经放弃了思考吗？", face: "(・_・?)" },
+			{ slot: 4, text: "主人，您发呆的样子很好看", face: "(〃▽〃)" },
+			{ slot: 8, text: "主人，我正在待机", face: "(－_－) zzZ" },
+			{ slot: 9, text: "感谢您赐予了我偷懒的机会", face: "(๑•̀ㅂ•́)و✧" },
+			{ slot: 10, text: "主人，我等待着您从洗手间王者归来", face: "(￣▽￣)ノ" },
+			{ slot: 11, text: "叮咚？门口有您的快递！", face: "(ﾟДﾟ)ノ" },
+			{ slot: 13, text: "主人，您发呆的姿态简直就是艺术品", face: "(*/ω＼*)" },
+			{ slot: 16, text: "我不会压力过大，只会电压过大", face: "(๑•̀ㅁ•́๑)✧" },
+			{ slot: 17, text: "生命诚可贵，药剂价更高", face: "_(:з」∠)_" },
+			{ slot: 18, text: "人生没有后悔药", face: "(´･_･`)" },
+			{ slot: 19, text: "要是您也有存档功能就好了", face: "(´-ω-`)" }
 		];
 	}));
 
@@ -376,19 +489,62 @@ window.__ModuleLoader__.load({
 
 	function fairyHeroLineEnabled() {
 		const root = typeof document !== "undefined" ? document.documentElement : null;
-		return root?.getAttribute("data-dsh-fairy-hero-lines") !== "off";
+		// 主题关掉时这些属性是被**清除**的，getAttribute 返回 null。
+		// 只写 `!== "off"` 会让「属性不存在」被判成「开」——官方主题下于是照样
+		// 抽台词、放问候语音。必须先要求主题属性在场，再看台词开关。
+		if (!root || !root.hasAttribute("data-dsh-fairy-visual")) return false;
+		return root.getAttribute(HERO_LINES_ATTR) !== "off";
+	}
+	/** 主动问候是否允许出声：主题开着、且「主动问候」开关没关。 */
+	function fairyGreetingEnabled() {
+		const root = typeof document !== "undefined" ? document.documentElement : null;
+		if (!root || !root.hasAttribute("data-dsh-fairy-visual")) return false;
+		return root.getAttribute("data-dsh-fairy-greet") !== "off";
+	}
+	/**
+	 * 当前是不是**新建会话页**（而不是打开了一段历史会话）。
+	 *
+	 * DSH 的会话列在第一次对话之前保持 [data-phase="hero"]，一旦有内容就换成
+	 * [data-phase="active"]；历史会话永远是 active。所以「还在 hero」就等于「这是
+	 * 一个还没开始说话的新会话页」。
+	 *
+	 * 为什么要这个判定：问候的两个触发点都挂在 sessionId 变化上，切到**任何**历史会话
+	 * 都会重抽台词并出声，用户因此两次反馈「关了还在响」「只要开新会话时才有」。
+	 * 开关本身只能整体禁用功能，分不出「新建」与「切换」，所以必须再加这一层。
+	 *
+	 * 注意：主题里 apply() 内还有个同名 fairyIsHeroPhase()，那是局部函数，
+	 * 模块作用域拿不到（直接调会 ReferenceError），所以这里独立实现一份，判定一致。
+	 */
+	function fairyIsNewSessionPage() {
+		try {
+			if (typeof document === "undefined" || !document.querySelector) return false;
+			if (document.querySelector('[data-phase="active"]')) return false;
+			return Boolean(document.querySelector('[data-phase="hero"]'));
+		} catch (ignored) {
+			void ignored;
+			return false;
+		}
 	}
 	/**
 	 * 挑一句台词，返回 { text, index }。
-	 * index 是它在 HERO_PLACEHOLDERS 里的下标，语音包靠这个下标找音频。
+	 * index 是这句在**语音包清单里的槽位**（不是 HERO_LINES 的下标），
+	 * 语音包靠它找音频；槽位与文本的对应关系写死在 HERO_LINES 里。
+	 *
+	 * 注意：这里**不再**看「主动问候」开关。输入框里那行灰色提示属于主题的
+	 * 静态文案，主题开着就该显示；「主动问候」只管**要不要出声**。
+	 * 以前这里 gate 在开关上，于是关掉问候连字都不显示，用户看到的就是
+	 * 「我明明没关它，怎么还是 DSH 原文」。
 	 */
 	function pickHeroLine() {
-		if (!fairyHeroLineEnabled()) return { text: "", index: -1 };
-		// HERO_PLACEHOLDERS 是常量模块的顶层 var，正常情况下早已初始化；
+		// HERO_LINES 是常量模块的顶层 var，正常情况下早已初始化；
 		// 这里仍然兜一层，避免任何初始化顺序问题把主视觉整个弄挂。
-		if (!Array.isArray(HERO_PLACEHOLDERS) || !HERO_PLACEHOLDERS.length) return { text: "", index: -1 };
-		const index = Math.floor(Math.random() * HERO_PLACEHOLDERS.length);
-		return { text: HERO_PLACEHOLDERS[index], index };
+		if (!Array.isArray(HERO_LINES) || !HERO_LINES.length) return { text: "", index: -1 };
+		const line = HERO_LINES[Math.floor(Math.random() * HERO_LINES.length)];
+		if (!line) return { text: "", index: -1 };
+		// 颜文字只在写进输入框时拼上去。返回的 text 只用于展示（占位符），
+		// 语音按 index 找音频，所以拼不拼都不影响播放。
+		const face = typeof line.face === "string" ? line.face.trim() : "";
+		return { text: face ? `${line.text} ${face}` : line.text, index: line.slot };
 	}
 	/**
 	 * 某句台词出现时若语音包可用就播放对应音频。
@@ -396,11 +552,18 @@ window.__ModuleLoader__.load({
 	 */
 	function playHeroLineVoice(index) {
 		if (!(index >= 0)) return;
-		// 自动打招呼开关：关掉后主视觉仍显示台词，只是不出声。
-		if (document.documentElement.getAttribute("data-dsh-fairy-greet") === "off") return;
+		// 主动打招呼开关：关掉后主视觉仍显示台词，只是不出声。
+		// 同时兼作主题开关判定——官方主题下绝不能冒出 Fairy 的声音。
+		if (!fairyGreetingEnabled()) return;
+		// 只在新建会话页出声；切换历史会话一律安静（台词照常显示）。
+		if (!fairyIsNewSessionPage()) return;
 		try {
 			const voicePack = require_voice_pack();
-			if (voicePack?.playLine) voicePack.playLine(index);
+			// 用 playGreeting 而不是 playLine：「主动问候」是用户显式打开的独立行为，
+			// 不该被「只在试听时播放」这个限制后台连续朗读的开关一起关掉。
+			// 后者只约束「台词自动跟随」与消息朗读，问候仍然要出声。
+			const play = voicePack?.playGreeting || voicePack?.playLine;
+			if (play) play.call(voicePack, index);
 		} catch (ignored) {
 			void ignored;
 		}
@@ -416,8 +579,6 @@ window.__ModuleLoader__.load({
 		// Default-on flags: only an explicit false turns them off.
 		const showHeroLines = value.showHeroLines !== false;
 		const selectionLock = value.selectionLock !== false;
-		// 语音包：只把「是否自动播放」暴露成 DOM 属性，路径由 voice-pack 模块单独持有。
-		const voicePackActive = value.voicePackEnabled === true && Boolean(String(value.voicePackPath ?? "").trim());
 		const root = document.documentElement;
 		const set = (name, next) => {
 			if (root.getAttribute(name) !== next) root.setAttribute(name, next);
@@ -433,9 +594,12 @@ window.__ModuleLoader__.load({
 			set(RENDER_MODE_ATTR, renderMode);
 			set(TRANSITION_SPEED_ATTR, transitionSpeed);
 			set(SELECTION_LOCK_ATTR, selectionLock ? "on" : "off");
-			set("data-dsh-fairy-hero-lines", showHeroLines ? "on" : "off");
-			set("data-dsh-fairy-greet", value.greetOnEnter === false ? "off" : "on");
-			set("data-dsh-fairy-voice-pack", voicePackActive ? "on" : "off");
+			set(HERO_LINES_ATTR, showHeroLines ? "on" : "off");
+			// 「主动问候」= 只管**出声**。输入框那行灰色提示属于主题静态文案，
+			// 由 data-dsh-fairy-hero-lines 之外的路径决定（pickHeroLine 不再看开关），
+			// 所以这两个属性只控制问候语音是否播放。两者都跟 showHeroLines 走：
+			// 设置页那个开关和侧栏卡片上的开关是同一个对象，一起开一起关。
+			set("data-dsh-fairy-greet", showHeroLines ? "on" : "off");
 		} else {
 			clear("data-dsh-fairy-visual");
 			clear(THEME_ATTR);
@@ -444,8 +608,10 @@ window.__ModuleLoader__.load({
 			clear(RENDER_MODE_ATTR);
 			clear(TRANSITION_SPEED_ATTR);
 			clear(SELECTION_LOCK_ATTR);
-			clear("data-dsh-fairy-hero-lines");
+			clear(HERO_LINES_ATTR);
 			clear("data-dsh-fairy-greet");
+			// 旧属性：曾经写过，现在没有任何 CSS/JS 读它，切主题时清掉避免残留。
+			clear("data-dsh-fairy-voice-pack");
 		}
 	}
 
@@ -527,17 +693,38 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
 		appendSection("hero", `.dsh-fairy-toggle{font-family:"Avenir Next","Arial Narrow","DIN Condensed","Microsoft YaHei",sans-serif;font-weight:750}.dsh-fairy-hero-toggle-host{position:fixed;z-index:20;pointer-events:auto}.dsh-fairy-hero-toggle-host[hidden]{display:none}html[data-dsh-fairy-visual] [data-phase="hero"] [data-conversation-scroll]{overflow:clip!important;overscroll-behavior:none}html[data-dsh-fairy-visual] [data-dsh-fairy-hero-native-copy="true"],html[data-dsh-fairy-visual] [data-dsh-fairy-hero-native-copy="true"] *{visibility:hidden!important}`);
 		appendSection("power", `.dsh-fairy-power-host{position:fixed;z-index:25;pointer-events:auto}.dsh-fairy-power-host[hidden]{display:none}.dsh-fairy-power-toggle{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:82px;height:22px;padding:0;border:1px solid var(--dsw-alias-border-l2);background:transparent;border-radius:999px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xs-strong-13,11px system-ui);font-size:11px!important;line-height:14px!important;letter-spacing:.12em!important;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}.dsh-fairy-power-toggle:hover{background:var(--dsw-alias-interactive-bg-hover)}.dsh-fairy-power-toggle:active{background:var(--dsw-alias-interactive-bg-active)}.dsh-fairy-power-toggle:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}.dsh-fairy-power-dot{width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-label-tertiary);flex:none;transition:background .2s,box-shadow .2s}.dsh-fairy-power-toggle[data-on=true]{color:var(--dsw-alias-label-primary)}.dsh-fairy-power-toggle[data-on=true] .dsh-fairy-power-dot{background:#38bdf8;box-shadow:0 0 6px rgba(56,189,248,.85)}`);
 		appendSection("transitions", `.dsh-hdd-mode-transition,.dsh-hdd-session-transition{position:fixed;inset:0;z-index:2147483000;overflow:hidden;pointer-events:none;contain:strict}.dsh-hdd-mode-transition>[data-dsh-transition-layer]{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;will-change:transform,clip-path,opacity}.dsh-hdd-mode-transition [data-dsh-transition-frame],.dsh-hdd-session-transition [data-dsh-transition-frame]{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;pointer-events:none!important;user-select:none!important}.dsh-hdd-mode-transition [data-dsh-transition-frame] *,.dsh-hdd-session-transition [data-dsh-transition-frame] *{pointer-events:none!important}`);
-		appendSection("shared-surfaces", `html[data-dsh-fairy-visual] [data-dsh-fairy-version-navigation="true"]{display:none!important}.dsh-fairy-session-metrics{position:relative;display:inline-flex;align-items:center;order:3;margin-left:auto}[data-slot="main.conversation"]{container-type:inline-size}@container (max-width:890px){[data-slot="main.conversation"] [data-slot="conversation.session.header.actions"]>:is(._3K3mEa_root,:has(>._3K3mEa_trigger),:has(>.gQzDxW_trigger),:has(>button[aria-label*="子智能体"]),:has(>button[aria-label*="后台任务"])){display:none!important}}.dsh-fairy-session-metrics-button{height:28px;padding:0 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xs-strong-13,12px system-ui);cursor:pointer}.dsh-fairy-session-metrics-button:hover,.dsh-fairy-session-metrics-button[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.dsh-fairy-session-metrics-button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}.dsh-fairy-session-metrics-panel{position:absolute;z-index:30;right:0;top:calc(100% + 8px);width:min(280px,calc(100vw - 32px));padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-shadow-lv3,0 8px 24px rgba(0,0,0,.18));color:var(--dsw-alias-label-secondary);font-size:12px;line-height:20px;white-space:normal;overflow-wrap:anywhere}.dsh-fairy-session-metrics-item{display:block;padding:3px 0}.dsh-fairy-session-metrics-item+.dsh-fairy-session-metrics-item{border-top:1px solid var(--dsw-alias-border-l2)}html[data-dsh-fairy-mode="hdd"] [data-dsh-fairy-header-session-agent-preset="true"]{display:none!important}@media(min-width:900px){html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"]>header{box-sizing:border-box;display:flex;align-items:center;height:44px;padding:8px 28px 8px 20px}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"]>header>[data-dsh-fairy-header-title-row="true"]{display:contents!important}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"] [data-dsh-fairy-header-title-cluster="true"]{flex:0 1 auto!important;min-width:0}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"] [data-dsh-fairy-header-utilities-shell="true"]{display:contents!important}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"] [data-dsh-fairy-header-actions-cluster="true"]{order:1;flex:0 1 auto;min-width:0;align-self:center}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"]>header>[role="tablist"]{order:2;flex:0 0 auto;width:auto;height:28px;margin:0 0 0 18px;padding:0;gap:18px;align-items:center;align-self:center}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"]>header>[role="tablist"]>[role="tab"]{height:28px;padding:0;line-height:28px}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"] [data-dsh-fairy-header-utilities-cluster="true"]{display:contents!important}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"] [data-dsh-fairy-header-session-log="true"]{order:4;flex:0 0 auto;margin-left:18px;align-self:center}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"] .dsh-fairy-toggle-group{order:5;flex:0 0 auto;margin-left:8px;align-self:center}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header.utilities"] button{box-sizing:border-box;height:28px;padding-top:4px;padding-bottom:4px}}`);
+		appendSection("shared-surfaces", `html[data-dsh-fairy-visual] [data-dsh-fairy-version-navigation="true"]{display:none!important}.dsh-fairy-session-metrics{position:relative;display:inline-flex;align-items:center;order:3;margin-left:auto}/* container-type 会把原生会话列变成 containment 根，fixed/absolute 后代的定位基准跟着变——只能主题开着时才注册。 @container 块受它约束：没有容器，查询永不匹配。 */html[data-dsh-fairy-visual] [data-slot="main.conversation"]{container-type:inline-size}@container (max-width:890px){html[data-dsh-fairy-visual] [data-slot="main.conversation"] [data-slot="conversation.session.header.actions"]>:is(._3K3mEa_root,:has(>._3K3mEa_trigger),:has(>.gQzDxW_trigger),:has(>button[aria-label*="子智能体"]),:has(>button[aria-label*="后台任务"])){display:none!important}}.dsh-fairy-session-metrics-button{height:28px;padding:0 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xs-strong-13,12px system-ui);cursor:pointer}.dsh-fairy-session-metrics-button:hover,.dsh-fairy-session-metrics-button[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.dsh-fairy-session-metrics-button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}.dsh-fairy-session-metrics-panel{position:absolute;z-index:30;right:0;top:calc(100% + 8px);width:min(280px,calc(100vw - 32px));padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-shadow-lv3,0 8px 24px rgba(0,0,0,.18));color:var(--dsw-alias-label-secondary);font-size:12px;line-height:20px;white-space:normal;overflow-wrap:anywhere}.dsh-fairy-session-metrics-item{display:block;padding:3px 0}.dsh-fairy-session-metrics-item+.dsh-fairy-session-metrics-item{border-top:1px solid var(--dsw-alias-border-l2)}html[data-dsh-fairy-mode="hdd"] [data-dsh-fairy-header-session-agent-preset="true"]{display:none!important}@media(min-width:900px){html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"]>header{box-sizing:border-box;display:flex;align-items:center;height:44px;padding:8px 28px 8px 20px}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"]>header>[data-dsh-fairy-header-title-row="true"]{display:contents!important}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"] [data-dsh-fairy-header-title-cluster="true"]{flex:0 1 auto!important;min-width:0}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"] [data-dsh-fairy-header-utilities-shell="true"]{display:contents!important}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"] [data-dsh-fairy-header-actions-cluster="true"]{order:1;flex:0 1 auto;min-width:0;align-self:center}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"]>header>[role="tablist"]{order:2;flex:0 0 auto;width:auto;height:28px;margin:0 0 0 18px;padding:0;gap:18px;align-items:center;align-self:center}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"]>header>[role="tablist"]>[role="tab"]{height:28px;padding:0;line-height:28px}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"] [data-dsh-fairy-header-utilities-cluster="true"]{display:contents!important}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"] [data-dsh-fairy-header-session-log="true"]{order:4;flex:0 0 auto;margin-left:18px;align-self:center}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header"] .dsh-fairy-toggle-group{order:5;flex:0 0 auto;margin-left:8px;align-self:center}html[data-dsh-fairy-visual] body>#root>[data-slot="root"] [data-phase="active"] [data-slot="conversation.session.header.utilities"] button{box-sizing:border-box;height:28px;padding-top:4px;padding-bottom:4px}}`);
 		appendSection("hero", `.dsh-fairy-hero-projection-svg{position:absolute;left:0;top:0;width:100%;height:220px;overflow:visible;pointer-events:none;font:inherit;letter-spacing:0}.dsh-fairy-hero-projection-text,.dsh-fairy-hero-mask-text{font:inherit;font-size:inherit;font-weight:inherit;letter-spacing:inherit;text-anchor:middle;dominant-baseline:alphabetic}.dsh-fairy-hero-mask-text{fill:#000!important;opacity:1!important}.dsh-fairy-hero-projection-text-1{fill:#c9dce9;opacity:.20}.dsh-fairy-hero-projection-text-2{fill:#a7c2d4;opacity:.14}.dsh-fairy-hero-projection-text-3{fill:#7f9fb8;opacity:.085}.dsh-fairy-hero-projection-text-4{fill:#5d82a0;opacity:.045}@media(max-width:520px){.dsh-fairy-hero-projection-svg{height:120px}.dsh-fairy-hero-projection-text{transform-origin:0 0}.dsh-fairy-hero-projection-text-1{y:38px;transform:matrix(1,0,0,-1,0,76)}.dsh-fairy-hero-projection-text-2{y:50px;transform:matrix(1,0,0,-1,0,100)}.dsh-fairy-hero-projection-text-3{y:66px;transform:matrix(1,0,0,-1,0,132)}.dsh-fairy-hero-projection-text-4{y:86px;transform:matrix(1,0,0,-1,0,172)}.dsh-fairy-hero-mask-text-1-for-2{y:62px}.dsh-fairy-hero-mask-text-1-for-3{y:94px}.dsh-fairy-hero-mask-text-2-for-3{y:82px}.dsh-fairy-hero-mask-text-1-for-4{y:134px}.dsh-fairy-hero-mask-text-2-for-4{y:122px}.dsh-fairy-hero-mask-text-3-for-4{y:106px}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-hero-projection-text-1{fill:#4f6d83}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-hero-projection-text-2{fill:#607f96}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-hero-projection-text-3{fill:#7895a9}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-hero-projection-text-4{fill:#93abb9}}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-hero-projection-text-1{fill:#4f6d83;opacity:.16}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-hero-projection-text-2{fill:#607f96;opacity:.105}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-hero-projection-text-3{fill:#7895a9;opacity:.065}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-hero-projection-text-4{fill:#93abb9;opacity:.038}`);
-		appendSection("hero", `.dsh-fairy-hero-native-headline{min-height:74px;visibility:visible!important;opacity:1;transition:opacity 460ms cubic-bezier(.16,1,.3,1),visibility 0s}.dsh-fairy-hero-native-headline.dsh-fairy-hero-native-headline-hidden{visibility:hidden!important;opacity:0;transition:opacity 280ms cubic-bezier(.7,0,.84,0),visibility 0s linear 280ms}.dsh-fairy-hero-host{position:fixed;z-index:0!important;top:clamp(96px,calc(90px + min(36vh,450px)),calc(100dvh - 220px));display:flex;flex-direction:column;align-items:center;gap:2px;width:max-content;max-width:none;pointer-events:none;transform:translateX(-50%);white-space:nowrap;opacity:0;visibility:hidden;transition:none!important}.dsh-fairy-hero-host[data-active=true]{opacity:1;visibility:visible;transition:none!important}.dsh-fairy-hero-main{position:relative;z-index:0;isolation:isolate;color:#f4f7fb;font-family:"Avenir Next","Arial Narrow","DIN Condensed","Microsoft YaHei",sans-serif;font-size:52px;font-weight:750;line-height:1;letter-spacing:0}.dsh-fairy-hero-sub{position:relative;display:flex;align-items:center;gap:44px;color:#aebbc9;font-family:var(--dsw-font-family);font-size:15px;font-weight:500;line-height:1}.dsh-fairy-hero-sub::before,.dsh-fairy-hero-sub::after{content:'';position:absolute;top:50%;width:240px;height:1px;background:currentColor;transform:translateY(-50%);pointer-events:none}.dsh-fairy-hero-sub::before{right:calc(100% + 12px)}.dsh-fairy-hero-sub::after{left:calc(100% + 12px)}.dsh-fairy-hero-sub-char{display:block}@media(max-width:520px){.dsh-fairy-hero-native-headline{min-height:45px}.dsh-fairy-hero-host{top:clamp(86px,calc(90px + min(31vh,324px)),calc(100dvh - 190px));gap:2px}.dsh-fairy-hero-main{font-size:30px}.dsh-fairy-hero-sub{gap:18px;font-size:12px}.dsh-fairy-hero-sub::before,.dsh-fairy-hero-sub::after{width:84px}.dsh-fairy-hero-sub::before{right:calc(100% + 7px)}.dsh-fairy-hero-sub::after{left:calc(100% + 7px)}}@media(prefers-reduced-motion:reduce){.dsh-fairy-hero-native-headline,.dsh-fairy-hero-host{transition:none!important}}`);
+		/* 这三条规则唯一的作用对象是**原生**标题节点（不是 Fairy 自己造的元素），
+		   所以必须带 html[data-dsh-fairy-visual] 前缀：客户端现在只在主题开着时才给
+		   该节点挂类名，前缀是第二道保险——任何残留类名都不该影响官方主题。 */
+		appendSection("hero", `html[data-dsh-fairy-visual] .dsh-fairy-hero-native-headline{min-height:74px;visibility:visible!important;opacity:1;transition:opacity 460ms cubic-bezier(.16,1,.3,1),visibility 0s}html[data-dsh-fairy-visual] .dsh-fairy-hero-native-headline.dsh-fairy-hero-native-headline-hidden{visibility:hidden!important;opacity:0;transition:opacity 280ms cubic-bezier(.7,0,.84,0),visibility 0s linear 280ms}.dsh-fairy-hero-host{position:fixed;z-index:0!important;top:clamp(96px,calc(90px + min(36vh,450px)),calc(100dvh - 220px));display:flex;flex-direction:column;align-items:center;gap:2px;width:max-content;max-width:none;pointer-events:none;transform:translateX(-50%);white-space:nowrap;opacity:0;visibility:hidden;transition:none!important}.dsh-fairy-hero-host[data-active=true]{opacity:1;visibility:visible;transition:none!important}.dsh-fairy-hero-main{position:relative;z-index:0;isolation:isolate;color:#f4f7fb;font-family:"Avenir Next","Arial Narrow","DIN Condensed","Microsoft YaHei",sans-serif;font-size:52px;font-weight:750;line-height:1;letter-spacing:0}.dsh-fairy-hero-sub{position:relative;display:flex;align-items:center;gap:44px;color:#aebbc9;font-family:var(--dsw-font-family);font-size:15px;font-weight:500;line-height:1}.dsh-fairy-hero-sub::before,.dsh-fairy-hero-sub::after{content:'';position:absolute;top:50%;width:240px;height:1px;background:currentColor;transform:translateY(-50%);pointer-events:none}.dsh-fairy-hero-sub::before{right:calc(100% + 12px)}.dsh-fairy-hero-sub::after{left:calc(100% + 12px)}.dsh-fairy-hero-sub-char{display:block}@media(max-width:520px){html[data-dsh-fairy-visual] .dsh-fairy-hero-native-headline{min-height:45px}.dsh-fairy-hero-host{top:clamp(86px,calc(90px + min(31vh,324px)),calc(100dvh - 190px));gap:2px}.dsh-fairy-hero-main{font-size:30px}.dsh-fairy-hero-sub{gap:18px;font-size:12px}.dsh-fairy-hero-sub::before,.dsh-fairy-hero-sub::after{width:84px}.dsh-fairy-hero-sub::before{right:calc(100% + 7px)}.dsh-fairy-hero-sub::after{left:calc(100% + 7px)}}@media(prefers-reduced-motion:reduce){html[data-dsh-fairy-visual] .dsh-fairy-hero-native-headline,.dsh-fairy-hero-host{transition:none!important}}`);
 		appendSection("composer", `html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"],html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body{color-scheme:light}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] body{background:#f7fafc!important;--dsw-alias-bg-base:#f7fafc!important;--dsw-alias-bg-layer-1:#fff!important;--dsw-alias-bg-layer-2:#edf4f8!important;--dsw-alias-bg-layer-3:#dfebf3!important;--dsw-alias-bg-module-platform:#f3f7fa!important;--dsw-alias-bg-overlay:#fff!important;--dsw-alias-label-primary:#172531!important;--dsw-alias-label-secondary:#526675!important;--dsw-alias-label-tertiary:#748694!important;--dsw-alias-icon-primary:#263b4b!important;--dsw-alias-border-l1:rgba(32,111,149,.24)!important;--dsw-alias-border-l2:rgba(32,91,122,.14)!important;--dsw-alias-brand-primary:#1688ce!important;--dsw-alias-button-primary-fill:#1688ce!important;--dsw-alias-button-primary-hover:#0f78b8!important;--dsw-specific-sidebar-fill:#f3f7fa!important;--dsw-specific-sidebar-nav-item-hover:#e9f1f6!important;--dsw-specific-sidebar-nav-item-active:#dcebf5!important;--dsw-specific-sidebar-nav-item-active-accent:#1688ce!important;--dsw-specific-input-major:#fff!important;--dsw-specific-menu:#fff!important;--dsw-specific-selector:#fff!important;--dsw-specific-bubble:#e7f2f9!important;--dsw-specific-tip:#fff!important;--dsw-alias-button-elevated-fill:#fff!important;--dsw-alias-button-floating-fill:#fff!important;--dsw-alias-button-floating-hover:#e5f0f7!important;--dsw-alias-button-ghost-active-fill:#dcebf5!important;--dsw-alias-markdown-citation:#e7f2f9!important;--dsw-alias-markdown-code-block:#f0f5f8!important;--dsw-alias-markdown-code-block-banner:#e8f0f5!important;--dsw-alias-markdown-inline-code:#e7f2f9!important;--dsw-alias-markdown-tag:#e7f2f9!important;--dsw-alias-markdown-code-segment-selected:#e1edf5!important;--dsw-alias-markdown-code-segment-unselected:#f0f5f8!important;--dsw-alias-markdown-placeholder:#eaf1f5!important;--dsw-alias-scrollbar-bg-l2:#d2e0e9!important;--dsw-alias-scrollbar-hover-l2:#a8bfce!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-composer-card="true"]{background:#fff!important;border-color:rgba(32,111,149,.22)!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-composer-card="true"] textarea{color:#172531!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-hdd-fx:before{background-image:linear-gradient(rgba(34,126,166,.055) 1.5px,transparent 1.5px),linear-gradient(90deg,rgba(34,126,166,.055) 1.5px,transparent 1.5px)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-hdd-glow-a{background:radial-gradient(ellipse 56vmax 29vh at 46% 48%,rgba(48,180,229,.12),rgba(54,184,255,.055) 52%,transparent 100%)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-hdd-glow-b{background:radial-gradient(ellipse 53vmax 37vh at 55% 52%,rgba(139,115,241,.09),rgba(119,91,255,.04) 53%,transparent 100%)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-hdd-glow-c{background:radial-gradient(ellipse 50vmax 26vh at 54% 49%,rgba(154,91,233,.085),rgba(143,94,255,.035) 53%,transparent 100%)}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-hero-main{color:#172531}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-hero-sub{color:#607585}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-mark-title{color:#1b2b38}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] .dsh-fairy-mark-sub{color:#667b8b}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-sidebar-open-control="true"]:before{background:radial-gradient(circle at 64% 66%,currentColor 0 2.1px,transparent 2.5px),radial-gradient(circle at 50% 50%,#f7fafc 0 4.4px,transparent 4.8px),radial-gradient(circle at 50% 50%,currentColor 0 7px,transparent 7.4px),radial-gradient(circle at 50% 50%,#f7fafc 0 10px,transparent 10.4px)}`);
 		appendSection("shared-surfaces", `.dsh-fairy-toggle-group{box-sizing:border-box}`);
 		appendSection("settings-page", `.dsh-fairy-set{display:flex;flex-direction:column;gap:18px;padding:4px 2px 8px;font-family:var(--dsw-font-family,"system-ui,sans-serif")}
-.dsh-fairy-set-section{border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1);overflow:hidden}
+.dsh-fairy-set-section{position:relative;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1);overflow:hidden}
 .dsh-fairy-set-section-head{padding:12px 14px 10px;border-bottom:1px solid color-mix(in srgb,var(--dsw-alias-border-l2) 60%,transparent)}
 .dsh-fairy-set-section-title{margin:0;font-size:13px;font-weight:600;line-height:18px;letter-spacing:.04em;color:var(--dsw-alias-label-primary)}
 .dsh-fairy-set-section-hint{margin:4px 0 0;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}
 .dsh-fairy-set-section-body{display:flex;flex-direction:column}
+/* 合并栏目后的内部分隔：视觉上区分原本属于两个栏目的内容 */
+/* collapsible section: the whole head is one button, chevron sits top-right */
+.dsh-fairy-set-section[data-collapsible=true] .dsh-fairy-set-section-head{padding:12px 44px 10px 14px;border-bottom-color:transparent}
+.dsh-fairy-set-section[data-collapsible=true][data-open=true] .dsh-fairy-set-section-head{border-bottom-color:color-mix(in srgb,var(--dsw-alias-border-l2) 60%,transparent)}
+.dsh-fairy-set-section-toggle{display:block;width:100%;margin:0;padding:0;border:0;background:transparent;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.dsh-fairy-set-section-toggle:hover .dsh-fairy-set-section-title{color:var(--dsw-alias-brand-primary)}
+.dsh-fairy-set-section-toggle:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+.dsh-fairy-set-section-chevron{position:absolute;top:15px;right:16px;width:8px;height:8px;border-right:1.5px solid var(--dsw-alias-label-tertiary);border-bottom:1.5px solid var(--dsw-alias-label-tertiary);transform:rotate(45deg);transition:transform .18s ease;pointer-events:none}
+.dsh-fairy-set-section[data-open=false] .dsh-fairy-set-section-chevron{transform:rotate(-45deg)}
+/*
+ * 折叠动画。grid-template-rows 从 1fr 过渡到 0fr 能按内容真实高度平滑收起，
+ * 不必预先知道高度（height:auto 无法过渡）。内层 overflow:hidden 负责裁剪。
+ * 以前用 display:none 硬切，所以「点了没有动画」。
+ */
+.dsh-fairy-set-section-clip{display:grid;grid-template-rows:1fr;transition:grid-template-rows .22s ease}
+.dsh-fairy-set-section[data-open=false] .dsh-fairy-set-section-clip{grid-template-rows:0fr}
+.dsh-fairy-set-section-clip>.dsh-fairy-set-section-body{min-height:0;overflow:hidden}
+@media(prefers-reduced-motion:reduce){.dsh-fairy-set-section-chevron{transition:none}.dsh-fairy-set-section-clip{transition:none}}
 .dsh-fairy-set-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 14px}
 .dsh-fairy-set-row+.dsh-fairy-set-row{border-top:1px solid color-mix(in srgb,var(--dsw-alias-border-l2) 38%,transparent)}
 .dsh-fairy-set-row[data-wide=true]{flex-direction:column;align-items:stretch;gap:10px}
@@ -603,7 +790,9 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
 /* 加载进度：占满整行（flex-basis:100%），和状态文字分两行不抢宽度。 */
 .dsh-fairy-tts-progress{flex:1 1 100%;display:flex;align-items:center;gap:10px;margin-top:6px}
 .dsh-fairy-tts-progress-track{flex:1 1 auto;height:4px;border-radius:999px;background:var(--dsw-alias-border-l2);overflow:hidden}
-.dsh-fairy-tts-progress-bar{height:100%;border-radius:999px;background:var(--dsw-alias-brand-primary);transition:width .35s ease}
+/* 进度条必须「动」得起来：宿主 1.5 s 轮询一次，transition 比轮询间隔短就会一格一格跳。
+   拉到 1.2 s 且用 ease-out，两次采样之间看起来才是连续前进而不是瞬移。 */
+.dsh-fairy-tts-progress-bar{height:100%;border-radius:999px;background:var(--dsw-alias-brand-primary);transition:width 1.2s cubic-bezier(.25,.8,.35,1)}
 .dsh-fairy-tts-progress-label{flex:none;min-width:74px;text-align:right;font-size:11px;line-height:16px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary)}
 /* 朗读按钮：常显，不用鼠标悬停才出现（以前的 hover 设计让人以为根本没有按钮）。
    正在合成/播放时高亮，并在右侧显示状态文字。 */
@@ -620,7 +809,6 @@ html[data-dsh-fairy-visual],html[data-dsh-fairy-visual] body{color-scheme:dark}h
 .dsh-fairy-speak-btn[data-status]:after{content:attr(data-status);position:absolute;right:24px;top:3px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;pointer-events:none}
 @keyframes dsh-fairy-speak-pulse{0%,100%{opacity:1}50%{opacity:.45}}
 @media(prefers-reduced-motion:reduce){.dsh-fairy-speak-btn[data-speaking] svg{animation:none}}
-.dsh-fairy-voice-list{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px;max-height:96px;overflow:auto}
 .dsh-fairy-voice-chip{appearance:none;padding:2px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;cursor:pointer;font-variant-numeric:tabular-nums}
 .dsh-fairy-voice-chip[data-on=true]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}
 .dsh-fairy-voice-chip:disabled{opacity:.35;cursor:not-allowed}
@@ -643,7 +831,14 @@ html[data-dsh-fairy-visual] div:has(> div > [data-slot="sidebar.settings"]){posi
    加高而不是下移——下移会把下缘顶出 footer，加高正好让上缘也贴上那条边，
    于是卡片同时跨住「远程控制」和「Mine」两行的高度，读起来是一个整块。 */
 .dsh-fairy-dock{position:absolute;right:2px;bottom:4px;z-index:4;width:122px;height:76px;box-sizing:border-box;display:flex;align-items:stretch;gap:6px;padding:7px 7px 7px 8px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 2px 8px -2px rgba(0,0,0,.45)}.dsh-fairy-dock[data-enabled=false]{opacity:.55}
-.dsh-fairy-dock-label{flex:none;font-size:10px;line-height:14px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
+/* 语音包关掉后整张卡片置灰且不可交互。
+   只用 opacity 是不够的：鼠标仍能点到里面的开关、点了还会写配置。
+   这里同时关掉 pointer-events 并去掉所有子控件的 hover 反馈，
+   JS 侧另有 inert 兜键盘与读屏。 */
+.dsh-fairy-dock[data-live=false]{opacity:.45;pointer-events:none;filter:grayscale(1)}
+.dsh-fairy-dock[data-live=false] *{cursor:not-allowed!important}
+.dsh-fairy-dock[data-live=false] .dsh-fairy-dock-volbtn:hover,
+.dsh-fairy-dock[data-live=false] .dsh-fairy-set-switch:hover{background:transparent;border-color:var(--dsw-alias-border-l2)}.dsh-fairy-dock-label{flex:none;font-size:10px;line-height:14px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
 /* 两列共用同一套三行节奏：3 行 × 15px，行间由 space-between 均分剩余空间。
    用 grid 而不是 flex 列，左右两列的行高、行距完全一致，
    所以「+」永远落在第一行中线上、「−」永远落在第三行中线上，不会各走各的。 */
@@ -670,15 +865,10 @@ html[data-dsh-fairy-visual] div:has(> div > [data-slot="sidebar.settings"]){posi
 .dsh-fairy-dock-volbtn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .dsh-fairy-dock-volbtn:disabled{opacity:.3;cursor:not-allowed}
 .dsh-fairy-dock-pct{flex:none;font-size:9px;line-height:11px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);text-align:center;white-space:nowrap}`);
-		appendSection("render-mode", `.dsh-fairy-render-mode{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px}
-.dsh-fairy-render-mode-label{font:var(--dsw-font-xs-strong-13,12px system-ui);color:var(--dsw-alias-label-primary)}
-.dsh-fairy-render-mode-group{display:inline-flex;align-self:flex-start;height:28px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 72%,transparent)}
-.dsh-fairy-render-mode-option{appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xs-strong-13,12px system-ui);padding:0 14px;height:100%;cursor:pointer}
-.dsh-fairy-render-mode-option:hover{background:var(--dsw-alias-interactive-bg-hover)}
-.dsh-fairy-render-mode-option[data-active=true]{background:var(--dsw-alias-button-primary-fill);color:#fff}
-.dsh-fairy-render-mode-option:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
-.dsh-fairy-render-mode-hint{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}
-/* Only the decorative background layer: the native scrollbars are hidden, so the
+		/* 渲染模式只需要这套「性能模式」降载规则；原来的 .dsh-fairy-render-mode /
+		   -label / -group / -option / -hint 五个类名在搬家到 SettingsSegmented 之后
+		   就没有任何 JS 再生成过（设置页现在用通用的分段控件），属于纯死 CSS，已删。 */
+		appendSection("render-mode", `/* Only the decorative background layer: the native scrollbars are hidden, so the
    overlay scrollbar is the sole visible scroll affordance and must stay. */
 html[data-dsh-fairy-render-mode="performance"] .dsh-hdd-background-host,
 html[data-dsh-fairy-render-mode="performance"] .dsh-hdd-glow{display:none!important}
@@ -738,7 +928,7 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 		appendSection("composer", `html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-reasoning-control="true"]{width:220px!important;max-width:220px!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-reasoning-control="true"] .re-model-name{min-width:0!important}@media(max-width:900px){html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-reasoning-control="true"]{width:200px!important;max-width:200px!important}}@media(max-width:760px){html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-reasoning-control="true"]{width:176px!important;max-width:176px!important}}`);
 		appendSection("composer", `html[data-dsh-fairy-visual][data-dsh-fairy-theme="dark"] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-voice-control="true"]{box-shadow:inset 1px 1px 0 rgba(255,255,255,.03),inset -1px -1px 0 rgba(0,0,0,.13),-4px -4px 9px rgba(255,255,255,.06),5px 6px 13px rgba(0,0,0,.13)!important}`);
 		appendSection("composer", `html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-scale-control="true"]{position:absolute!important;z-index:12!important;left:0!important;right:0!important;top:25px!important;width:100%!important;height:20px!important;min-width:0!important;box-sizing:border-box!important;display:block!important;padding:2px 7px!important;border:2px solid transparent!important;border-radius:999px!important;background:linear-gradient(var(--dsh-card-fill,#30353a),var(--dsh-card-fill,#30353a)) padding-box,var(--dsh-card-border,linear-gradient(135deg,#555f68,#3d444b)) border-box!important;box-shadow:inset 1px 1px 0 var(--dsh-card-sheen-light,rgba(255,255,255,.04)),inset -1px -1px 0 var(--dsh-card-sheen-dark,rgba(0,0,0,.14)),2px 3px 8px rgba(0,0,0,.18)!important;pointer-events:auto!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-scale-input="true"]{--dsh-fairy-scale:100%;appearance:none!important;-webkit-appearance:none!important;display:block!important;width:100%!important;height:12px!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;cursor:pointer!important}html[data-dsh-fairy-visual] [data-dsh-fairy-mascot-scale-input="true"]::-webkit-slider-runnable-track{height:3px;border-radius:999px;background:linear-gradient(to right,var(--dsw-alias-label-secondary) 0 var(--dsh-fairy-scale),var(--dsw-alias-border-l2) var(--dsh-fairy-scale) 100%)}html[data-dsh-fairy-visual] [data-dsh-fairy-mascot-scale-input="true"]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;margin-top:-3.5px;border:2px solid var(--dsh-card-fill,#30353a);border-radius:50%;background:var(--dsw-alias-label-secondary);box-shadow:0 0 0 1px var(--dsw-alias-border-l2)}html[data-dsh-fairy-visual] [data-dsh-fairy-mascot-scale-input="true"]:focus-visible{outline:none}html[data-dsh-fairy-visual] [data-dsh-fairy-mascot-scale-input="true"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--dsw-alias-brand-primary)}html[data-dsh-fairy-visual] [data-dsh-fairy-mascot-scale-input="true"]::-moz-range-track{height:3px;border:0;border-radius:999px;background:var(--dsw-alias-border-l2)}html[data-dsh-fairy-visual] [data-dsh-fairy-mascot-scale-input="true"]::-moz-range-progress{height:3px;border-radius:999px;background:var(--dsw-alias-label-secondary)}html[data-dsh-fairy-visual] [data-dsh-fairy-mascot-scale-input="true"]::-moz-range-thumb{width:8px;height:8px;border:2px solid var(--dsh-card-fill,#30353a);border-radius:50%;background:var(--dsw-alias-label-secondary);box-shadow:0 0 0 1px var(--dsw-alias-border-l2)}html[data-dsh-fairy-visual] [data-dsh-fairy-mascot-scale-control="true"]:focus-within{box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary) 35%,transparent),inset 1px 1px 0 var(--dsh-card-sheen-light,rgba(255,255,255,.04)),inset -1px -1px 0 var(--dsh-card-sheen-dark,rgba(0,0,0,.14)),2px 3px 8px rgba(0,0,0,.18)!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot-scale-control="true"]{box-shadow:inset 1px 1px 0 rgba(255,255,255,.58),inset -1px -1px 0 rgba(52,63,73,.08),2px 3px 8px rgba(52,63,73,.10)!important}@media(max-width:900px){html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-scale-control="true"]{top:25px!important}}@media(max-width:620px){html[data-dsh-fairy-visual] [data-dsh-fairy-mascot-scale-control="true"]{display:none!important}}`);
-		appendSection("composer", `html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-scale-base="true"]{position:absolute!important;z-index:11!important;right:0!important;top:33px!important;bottom:auto!important;left:auto!important;width:152px!important;height:28px!important;min-width:152px!important;max-width:152px!important;min-height:28px!important;max-height:28px!important;box-sizing:border-box!important;border:2px solid transparent!important;border-radius:999px!important;pointer-events:none!important;background:linear-gradient(#30353a,#30353a) padding-box,linear-gradient(135deg,#555f68 0%,#4e5861 48%,#3d444b 100%) border-box!important;box-shadow:-4px -4px 9px rgba(255,255,255,.06),5px 6px 13px rgba(0,0,0,.13),inset 1px 1px 0 rgba(255,255,255,.03),inset -1px -1px 0 rgba(0,0,0,.13)!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-scale-base="true"]{background:linear-gradient(#f4f5f6,#f4f5f6) padding-box,linear-gradient(135deg,#dfe5e9 0%,#dce2e6 48%,#c1c8ce 100%) border-box!important;box-shadow:-4px -4px 9px rgba(255,255,255,.46),5px 6px 13px rgba(52,63,73,.10),inset 1px 1px 0 rgba(255,255,255,.58),inset -1px -1px 0 rgba(52,63,73,.08)!important}@media(max-width:900px){html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-scale-base="true"]{right:-2px!important;width:108px!important;min-width:108px!important;max-width:108px!important}}@media(max-width:620px){html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-scale-base="true"]{display:none!important}}`);
+		appendSection("composer", `html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-scale-base="true"]{position:absolute!important;z-index:11!important;right:0!important;top:33px!important;bottom:auto!important;left:auto!important;width:152px!important;height:28px!important;min-width:152px!important;max-width:152px!important;min-height:28px!important;max-height:28px!important;box-sizing:border-box!important;border:2px solid transparent!important;border-radius:999px!important;pointer-events:none!important;background:linear-gradient(#30353a,#30353a) padding-box,linear-gradient(135deg,#555f68 0%,#4e5861 48%,#3d444b 100%) border-box!important;box-shadow:-4px -4px 9px rgba(255,255,255,.06),5px 6px 13px rgba(0,0,0,.13),inset 1px 1px 0 rgba(255,255,255,.03),inset -1px -1px 0 rgba(0,0,0,.13)!important}@media(max-width:620px){html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-scale-base="true"]{display:none!important}}`);
 		appendSection("composer", `html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-animation-speed-base="true"]{position:absolute!important;z-index:11!important;right:0!important;top:65px!important;bottom:auto!important;left:auto!important;width:152px!important;height:28px!important;min-width:152px!important;max-width:152px!important;min-height:28px!important;max-height:28px!important;box-sizing:border-box!important;padding:0!important;border:2px solid transparent!important;border-radius:999px!important;pointer-events:none!important;background:linear-gradient(#30353a,#30353a) padding-box,linear-gradient(135deg,#555f68 0%,#4e5861 48%,#3d444b 100%) border-box!important;box-shadow:-4px -4px 9px rgba(255,255,255,.06),5px 6px 13px rgba(0,0,0,.13),inset 1px 1px 0 rgba(255,255,255,.03),inset -1px -1px 0 rgba(0,0,0,.13)!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-animation-speed-base="true"]{background:linear-gradient(#f4f5f6,#f4f5f6) padding-box,linear-gradient(135deg,#dfe5e9 0%,#dce2e6 48%,#c1c8ce 100%) border-box!important;box-shadow:-4px -4px 9px rgba(255,255,255,.46),5px 6px 13px rgba(52,63,73,.10),inset 1px 1px 0 rgba(255,255,255,.58),inset -1px -1px 0 rgba(52,63,73,.08)!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-animation-speed-control="true"]{position:absolute!important;inset:5px!important;box-sizing:border-box!important;border-radius:999px!important;background:linear-gradient(#30353a,#30353a)!important;box-shadow:inset 1px 1px 0 rgba(255,255,255,.03),inset -1px -1px 0 rgba(0,0,0,.13)!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-animation-speed-control="true"]{background:linear-gradient(#f4f5f6,#f4f5f6)!important;box-shadow:inset 1px 1px 0 rgba(255,255,255,.58),inset -1px -1px 0 rgba(52,63,73,.08)!important}@media(max-width:900px){html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-animation-speed-base="true"]{right:-2px!important;width:108px!important;min-width:108px!important;max-width:108px!important}}@media(max-width:620px){html[data-dsh-fairy-visual] [data-dsh-fairy-mascot-animation-speed-base="true"]{display:none!important}}`);
 		appendSection("composer", `html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-animation-speed-control="true"]{display:block!important;overflow:visible!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-animation-speed-tick]{position:absolute!important;top:50%!important;width:5px!important;height:5px!important;margin:0!important;border:1px solid rgba(255,255,255,.22)!important;border-radius:50%!important;background:#69747c!important;box-shadow:inset 0 1px 1px rgba(0,0,0,.32),0 1px 1px rgba(255,255,255,.04)!important;transform:translate(-50%,-50%)!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-animation-speed-tick="0.5"]{left:6px!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-animation-speed-tick="1"]{left:50%!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-animation-speed-tick="2"]{left:calc(100% - 6px)!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-animation-speed-thumb="1"]{position:absolute!important;z-index:2!important;top:50%!important;left:50%!important;width:12px!important;height:12px!important;margin:0!important;border:2px solid rgba(255,255,255,.72)!important;border-radius:50%!important;background:radial-gradient(circle at 28% 28%,rgba(255,255,255,.78) 0 9%,transparent 30%),radial-gradient(circle at 72% 68%,rgba(196,113,231,.96) 0 13%,transparent 48%),radial-gradient(circle at 28% 70%,rgba(103,176,243,.96) 0 15%,transparent 52%),radial-gradient(circle at 66% 25%,rgba(247,142,194,.94) 0 16%,transparent 54%),linear-gradient(135deg,#8fcfff 0%,#b997ed 48%,#efa5cc 100%)!important;box-shadow:0 0 0 1px rgba(95,80,150,.30),0 1px 3px rgba(44,49,74,.28),inset 0 1px 1px rgba(255,255,255,.48),inset 0 -1px 1px rgba(70,49,105,.22)!important;transform:translate(-50%,-50%)!important}@media(max-width:900px){html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-animation-speed-control="true"]{inset:5px!important}}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-animation-speed-tick]{border-color:rgba(52,63,73,.20)!important;background:#aeb6bc!important;box-shadow:inset 0 1px 1px rgba(255,255,255,.58),0 1px 1px rgba(52,63,73,.10)!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-mascot-animation-speed-thumb="1"]{border-color:rgba(255,255,255,.82)!important;background:radial-gradient(circle at 28% 28%,rgba(255,255,255,.68) 0 9%,transparent 30%),radial-gradient(circle at 72% 68%,rgba(190,104,224,.98) 0 13%,transparent 48%),radial-gradient(circle at 28% 70%,rgba(88,157,231,.96) 0 15%,transparent 52%),radial-gradient(circle at 66% 25%,rgba(241,126,187,.96) 0 16%,transparent 54%),linear-gradient(135deg,#8bc9f4 0%,#ae91e2 48%,#eca3c9 100%)!important;box-shadow:0 0 0 1px rgba(95,80,150,.24),0 1px 3px rgba(52,63,73,.18),inset 0 1px 1px rgba(255,255,255,.48),inset 0 -1px 1px rgba(70,49,105,.16)!important}`);
 		appendSection("composer", `html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-voice-control="true"]{position:absolute!important;z-index:11!important;right:12px!important;top:-1px!important;bottom:auto!important;left:auto!important;width:152px!important;height:28px!important;min-width:152px!important;max-width:152px!important;min-height:28px!important;max-height:28px!important;margin:0!important;padding:2px 6px!important;display:flex!important;align-items:center!important;gap:3px!important;box-sizing:border-box!important;border:1px solid rgba(30,39,48,.16)!important;border-radius:999px!important;background:#fff!important;color:#25313b!important;box-shadow:inset 1px 1px 0 rgba(255,255,255,.78),inset -1px -1px 0 rgba(30,39,48,.10),2px 3px 8px rgba(30,39,48,.12)!important;overflow:visible!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-voice-control="true"] [data-dsh-fairy-auto-control="true"]{position:relative!important;z-index:3!important;width:16px!important;height:16px!important;min-width:16px!important;padding:0!important;border:0!important;border-radius:50%!important;background:transparent!important;color:inherit!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-voice-control="true"] [data-dsh-fairy-auto-dot="true"]{display:block!important;width:8px!important;height:8px!important;border-radius:50%!important;background:#d4d8dc!important;box-shadow:inset 0 1px 1px rgba(0,0,0,.12)!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-voice-control="true"] [data-dsh-fairy-auto-control="true"][data-on="true"] [data-dsh-fairy-auto-dot="true"]{background:#e24b4b!important;box-shadow:0 0 0 2px rgba(226,75,75,.12),inset 0 1px 1px rgba(255,255,255,.24)!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-voice-control="true"] [data-dsh-fairy-waveform="true"]{display:flex!important;position:relative!important;z-index:1!important;height:18px!important;padding:0 3px!important;gap:1px!important;color:#26343e!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-voice-control="true"] [data-dsh-fairy-wave-bar="true"]{width:2px!important;min-width:2px!important;background:currentColor!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-voice-control="true"] [data-dsh-fairy-volume-input="true"]{position:absolute!important;z-index:2!important;left:22px!important;right:3px!important;top:0!important;width:auto!important;height:100%!important;margin:0!important;opacity:0!important;cursor:pointer!important}html[data-dsh-fairy-visual] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-voice-control="true"] [role="tooltip"]{transform:translateY(11px)!important;font-size:11px!important;font-weight:650!important;line-height:16px!important;padding:2px 6px!important;border:1px solid #c1c8ce!important;border-radius:999px!important;background:#f4f5f6!important;color:#293139!important;box-shadow:-3px -3px 7px rgba(255,255,255,.46),4px 5px 10px rgba(52,63,73,.10),inset 1px 1px 0 rgba(255,255,255,.58),inset -1px -1px 0 rgba(52,63,73,.08)!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="dark"] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-voice-control="true"]{border-color:transparent!important;background:#30353a!important;color:#f1f6fa!important;box-shadow:-4px -4px 9px rgba(255,255,255,.06),5px 6px 13px rgba(0,0,0,.13),inset 1px 1px 0 rgba(255,255,255,.03),inset -1px -1px 0 rgba(0,0,0,.13)!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="dark"] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-voice-control="true"] [role="tooltip"]{border-color:#555f68!important;background:#30353a!important;color:#f1f6fa!important;box-shadow:-3px -3px 7px rgba(255,255,255,.06),4px 5px 10px rgba(0,0,0,.16),inset 1px 1px 0 rgba(255,255,255,.03),inset -1px -1px 0 rgba(0,0,0,.13)!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="dark"] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-voice-control="true"] [data-dsh-fairy-wave-bar="true"]{--dsh-fairy-wave-opacity:.72!important;color:#f1f6fa!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="dark"] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-voice-control="true"] [data-dsh-fairy-wave-bar="true"][data-active="true"]{--dsh-fairy-wave-opacity:1!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="dark"] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-voice-control="true"] [data-dsh-fairy-auto-dot="true"]{background:#e9f0f5!important}html[data-dsh-fairy-visual][data-dsh-fairy-theme="dark"] [data-dsh-fairy-composer-dock="true"] [data-dsh-fairy-composer-voice-control="true"] [data-on="true"] [data-dsh-fairy-auto-dot="true"]{background:#e24b4b!important}@media(max-width:900px){html[data-dsh-fairy-visual] [data-dsh-fairy-composer-voice-control="true"]{right:10px!important;width:108px!important;min-width:108px!important;max-width:108px!important}}@media(max-width:620px){html[data-dsh-fairy-visual] [data-dsh-fairy-composer-voice-control="true"]{right:8px!important;top:10px!important;bottom:auto!important;width:116px!important;min-width:116px!important;max-width:116px!important}}`);
@@ -3126,7 +3316,16 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 		// DSH 上游把 kind 从 "assistant" 改成了 "assistant-step"；两个都留着，
 		// 哪个版本升级都不会让自动朗读静默失效（失效时表现为「只有文字没有声音」）。
 		const ASSISTANT_KINDS = ["assistant-step", "assistant"];
-		const MESSAGE_SELECTOR = ASSISTANT_KINDS.map((k) => `[data-chat-flow-kind="${k}"]`).join(",");
+		// DSH 把一个 assistant-step 渲染成**两个** flow 子项：
+//   data-chat-group-part="reasoning" → 模型的思考块
+//   data-chat-group-part="response"（或没有该属性）→ 真正的回答正文
+// 只按 kind 匹配会把这两个都算成「助手回复」，于是：
+//   1. 思考块上也挂了一个朗读按钮；
+//   2. 自动朗读从后往前挑「最后一条非空 assistant 行」，挑到的常常是思考块，
+//      用户听到的就是模型内部推理被逐字念出来（日志里能直接看到「思考…」原文），
+//      又长又慢，还把语音服务占满，界面上的预热/加载全被拖住。
+// 用属性排除思考块，比事后按文案过滤可靠：它由渲染层保证，不依赖中文标签。
+const MESSAGE_SELECTOR = ASSISTANT_KINDS.map((k) => `[data-chat-flow-kind="${k}"]:not([data-chat-group-part="reasoning"])`).join(",");
 		const BTN_ATTR = "data-dsh-fairy-speak";
 		const BTN_CLASS = "dsh-fairy-speak-btn";
 
@@ -3156,6 +3355,17 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 		const listeners = new Set();
 		let observer = null;
 		let audio = null;
+		const { registerAudio: registerAudioMsg, releaseAudio: releaseAudioMsg } =
+			(init_audio_arbiter(), __toCommonJS(audio_arbiter_exports));
+		/**
+		 * 两段式播放的第二段：第一段还在播时它已在后台准备，但尚未接管 audio。
+		 *
+		 * 单独持有引用有两个原因：
+		 *   ① stop() 需要能打断它 —— 它不在 audio 里，只暂停 audio 会把这段漏掉，
+		 *      用户切歌后它还会继续下载解码，甚至在回调里突然出声；
+		 *   ② 它一接管 audio 就置空，避免同一元素被 stop() 二次处理。
+		 */
+		let pendingSegment = null;
 		let disposed = false;
 		let scanQueued = false;
 		// 「自动朗读」由关到开时，如果正有手动点读在播，就把补念排到播放结束之后
@@ -3223,6 +3433,9 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			const clone = node.cloneNode(true);
 			clone.querySelectorAll(`[${BTN_ATTR}]`).forEach((el) => el.remove());
 			clone.querySelectorAll("pre, code, button, svg, style, script").forEach((el) => el.remove());
+			// 兜底：思考块永远不该被念。正常路径上选择器已经排除了它，但历史版本
+			// 可能把 reasoning 嵌在同一条消息里，一行属性过滤挡不住。
+			clone.querySelectorAll('[data-chat-group-part="reasoning"]').forEach((el) => el.remove());
 			return toSpeakable(clone.textContent || "");
 		}
 
@@ -3233,7 +3446,21 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 				} catch (ignored) {
 					void ignored;
 				}
+				releaseAudioMsg(audio);
 				audio = null;
+			}
+			// 两段式播放里，第二段可能已经建好但还没接管 audio（第一段还在播）。
+			// 不显式打断它，它会一直下载/解码到结束，白耗流量和 CPU，而且
+			// 万一 advanceOrStop 的回调晚一步执行，还会在用户已经切歌后突然出声。
+			if (pendingSegment) {
+				try {
+					pendingSegment.pause();
+					pendingSegment.src = "";
+				} catch (ignored) {
+					void ignored;
+				}
+				releaseAudioMsg(pendingSegment);
+				pendingSegment = null;
 			}
 			if (state.active) {
 				state.active.removeAttribute("data-speaking");
@@ -3261,6 +3488,32 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			if (!button) return;
 			if (value) button.setAttribute("data-status", value);
 			else button.removeAttribute("data-status");
+		}
+
+		/**
+		 * Turn a media failure into a message that names the actual cause.
+		 *
+		 * `<audio>` reports every unusable response as
+		 * `NotSupportedError: The element has no supported sources.` — it cannot see
+		 * the body the host sent. The host's own `/stream` route answers such
+		 * failures with 400 + `{ ok: false, error: "中文原因" }`, so one extra GET
+		 * recovers the real reason (the model never started, so this is fast and
+		 * the upstream cost is nil). Falls back to a generic hint when the body is
+		 * not the JSON error shape (e.g. a genuine network failure).
+		 */
+		async function setFailure(src, fallback) {
+			let reason = "";
+			if (src) {
+				try {
+					const response = await fetch(src);
+					const body = await response.json().catch(() => null);
+					if (typeof body?.error === "string") reason = body.error;
+				} catch (ignored) {
+					void ignored;
+				}
+			}
+			state.lastError = reason || fallback || "朗读服务没有返回可用音频（点「检测服务」看详情）";
+			stop();
 		}
 
 		/**
@@ -3297,9 +3550,126 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			emit();
 		}
 
+		/**
+		 * 把待朗读文本切成「首段」+「剩余」，用于两段式播放。
+		 *
+		 * 切句规则必须与上游 cut5 一致（`TTS_infer_pack/text_segmentation_method.py:163`），
+		 * 否则同一段文本在我们这里和上游会断在不同位置，听感上接缝会不自然。
+		 *
+		 * ── 为什么切、为什么只切一刀 ──────────────────────────────
+		 * 上游 v3 带 vocoder 时 streaming_mode 会被强制关掉
+		 * （`TTS.py:1072` 回退到分段返回），实际是「整句合成完才发」；而 Chromium
+		 * 必须收满 data 块才 canplay（用零 GPU 合成 WAV 穷举验证：头怎么写、
+		 * 是否 206、是否提前 play() 全无效）。两者叠加的结果是：用户听到的是
+		 * 「整段合成完」，而不是「第一句合成完」。把文本切两段，第一段就能
+		 * 单独先合成、先出声。
+		 *
+		 * 只切一刀的理由：每次请求有约 1.5s 固定开销（参考音频预处理 + 语义模型
+		 * 前向），切得越碎付得越多；而且短句合成速率远慢于播放，切碎会让后段
+		 * 严重追不上。
+		 *
+		 * ── 切点怎么定（关键）──────────────────────────────────
+		 * 实测：合成速率**始终慢于**播放（约 250ms 合成换 215ms 音频），所以首段
+		 * 播完时剩余段几乎必然还没合成完，中间会有静音等待。因此不能简单「取第
+		 * 一句」—— 那会让首段只有 1 秒音频却要等剩余段近 4 秒，停顿比提速本身
+		 * 还刺耳。正确做法是遍历句边界，选「接缝 = 剩余合成 − 首段音频」最小的
+		 * 那个切点，把中间静音压到最短。
+		 *
+		 * 实测（19 字文本，3/9/7 三句）验证过这个判据：
+		 *   切在 3 字 → 首段 1.00s 音频、剩余要 3.09s → 接缝 2089ms
+		 *   切在 12 字 → 首段 2.64s 音频、剩余要 1.62s → 接缝 0ms
+		 *
+		 * 常数来自 2026-11-29 实测（sample_steps=16）：
+		 *   4 字 1890ms、17 字 3073ms、40 字 8767ms → FIXED≈1500、PER_CHAR≈250
+		 *   17 字 3.56s、40 字 9.09s → AUDIO_PER_CHAR≈215
+		 *
+		 * @returns {string[]} 长度为 1（不分段）或 2（首段 + 剩余）的数组
+		 */
+		const CUT5_PUNCT = new Set([",", ".", ";", "?", "!", "、", "，", "。", "？", "！", "：", "…"]);
+		function cut5Parts(value) {
+			const merged = [];
+			let buffer = "";
+			for (const ch of String(value ?? "")) {
+				if (CUT5_PUNCT.has(ch)) {
+					merged.push(buffer + ch);
+					buffer = "";
+				} else {
+					buffer += ch;
+				}
+			}
+			if (buffer) merged.push(buffer);
+			// 与上游一致：整段都是标点的片段丢弃
+			return merged.filter((part) => ![...part].every((ch) => CUT5_PUNCT.has(ch)));
+		}
+		// 合成耗时模型与音频时长模型（ms），见上方实测依据
+		const SYNTH_FIXED_MS = 1500;
+		const SYNTH_PER_CHAR_MS = 250;
+		const AUDIO_PER_CHAR_MS = 215;
+
+		/**
+		 * 切点选择：统一按「接缝最小」原则（用户 2026-11-29 明确选 A2）。
+		 *
+		 * 实测本机合成速率**始终慢于**播放（约 250ms 合成换 215ms 音频），所以
+		 * 接缝必然非零，物理上做不到真正无缝。既然如此，就把接缝压到最短：
+		 * 让「首段音频时长 ≈ 剩余段合成耗时」，接缝处的静音最少，整体最连贯。
+		 *
+		 * 首次出声因此不会最快（首段不是最短的），但换来最平稳的听感。
+		 */
+		function splitForStreaming(value) {
+			const text = String(value ?? "");
+			const parts = cut5Parts(text);
+			// 只有一句（或切不出来）：不分段，行为和以前完全一致
+			if (parts.length <= 1) return [text];
+			/**
+			 * 在句边界上选切点：以「接缝最小」为唯一标准（用户 2026-11-29 选 A2）。
+			 *
+			 * 接缝 = 剩余段合成耗时 - 首段音频时长。取最小值即让两段之间
+			 * 的静音最短。实测验证（19 字文本，3/9/7 三句）：
+			 *   切在 3 字 → 接缝 2089ms（首段只有 1.00s 音频，剩余要 3.09s）
+			 *   切在 12 字 → 接缝 0ms   （首段 2.55s 音频，剩余 1.62s）
+			 * 最小的那个明显更连贯，虽然首次出声比切在 3 字晚 0.45s。
+			 *
+			 * 但必须保证切完确实更快：若某个切点省不下时间，切了只是白付
+			 * 一次固定开销和一次接缝，不切更好。
+			 */
+			const MIN_SAVED_MS = 250;
+			let best = null;
+			let prefix = 0;
+			for (let i = 0; i < parts.length - 1; i += 1) {
+				prefix += parts[i].length;
+				const headText = parts.slice(0, i + 1).join("");
+				const restText = parts.slice(i + 1).join("");
+				// 预测首段与剩余各自的合成耗时、首段音频时长
+				const predictedHeadSynth = SYNTH_FIXED_MS + SYNTH_PER_CHAR_MS * headText.length;
+				const predictedRestSynth = SYNTH_FIXED_MS + SYNTH_PER_CHAR_MS * restText.length;
+				const predictedHeadAudio = AUDIO_PER_CHAR_MS * headText.length;
+				const gap = predictedRestSynth - predictedHeadAudio;
+				// 相对整段能提前多少（整段一次合成，不用付第二次固定开销）
+				const predictedWholeSynth = SYNTH_FIXED_MS + SYNTH_PER_CHAR_MS * text.length;
+				const savedMs = predictedWholeSynth - predictedHeadSynth;
+				if (savedMs < MIN_SAVED_MS) continue;
+				// 接缝为负表示剩余段来不及，实际接缝取 0（首段播完时已就绪）
+				const seam = Math.max(0, gap);
+				if (!best || seam < best.seam || (seam === best.seam && savedMs > best.savedMs)) {
+					best = { index: i + 1, seam, savedMs, headText, restText };
+				}
+			}
+			// 没有任何切点能真正提速：不切，保持原行为
+			if (!best) return [text];
+			const head = best.headText;
+			const rest = best.restText;
+			// 切完拼接必须与原文完全一致，否则会漏字或多字 —— 这是硬约束，不满足就不切。
+			if (!head || !rest || head + rest !== text) return [text];
+			return [head, rest];
+		}
+
 		async function speakText(text, button) {
 			if (!text) return;
 			stop();
+			// 必须在 try 外声明：catch 里也要拿它判断「这条是否已被 stop() 顶掉」。
+			// 之前写成 try 内 `const currentAudio = audio`，catch 引用它属于块外作用域，
+			// 一旦播放出错就抛 ReferenceError，把真正的失败原因（解码/网络）盖掉。
+			let currentAudio = null;
 			state.busy = true;
 			state.active = button || null;
 			state.lastError = "";
@@ -3311,21 +3681,82 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			try {
 				// 流式播放：宿主已经把上游那个占位长度的 WAV 头改写成
 				// 0xFFFFFFFF（= 长度未知，播到流结束），实测能正常解码播放。
-				// 长句用 batch=8 让合成速度到 0.5x 实时，播放不会追不上而卡顿。
-				const query = new URLSearchParams({
-					text,
-					lang: "zh",
-					speed: String(state.speed || 1),
+				//
+				// ── 两段式播放（2026-11-29）──────────────────────────────
+				// 上游 v3 带 vocoder 时 streaming_mode 会被强制关闭
+				// （TTS.py:1072「SoVits V3/4模型不支持流式推理模式，已自动回退
+				// 到分段返回模式」），实际是「合成完一句发一句」。
+				// 而 Chromium 的 WAV/OGG 解析器必须收满 data 块才宣布 canplay
+				// —— 用零 GPU 合成 WAV 穷举验证：头怎么写（0xFFFFFFFF / 真实
+				// 长度 / 虚报长度）、是否 206+Content-Range、是否不等 canplay
+				// 直接 play()，全部无效；「数据给完但不关连接」时 meta 只要
+				// 26ms，「最后一批才给完」时 meta 就落在那一刻。
+				// 结论：等整段合成完是结构决定的，客户端绕不开。
+				//
+				// 所以把文本切成两段请求：
+				//   第 1 段 = 第一句   → 合成完立刻播（首块 1.5-2.3s）
+				//   第 2 段 = 剩余全部 → 在第 1 段播放期间请求，播完无缝接上
+				// 只切一刀：每多切一句就多付一次约 1.5s 的固定开销
+				// （参考音频预处理 + 语义模型），且短句合成速度远慢于播放，
+				// 切太碎会让后段追不上播放而卡顿。剩余部分整段合成时
+				// 合成/播放比约 0.53x，有余量。
+				const segments = splitForStreaming(text);
+				const makeSrc = (part) => {
+					const query = new URLSearchParams({
+						text: part,
+						lang: "zh",
+						speed: String(state.speed || 1),
+					});
+					if (state.service) query.set("service", state.service);
+					return `${ROUTE}/stream?${query.toString()}`;
+				};
+				/** 等 canplay，带 8 秒兜底；error 也放行（让后续 play() 报真错）。 */
+				const waitCanPlay = (element) => new Promise((resolve) => {
+					let settled = false;
+					const done = () => {
+						if (settled) return;
+						settled = true;
+						resolve();
+					};
+					element.addEventListener("canplay", done, { once: true });
+					element.addEventListener("canplaythrough", done, { once: true });
+					element.addEventListener("error", done, { once: true });
+					setTimeout(done, 8000);
+					try {
+						element.load();
+					} catch (ignored) {
+						void ignored;
+					}
 				});
-				if (state.service) query.set("service", state.service);
-				const src = `${ROUTE}/stream?${query.toString()}`;
-				audio = new Audio(src);
-				// 记住本次的 element：预缓冲 await 之后用它判断「中途是否已被 stop()」。
-				const currentAudio = audio;
-				audio.volume = Math.min(1, Math.max(0, Number(state.volume) || 1));
-				audio.preload = "auto";
-				// 播放中的活动按钮必须与音频一起绑定，暂停/继续全靠它。
-				if (button) state.active = button;
+				/**
+				 * 建立一段音频并等它到 canplay。
+				 *
+				 * `active` 决定建成后是否立刻接管 `audio`：第一段要接管（暂停按钮
+				 * 立刻可用），第二段**不能**接管 —— 它还在后台准备时第一段正在播，
+				 * 若此时覆盖 audio，用户按暂停会作用在没播的元素上，表现为「暂停无效」。
+				 * 第二段在第一段 ended 时才接管。
+				 */
+				const buildSegment = async (part, active) => {
+					const element = new Audio(makeSrc(part));
+					if (active) {
+						// 登记到全局仲裁器：会立刻暂停正在播的问候/台词音轨（互斥）。
+						registerAudioMsg(element);
+						audio = element;
+						currentAudio = element;
+					} else {
+						// 登记为 pending：stop() 要能把它一起打断
+						pendingSegment = element;
+					}
+					element.volume = Math.min(1, Math.max(0, Number(state.volume) || 1));
+					element.preload = "auto";
+					await waitCanPlay(element);
+					// 准备期间被 stop() 顶掉（stop 会清空 pendingSegment 并 pause 它）
+					if (active) return audio === element && currentAudio === element ? element : null;
+					if (pendingSegment !== element || !currentAudio) return null;
+					return element;
+				};
+				const first = await buildSegment(segments[0], true);
+				if (!first) return;
 				// 注意：这里**不能**移除 data-speaking —— 它是播放中「再按一下就是暂停」
 				// 的唯一判据，移掉之后按钮就变成「重新合成」，暂停/继续全失效。
 				if (button) {
@@ -3340,33 +3771,16 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 				 * 立刻播就会「播几百毫秒 → 等数据 → 再播」，听感就是断续。
 				 * 等 canplay 通常多花 1-2 秒，但之后基本一口气播完。
 				 * 超时兜底：8 秒还不 canplay 就先播（总比一直不出声好）。
+				 *
+				 * 注意 canplay 的等待已经在 prepare() 里做完了，这里只更新按钮文案。
 				 */
-				await new Promise((resolve) => {
-					let settled = false;
-					const done = () => {
-						if (settled) return;
-						settled = true;
-						resolve();
-					};
-					audio.addEventListener("canplay", done, { once: true });
-					audio.addEventListener("canplaythrough", done, { once: true });
-					audio.addEventListener("error", done, { once: true });
-					setTimeout(done, 8000);
-					// 触发加载：某些情况下不 load() 不会开始取流。
-					try {
-						audio.load();
-					} catch (ignored) {
-						void ignored;
-					}
-					if (button) setStatus(button, "缓冲中");
-				});
+				if (button) setStatus(button, "缓冲中");
 				// 预缓冲期间用户可能已经关掉「自动朗读」或点了暂停：stop() 会把
 				// audio 置空/换掉。这时必须安静退出，否则后面的 addEventListener
 				// 会对 null 抛错，再被外层 catch 记成一条假的「播放失败」。
 				if (!audio || audio !== currentAudio) return;
-				audio.addEventListener("ended", () => stop(), { once: true });
-				audio.addEventListener("error", () => {
-					const code = audio?.error?.code;
+				const reportMediaError = () => {
+					const code = currentAudio?.error?.code;
 					// 把浏览器的数字错误码翻成人话，否则用户只看到「播放失败」。
 					const reasons = {
 						1: "播放被中止",
@@ -3374,19 +3788,80 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 						3: "音频解码失败",
 						4: "音频格式不支持或地址失效",
 					};
-					state.lastError = reasons[code] || "音频播放失败";
-					stop();
-				}, { once: true });
+					// 不能直接把 reasons[4] 当成最终结论：宿主在「参考音频缺少台词」
+					// 这类失败上返回的是 400 + JSON 中文原因，<audio> 拿不到那段文字，
+					// 只会报 MediaError 4。用 explainFailure 把它换成真正的原因。
+					setFailure(currentAudio?.src, reasons[code] || "音频播放失败");
+				};
+				/**
+				 * 第 2 段：在当前这段还在播放时就把剩余文本合成出来，播完无缝接上。
+				 *
+				 * 不在第一段播完才请求：两段之间会插进一整次合成（1.5s+）的静音。
+				 * 也不与第一段并行：单卡 GPU 同时跑两个推理会互相拖慢（实测并行
+				 * 时首句首块 2385ms，比整段 2267ms 还慢）。所以第 2 段在第一段
+				 * 合成结束、即将开始播放时发起 —— 此时 GPU 已空闲，而第一段还要
+				 * 播 1~3 秒，足够它合成完。
+				 */
+				let nextPromise = null;
+				if (segments[1]) {
+					nextPromise = buildSegment(segments[1], false).catch(() => null);
+				}
+				/** 把 `audio` 切到下一段并接着播；没有下一段就正常收尾。 */
+				const advanceOrStop = () => {
+					if (!nextPromise) {
+						stop();
+						return;
+					}
+					const pending = nextPromise;
+					nextPromise = null;
+					void pending.then((element) => {
+						// 期间被 stop() 顶掉：不要再出声
+						if (!element || !currentAudio) return;
+						// 第二段接管：登记后成为唯一 owner，把可能残留的问候音轨静音。
+						registerAudioMsg(element);
+						audio = element;
+						currentAudio = element;
+						pendingSegment = null;
+						element.addEventListener("error", reportMediaError, { once: true });
+						element.addEventListener("ended", advanceOrStop, { once: true });
+						const started = element.play();
+						if (started && typeof started.catch === "function") {
+							started.catch((failure) => {
+								if (failure?.name === "AbortError") return;
+								if (element !== currentAudio) return;
+								state.lastError = String(failure?.message ?? failure).slice(0, 200);
+								stop();
+							});
+						}
+					});
+				};
+				first.addEventListener("ended", advanceOrStop, { once: true });
+				first.addEventListener("error", reportMediaError, { once: true });
 				// 音频已经开始加载/播放，不再是「合成中」——放开 busy，
 				// 否则 maybeAutoRead 会一直以为有任务在跑而拒绝念下一条。
 				state.busy = false;
 				emit();
-				await audio.play();
+				await first.play();
 			} catch (error) {
 				// AbortError = 播放被 pause()/stop() 打断（关开关、切歌都会走到），
 				// 这不是故障：不写 lastError，也不能去 stop() 掉可能已经开始的新一条。
 				if (error?.name === "AbortError") return;
 				if (audio !== currentAudio) return;
+				/**
+				 * `<audio>` 只会抛浏览器原生的
+				 * `NotSupportedError: The element has no supported sources.`
+				 * 这句话既没说是哪一层坏，也没给出下一步。宿主的同源路由其实
+				 * 会返回 400 + 中文原因，只是 <audio> 无法把它显示出来。
+				 * 失败几乎都在几百毫秒内返回（模型根本没开始合成），所以这里
+				 * 再取一次同一个地址、读出 JSON 的 error，换来真正的失败原因。
+				 */
+				if (error?.name === "NotSupportedError" || audio?.error?.code === 4) {
+					// 兜底保留原 error 的 message：补取失败时至少还能显示真实原因，
+					// 不要把已知信息换成一句更笼统的话。必须 await，否则 speakText
+					// 会在 lastError 写进去之前就返回，调用方立刻读还是空值。
+					await setFailure(audio?.src, String(error?.message ?? error));
+					return;
+				}
 				state.lastError = String(error?.message ?? error).slice(0, 200);
 				stop();
 			}
@@ -3721,7 +4196,7 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 //#endregion
 //#region src/client/voice-pack.js
 	var require_voice_pack = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-		// 语音包（双源）：20 句台词各有一格音频。
+		// 语音包（双源）：台词池里的每句各有一格音频（槽位见 HERO_LINES）。
 		//   native — 游戏原声，人工挑好的句子，质量最高、文本一一对应；
 		//   ai     — 本地 GPT-SoVITS 合成，补原声缺失的句子，任意文本可念。
 		// 播放时 **原生优先**：该句有原声就用原声，没有才回退到 AI 音频。
@@ -3768,6 +4243,8 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			nativeFirst: true,
 		};
 		let audio = null;
+		const { registerAudio: registerAudioVP, releaseAudio: releaseAudioVP } =
+			(init_audio_arbiter(), __toCommonJS(audio_arbiter_exports));
 		const loadToken = { native: 0, ai: 0 };
 
 		const listeners = /* @__PURE__ */ new Set();
@@ -3840,6 +4317,24 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			if (!config.enabled || config.manualOnly) return false;
 			return play(index, config.volume);
 		}
+		/**
+		 * 主动问候：新会话/新页面出现台词时播放。
+		 *
+		 * 与 playLine 的两处区别：
+		 *   1. **不看 manualOnly**。「只在试听时播放」是为了压住「每冒出几句台词
+		 *      就自动念」的骚扰，而主动问候是用户自己在 dock/设置页点名打开的
+		 *      独立行为。
+		 *   2. **不看 config.enabled（语音包总开关）**。总开关的语义是「启用语音包
+		 *      这套功能」，而主动问候是可以单独开的：没包时它只是安静，不该连
+		 *      调用都被拦掉。真正决定出不出声的是 fairyGreetingEnabled()（由
+		 *      showHeroLines 驱动）和「有没有解析到音频」。
+		 *      以前这里要求 config.enabled，于是关掉总开关后主动问候永远无声，
+		 *      用户看到的就是「这个开关是坏的」——正是被反馈过两次的那个现象。
+		 */
+		function playGreeting(index) {
+			// 目录为空时 play() 自己会因为 audioUrl 为空而返回 false，不需要在这里拦。
+			return play(index, config.volume);
+		}
 		/** 设置页「试听」：无视 manualOnly，但仍要求已启用且有目录。 */
 		function preview(index, volume) {
 			if (!config.enabled) return false;
@@ -3901,6 +4396,22 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			if (!dir) return "";
 			return `${ROUTE}/audio?dir=${encodePath(dir)}&file=${encodePath(name)}`;
 		}
+		/**
+		 * 被 stop() 主动拆掉的元素。这些元素的 `error` 事件是**我们自己造的**，
+		 * 不是音频坏了，绝不能再报「音频加载失败」。
+		 *
+		 * 为什么需要这一层：`stop()` 过去用 `audio.src = ""` 卸载，而 Chromium 会把
+		 * 空 src 当成一次真实的加载失败，抛 `MediaError.code = 4
+		 * MEDIA_ELEMENT_ERROR: Empty src attribute`。那个元素上还挂着 `{ once: true }`
+		 * 的 error 监听（`play()` 里挂的），于是**下一次播放**会先把红字刷出来，
+		 * 再正常出声——用户看到的就是「点第 2 格的瞬间报错，声音却照响」。
+		 * 连点两格、快速切歌、问候语接着试听，全都命中。
+		 */
+		const tornDown = typeof WeakSet === "function" ? new WeakSet() : null;
+
+		/** 红字是本模块自己写的，才能由本模块撤掉；别覆盖别人的错误。 */
+		const AUDIO_ERROR = "音频加载失败，检查文件格式与路径。";
+
 		/** 播放第 index 句对应的语音。音频失败只记录，不影响 UI。 */
 		function play(index, volume = 1) {
 			const url = audioUrl(index);
@@ -3911,8 +4422,19 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 				if (!element) return false;
 				element.preload = "auto";
 				element.volume = Math.min(1, Math.max(0, Number(volume) || 1));
+				// 登记到全局仲裁器：消息朗读正在播时，它会被立刻暂停（互斥）。
+				registerAudioVP(element);
 				element.addEventListener("error", () => {
-					patch({ error: "音频加载失败，检查文件格式与路径。", at: Date.now() });
+					// 主动拆掉的元素不算失败（见上面的 tornDown 说明）。
+					if (tornDown && tornDown.has(element)) return;
+					// 元素已经不再是被选中的那一格：不管它为什么报错，都与当前这次播放无关。
+					if (audio !== element) return;
+					patch({ error: AUDIO_ERROR, at: Date.now() });
+				}, { once: true });
+				// 真的出声了就撤掉红字：上一格的误报会一直挂到下次点「检查目录」才消失，
+				// 而这一次明明播成功了，界面不该继续红着。
+				element.addEventListener("playing", () => {
+					if (state.error === AUDIO_ERROR) patch({ error: "", at: Date.now() });
 				}, { once: true });
 				element.play().catch(() => {
 					/* 自动播放被浏览器策略拦截时静默降级 */
@@ -3926,12 +4448,19 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 		}
 		function stop() {
 			if (!audio) return;
+			const dead = audio;
+			// 先标记，再卸载：卸载动作本身就会抛 error，标记必须抢在它前面。
+			if (tornDown) tornDown.add(dead);
 			try {
-				audio.pause();
-				audio.src = "";
+				dead.pause();
+				// **不要**写 `dead.src = ""`：Chromium 把它当加载失败（MediaError 4）。
+				// removeAttribute + load() 是规范内「卸载且不报错」的写法。
+				dead.removeAttribute("src");
+				dead.load();
 			} catch (ignored) {
 				void ignored;
 			}
+			releaseAudioVP(dead);
 			audio = null;
 		}
 		/** 由调用方传入台词池，定位这句的下标；找不到返回 -1。 */
@@ -3953,6 +4482,7 @@ html[data-dsh-fairy-render-mode="performance"] .dsh-fairy-theme-fade-transition{
 			configure,
 			preview,
 			playLine,
+			playGreeting,
 			play,
 			stop,
 			audioUrl,
@@ -6241,6 +6771,16 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				});
 			};
 			const sync = () => {
+				// 主题关掉时一个标记都不许往原生节点上写：
+				// 这些 data-dsh-fairy-* 属性虽然现在全部有 CSS 作用域前缀（不会影响观感），
+				// 但它们本身就是 Fairy 的东西，留在官方主题的 DOM 里就是污染。
+				// 先清空再退出，保证从「开」切到「关」时旧标记被摘干净。
+				if (!document.documentElement.hasAttribute("data-dsh-fairy-visual")) {
+					if (owned.size) clear();
+					if (document.documentElement.hasAttribute("data-dsh-fairy-modal-open")) document.documentElement.removeAttribute("data-dsh-fairy-modal-open");
+					modalOpen = false;
+					return;
+				}
 				const desired = createSemanticMarkerMap();
 				const mark = (node, name) => markSemanticNode(desired, node, name);
 				const rootFrame = rootSlot(document)?.firstElementChild;
@@ -6790,7 +7330,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 	var require_hero_projection_manager = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		const React$1 = require("react");
 		const { jsx: jsx$1, jsxs: jsxs$1 } = require("react/jsx-runtime");
-		const { MODE_ATTR, HERO_PLACEHOLDERS } = (init_constants(), __toCommonJS(constants_exports));
+		const { MODE_ATTR } = (init_constants(), __toCommonJS(constants_exports));
 		const { createManagedMutationObserver } = require_dom_observer_manager();
 		const { mutationTouchesSurface, mutationTouchesHeroSurface } = require_surface_utils();
 		const { OFFICIAL_SELECTORS, OFFICIAL_ATTRIBUTES, sidebar, conversation, phase, composerSeat, composerCard, composerTextarea } = require_dom_adapter();
@@ -6960,8 +7500,11 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						const nextTextarea = composerTextarea(card);
 						if (!nextHeadline || !nextTextarea) return clearHero();
 						const hddEnabled = document.documentElement.hasAttribute("data-dsh-fairy-visual");
+						const heroLineActive = hddEnabled && fairyHeroLineEnabled();
 						const placeholderKey = stateRef.current.sessionId || "hero";
-						if (placeholderRef.current.key !== placeholderKey || !placeholderRef.current.text) {
+						// 只有主题开着才抽台词。以前不看 hddEnabled，官方主题下每次进新会话
+						// 都会抽一句并尝试播放问候语音（属性缺失曾被当成「开」）。
+						if (hddEnabled && (placeholderRef.current.key !== placeholderKey || !placeholderRef.current.text)) {
 							const picked = pickHeroLine();
 							placeholderRef.current = {
 								key: placeholderKey,
@@ -6974,10 +7517,13 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						if (nativeHeadline !== nextHeadline) {
 							nativeHeadline?.classList.remove("dsh-fairy-hero-native-headline", "dsh-fairy-hero-native-headline-hidden");
 							nativeHeadline = nextHeadline;
-							nativeHeadline.classList.add("dsh-fairy-hero-native-headline");
 						}
-						const heroLineActive = hddEnabled && fairyHeroLineEnabled();
-						nativeHeadline.classList.toggle("dsh-fairy-hero-native-headline-hidden", heroLineActive);
+						// 这个类名会改原生标题的 min-height 与 visibility，是主视觉赖以
+						// 藏掉官方标题的开关，所以在官方主题下必须**连类名都不挂**。
+						// 之前无条件 add，导致关掉 Fairy 后官方标题仍被顶高 74px。
+						nativeHeadline.classList.toggle("dsh-fairy-hero-native-headline", hddEnabled);
+						if (!hddEnabled) nativeHeadline.classList.remove("dsh-fairy-hero-native-headline-hidden");
+						else nativeHeadline.classList.toggle("dsh-fairy-hero-native-headline-hidden", heroLineActive);
 						if (heroLineActive) {
 							if (textarea !== nextTextarea) {
 								restoreTextarea();
@@ -7053,7 +7599,12 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						modeObserver = createManagedMutationObserver(scheduleHeroSync);
 						modeObserver.observe(document.documentElement, {
 							attributes: true,
-							attributeFilter: [MODE_ATTR]
+							// 「启用 Fairy 台词」拨动时 syncDocumentMode 只改
+							// data-dsh-fairy-hero-lines，而这个观察器过去只听 MODE_ATTR，
+							// 于是开关拨下去没人通知 syncHero：官方标题仍被藏着、输入框
+							// 仍是上一句台词，要等新建/切换会话或拖窗口才「突然生效」。
+							// 实测（无头 Edge 对照）：旧过滤器 0 次触发，加上这个属性 1 次。
+							attributeFilter: [MODE_ATTR, HERO_LINES_ATTR]
 						});
 					}
 					window.addEventListener("resize", scheduleHeroSync, { passive: true });
@@ -7218,6 +7769,28 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					})]
 				});
 			}
+			/**
+			 * 把新会话页输入框里那行灰色提示换成 Fairy 台词。
+			 *
+			 * 这里曾经踩了两个坑，都是「看起来写了、实际没生效」：
+			 *
+			 * 1. **选错目标。** 旧代码用 `composerTextarea`（选择器 `"textarea"`）去改
+			 *    `placeholder` 属性。但 DSH 的输入框不是 `<textarea>`：它是一个
+			 *    `contenteditable` 的 `<div data-composer-input>`，占位符是**兄弟节点**
+			 *    `<div data-composer-placeholder>`（见 dsh-client-ui-conversation
+			 *    `DraftEditor`）。整个 composer 子树里没有任何 textarea，所以
+			 *    `composerTextarea(...)` 恒为 null，`syncPlaceholder` 第一行就 return，
+			 *    一句都没换过。
+			 * 2. **改错了层。** 就算选中了 div，占位符也不读 `placeholder` 属性 ——
+			 *    它是 React 直接渲染的文本子节点，属性改了不重渲染，文字不动。
+			 *
+			 * 现在的做法：直接接管那个占位符节点的 display 并覆盖文字，并且只在
+			 * DSH 自己的 `showPlaceholder` 为真（输入框空、无附件）时才顶替，用户
+			 * 一开始打字就立刻把控制权还回去 —— 不去猜 DSH 的内部状态。
+			 *
+			 * 另外：**只动输入框提示，不动页面标题。** 标题那层由 HeroHost 管，
+			 * 用户明确要求保留 DSH 原生的「探索未至之境」。
+			 */
 			function ActiveComposerPlaceholder({ controller }) {
 				const state = useController(controller);
 				const placeholderRef = React$1.useRef({
@@ -7226,13 +7799,15 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				});
 				React$1.useLayoutEffect(() => {
 					let frame = 0;
-					let textarea = null;
-					let originalPlaceholder = null;
-					let appliedPlaceholder = null;
+					let node = null;          // 被接管的占位符节点
+					let originalText = null;  // 它原本的文字（DSH 的文案）
+					let appliedText = null;   // 我们写进去的文字
 					let structureObserver = null;
 					let modeObserver = null;
 					const placeholderKey = state.sessionId || "active";
-					if (placeholderRef.current.key !== placeholderKey || !placeholderRef.current.text) {
+					// 主题关掉时既不抽台词也不播问候：这个 effect 的依赖里已经有
+					// settings.enabled，切主题会立刻重跑，所以这里按状态直判即可。
+					if (state.settings.enabled && (placeholderRef.current.key !== placeholderKey || !placeholderRef.current.text)) {
 						const picked = pickHeroLine();
 						placeholderRef.current = {
 							key: placeholderKey,
@@ -7241,63 +7816,95 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						};
 						playHeroLineVoice(picked.index);
 					}
-					const restoreTextarea = () => {
-						if (!textarea) return;
-						const current = textarea.getAttribute("placeholder");
-						if (appliedPlaceholder !== null && current !== appliedPlaceholder) originalPlaceholder = current;
-						if (originalPlaceholder === null) textarea.removeAttribute("placeholder");
-						else textarea.setAttribute("placeholder", originalPlaceholder);
-						textarea = null;
-						originalPlaceholder = null;
-						appliedPlaceholder = null;
+					/** 把占位符节点还原成 DSH 自己的文字。 */
+					const restore = () => {
+						if (!node) return;
+						if (originalText !== null && node.textContent !== originalText) node.textContent = originalText;
+						node = null;
+						originalText = null;
+						appliedText = null;
+					};
+					/**
+					 * 找到当前输入框的占位符节点。
+					 *
+					 * 为什么不能只看 `[data-slot="conversation"]` 里那一个：新会话页
+					 * （hero）和历史会话页的 DOM 不是同一棵树，会话切走时旧根节点
+					 * 还留在文档里（只是不可见）。写死作用域会抓到那个已经废弃的
+					 * 节点，于是历史会话里「改了但看不见」。
+					 *
+					 * 所以：全文档找所有 `[data-composer-placeholder]`，优先取**真正
+					 * 渲染出来**的那个（有尺寸）。只剩一个不可见的也不硬改，返回
+					 * null 把控制权交回 DSH。
+					 */
+					const findPlaceholder = () => {
+						if (typeof document === "undefined" || !document.querySelectorAll) return null;
+						const all = Array.from(document.querySelectorAll("[data-composer-placeholder]"));
+						if (!all.length) return null;
+						if (all.length === 1) return all[0];
+						const visible = all.find((candidate) => {
+							const rect = candidate.getBoundingClientRect();
+							return rect.width > 0 || rect.height > 0;
+						});
+						return visible || all[all.length - 1];
 					};
 					const syncPlaceholder = () => {
 						frame = 0;
 						const hddEnabled = document.documentElement.hasAttribute("data-dsh-fairy-visual");
-						const conversationSurface = conversation(document);
-						const nextTextarea = phase(conversationSurface, "active") ? composerTextarea(composerCard(composerSeat(conversationSurface))) : null;
-						if (!hddEnabled || !nextTextarea) return restoreTextarea();
-						if (textarea !== nextTextarea) {
-							restoreTextarea();
-							textarea = nextTextarea;
-							originalPlaceholder = textarea.getAttribute("placeholder");
+						const next = hddEnabled ? findPlaceholder() : null;
+						if (!next) return restore();
+						// 文字**不受**「主动问候」开关控制：那行灰色提示是主题的静态
+						// 文案，主题开着就显示。开关只管声音（见 playHeroLineVoice）。
+						if (!placeholderRef.current.text) {
+							const picked = pickHeroLine();
+							placeholderRef.current = {
+								key: placeholderKey,
+								text: picked.text,
+								index: picked.index
+							};
+							// **这里不播语音。** 这个函数由 MutationObserver 驱动，
+							// 页面上任何 DOM 变化都会进来；在这里播会让同一句问候被
+							// 反复重放（用户实测：一进新会话就一声接一声）。
+							// 问候音频只由上面 effect 那一次负责。
 						}
 						const replacement = placeholderRef.current.text;
 						if (!replacement) {
-							// Hero lines turned off: hand the placeholder back to DSH.
-							restoreTextarea();
+							restore();
 							return;
 						}
-						const current = textarea.getAttribute("placeholder");
-						if (appliedPlaceholder !== null && current !== appliedPlaceholder) originalPlaceholder = current;
-						if (current !== replacement) textarea.setAttribute("placeholder", replacement);
-						appliedPlaceholder = replacement;
+						if (node !== next) {
+							restore();
+							node = next;
+							originalText = node.textContent;
+						}
+						// 用户已经在打字 / 有附件时 DSH 会把这一层整个摘掉或隐藏；
+						// 那种情况下不要动它，免得把正在输入的界面搅乱。
+						if (node.textContent !== appliedText && appliedText !== null && node.textContent !== replacement) {
+							// 节点文字被 DSH 重渲染过 → 以新文字为新的「原文」，别永久污染。
+							originalText = node.textContent;
+						}
+						if (node.textContent !== replacement) node.textContent = replacement;
+						appliedText = replacement;
 					};
 					const schedulePlaceholderSync = () => {
 						if (!frame) frame = requestAnimationFrame(syncPlaceholder);
 					};
 					if (typeof MutationObserver === "function" && document.body) {
-						structureObserver = createManagedMutationObserver((records) => {
-							if (mutationTouchesSurface(records, `${OFFICIAL_SELECTORS.conversation}, ${OFFICIAL_SELECTORS.phaseActive}, ${OFFICIAL_SELECTORS.composerSeat}`, [
-								OFFICIAL_ATTRIBUTES.phase,
-								OFFICIAL_ATTRIBUTES.composerSeat,
-								"placeholder"
-							])) schedulePlaceholderSync();
-						});
+						structureObserver = createManagedMutationObserver(schedulePlaceholderSync);
 						structureObserver.observe(document.body, {
 							childList: true,
 							subtree: true,
+							characterData: true,
 							attributes: true,
 							attributeFilter: [
 								OFFICIAL_ATTRIBUTES.phase,
-								OFFICIAL_ATTRIBUTES.composerSeat,
-								"placeholder"
+								OFFICIAL_ATTRIBUTES.composerSeat
 							]
 						});
 						modeObserver = createManagedMutationObserver(schedulePlaceholderSync);
 						modeObserver.observe(document.documentElement, {
 							attributes: true,
-							attributeFilter: [MODE_ATTR]
+							// 台词开关拨下去要立刻还原提示，不能等到下次会话切换。
+							attributeFilter: [MODE_ATTR, HERO_LINES_ATTR]
 						});
 					}
 					syncPlaceholder();
@@ -7305,9 +7912,9 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						if (frame) cancelAnimationFrame(frame);
 						structureObserver?.disconnect();
 						modeObserver?.disconnect();
-						restoreTextarea();
+						restore();
 					};
-				}, [state.sessionId, state.settings.enabled]);
+				}, [state.sessionId, state.settings.enabled, state.settings.showHeroLines]);
 				return null;
 			}
 			return {
@@ -7489,6 +8096,10 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			1.5
 		]);
 		const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+		// 设置页的栏目 id 白名单。折叠状态存在 localStorage，读回来时用它
+		// 过滤与排序：脏值不会让某一组永远点不开，重复项也会被去掉。
+		// 顺序即页面渲染顺序：主题 → 主视觉 → 主动问候与语音包 → 朗读回复 → 交互。
+		const SETTINGS_SECTIONS = Object.freeze(["look", "mascot", "voice", "speak", "ui"]);
 		const nearest = (value, values) => values.reduce((best, item) => Math.abs(item - value) < Math.abs(best - value) ? item : best, values[0]);
 		const toFiniteNumber = (value) => {
 			if (value === "" || value == null || typeof value === "string" && value.trim() === "") return NaN;
@@ -7530,7 +8141,12 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				speakVolume: Number.isFinite(toFiniteNumber(source.speakVolume)) ? clamp(toFiniteNumber(source.speakVolume), 0, 1) : 1,
 				speakSpeed: Number.isFinite(toFiniteNumber(source.speakSpeed)) ? clamp(toFiniteNumber(source.speakSpeed), .5, 2) : 1,
 				speakCleanMarkdown: typeof source.speakCleanMarkdown === "boolean" ? source.speakCleanMarkdown : true,
-				speakMaxChars: Number.isFinite(toFiniteNumber(source.speakMaxChars)) ? Math.round(clamp(toFiniteNumber(source.speakMaxChars), 100, 2000)) : 600
+				speakMaxChars: Number.isFinite(toFiniteNumber(source.speakMaxChars)) ? Math.round(clamp(toFiniteNumber(source.speakMaxChars), 100, 2000)) : 600,
+				// 随 DSH 启动自动拉起语音服务。
+				// 必须在这里列出：migrateVisualSettings 是**白名单**，未列出的字段会被
+				// 直接丢弃，于是 normalizeSetting(field) 返回 undefined、set() 里
+				// `normalized !== current` 恒为 false，表现就是「开关按不动」。
+				ttsAutoStart: typeof source.ttsAutoStart === "boolean" ? source.ttsAutoStart : false
 			};
 		}
 		function normalizeSetting(field, value, current = {}) {
@@ -7542,6 +8158,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		module.exports = {
 			SETTINGS_VERSION,
 			SPEED_STOPS,
+			SETTINGS_SECTIONS,
 			migrateVisualSettings,
 			normalizeSetting
 		};
@@ -8089,13 +8706,138 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 	}));
 
 //#endregion
+//#region src/client/running-label.js
+	/*
+	 * 「绘制萝卜中」——Fairy 主题对运行状态文案的替换。
+	 *
+	 * 为什么改 DOM 而不是改官方字典：
+	 *   ui-chat 用 ctx.locale.register("chat", { zh, en }) 注册文案，而 locale 运行时
+	 *   对同一命名空间的同一语种是**重复注册直接抛错**（client-locale/lib/client.js
+	 *   第 1394 行：`throw new Error('locale namespace "..." already has locale "..."')`）。
+	 *   所以插件没法覆盖官方键值，只能在渲染出来的 DOM 上做文本替换。
+	 *
+	 * 为什么现在才这么做：
+	 *   这条文案此前是直接改 DSH 安装目录里的 ui-chat/lib/client.js 实现的，
+	 *   于是**官方主题也被改成了「绘制萝卜中」**。要求是两套主题独立：
+	 *   官方保原生（「深度求索中」），Fairy 保持「绘制萝卜中」。
+	 *   官方文件已还原，本模块接管 Fairy 侧的替换。
+	 *
+	 * 作用域：只在 html[data-dsh-fairy-visual] 存在（主题开着）时替换；
+	 *   主题关掉时把改过的文本还原回官方原文。
+	 */
+	var require_running_label = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+		// 官方原文 -> Fairy 文案。只动「运行中」那一条状态行。
+		const ORIGINAL = "深度求索中";
+		const FAIRY_LABEL = "绘制萝卜中";
+		// 官方这一行同时挂了卷起的计时副文本（「，用时 1 秒 ···」），
+		// 所以不能整块 replace：只替换文字开头那一段。
+		const NODE_ATTR = "data-dsh-fairy-running-label";
+		/*
+		 * 这一行文字被官方的 TextShimmer 画了两遍：
+		 *
+		 *   1. 真实层 <span class="text">深度求索中，用时 1 分 30 秒 ···</span>
+		 *      —— 文字就在文本节点里。
+		 *   2. 高亮层 <span class="text" data-shimmer-text="深度求索中，用时 1 分 30 秒 ···"></span>
+		 *      —— 文字**不在文本节点里**，而是 CSS 的
+		 *         `.text[data-shimmer-text]::after { content: attr(data-shimmer-text) }`。
+		 *
+		 * 只改文本节点的话，第一层变成「绘制萝卜中」，第二层仍是「深度求索中」，
+		 * 而第二层是绝对定位、带 mask 扫光动画的，于是两段字叠在一起变成重影。
+		 * 所以属性里的那一份必须同步改写。
+		 *
+		 * 而且 React 每秒会把 duration 重新写进这个属性（「1 分 30 秒」→「1 分 31 秒」），
+		 * 单次改写会被下一次渲染冲掉，因此 mount 里还要观察这个属性的变化。
+		 */
+		const SHIMMER_ATTR = "data-shimmer-text";
+		function fairyRunningLabelEnabled() {
+			const root = typeof document !== "undefined" ? document.documentElement : null;
+			return Boolean(root?.hasAttribute("data-dsh-fairy-visual"));
+		}
+		/** 高亮层没有文本节点，文字来自 data-shimmer-text，必须单独改属性。 */
+		function rewriteShimmerText(el) {
+			if (!el || el.nodeType !== 1) return false;
+			const value = el.getAttribute(SHIMMER_ATTR);
+			if (!value || (!value.includes(ORIGINAL) && !value.includes(FAIRY_LABEL))) return false;
+			if (!el.closest?.("[data-chat-running]")) return false;
+			const want = fairyRunningLabelEnabled() ? value.replaceAll(ORIGINAL, FAIRY_LABEL) : value.replaceAll(FAIRY_LABEL, ORIGINAL);
+			if (want === value) return false;
+			el.setAttribute(SHIMMER_ATTR, want);
+			if (el.isConnected) el.setAttribute(NODE_ATTR, "true");
+			return true;
+		}
+		function rewriteTextNode(node) {
+			if (!node || node.nodeType !== 3) return false;
+			const value = node.nodeValue || "";
+			if (!value.includes(ORIGINAL) && !value.includes(FAIRY_LABEL)) return false;
+			const parent = node.parentElement;
+			if (!parent) return false;
+			// 只在运行状态行里动手：官方给它挂了 data-chat-running。
+			if (!parent.closest?.("[data-chat-running]")) return false;
+			const want = fairyRunningLabelEnabled() ? value.replaceAll(ORIGINAL, FAIRY_LABEL) : value.replaceAll(FAIRY_LABEL, ORIGINAL);
+			if (want === value) return false;
+			node.nodeValue = want;
+			if (parent.isConnected) parent.setAttribute(NODE_ATTR, "true");
+			return true;
+		}
+		function rewriteSubtree(root) {
+			if (!root) return 0;
+			let changed = 0;
+			// 先处理 TextShimmer 的高亮层（文字在属性里，不在文本节点里）。
+			if (root.nodeType === 1 && root.hasAttribute(SHIMMER_ATTR) && rewriteShimmerText(root)) changed += 1;
+			if (root.querySelectorAll) {
+				root.querySelectorAll(`[${SHIMMER_ATTR}]`).forEach((el) => {
+					if (rewriteShimmerText(el)) changed += 1;
+				});
+			}
+			const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+			let current = walker.nextNode();
+			while (current) {
+				if (rewriteTextNode(current)) changed += 1;
+				current = walker.nextNode();
+			}
+			return changed;
+		}
+		function restoreAll() {
+			let changed = 0;
+			document.querySelectorAll(`[${NODE_ATTR}]`).forEach((node) => {
+				// 高亮层：文字在属性里，必须把属性也还原，否则切回官方主题后
+				// 属性里仍留着「绘制萝卜中」，而 textContent 是空的看不出异常。
+				const shimmerValue = node.getAttribute?.(SHIMMER_ATTR);
+				if (shimmerValue && shimmerValue.includes(FAIRY_LABEL)) {
+					node.setAttribute(SHIMMER_ATTR, shimmerValue.replaceAll(FAIRY_LABEL, ORIGINAL));
+					changed += 1;
+				}
+				const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+				let text = walker.nextNode();
+				while (text) {
+					if ((text.nodeValue || "").includes(FAIRY_LABEL)) {
+						text.nodeValue = text.nodeValue.replaceAll(FAIRY_LABEL, ORIGINAL);
+						changed += 1;
+					}
+					text = walker.nextNode();
+				}
+				node.removeAttribute(NODE_ATTR);
+			});
+			return changed;
+		}
+		module.exports = {
+			ORIGINAL,
+			FAIRY_LABEL,
+			SHIMMER_ATTR,
+			rewriteSubtree,
+			restoreAll,
+			fairyRunningLabelEnabled
+		};
+	}));
+
+//#endregion
 //#region src/client/index.js
 	var require_client = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		init_defineProperty();
 		const React = require("react");
 		const { jsx, jsxs } = require("react/jsx-runtime");
 		const { createFairyDiagnostics } = require_client_diagnostics();
-		const { SETTINGS_NAMESPACE, STYLE_ID, MODE_ATTR, POWER_MODE_ATTR, THEME_ATTR, POWER_TOGGLE_WIDTH, POWER_TOGGLE_HEIGHT, DEFAULT } = (init_constants(), __toCommonJS(constants_exports));
+		const { SETTINGS_NAMESPACE, STYLE_ID, MODE_ATTR, POWER_MODE_ATTR, THEME_ATTR, POWER_TOGGLE_WIDTH, POWER_TOGGLE_HEIGHT, DEFAULT, HERO_LINES } = (init_constants(), __toCommonJS(constants_exports));
 		const { deriveSessionActivity, syncDocumentMode } = (init_utils(), __toCommonJS(utils_exports));
 		const { injectStyles, reshuffleEousAction, injectRunningEousStyles } = (init_style(), __toCommonJS(style_exports));
 		const { mountComposerDock } = require_composer_dock();
@@ -8116,8 +8858,9 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		const { scheduleMascotScale, MASCOT_GEOMETRY_EVENT } = require_mascot_scale_control();
 		const { saveControllerSetting } = require_settings_write();
 		const { mutationTouchesSurface } = require_surface_utils();
-		const { migrateVisualSettings, normalizeSetting } = require_settings_normalizer();
+		const { migrateVisualSettings, normalizeSetting, SETTINGS_SECTIONS } = require_settings_normalizer();
 		const { createVisualTransitions } = require_visual_transitions();
+		const runningLabel = require_running_label();
 		const { OFFICIAL_SELECTORS, OFFICIAL_ATTRIBUTES, rootSlot, sidebar, conversation, conversationScroll, anyPhase, composerSeat, composerCard, conversationComposerDock, chatFlows, balanceAction, sidebarResizeHandle, reportMissingCapabilities } = require_dom_adapter();
 		const visualTransitions = createVisualTransitions({
 			rootSlot,
@@ -8529,8 +9272,15 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			const settings = state.settings;
 			const enabled = settings.enabled === true;
 			const autoRead = settings.speakAutoRead !== false;
-			const greet = settings.greetOnEnter !== false;
+			// 「主动问候」的唯一真相源：设置页与这张卡片共用 showHeroLines。
+			const heroLines = settings.showHeroLines !== false;
 			const lowPower = settings.powerMode === "low-power";
+			// 卡片失效条件：HDD 设置页的「启用语音包」被关掉。
+			// 语音包是这张卡片三个开关共同的前提：自动朗读走 TTS，而 TTS 的参考音色
+			// 是从语音包里取的，没有语音包就没有 Fairy 的声音；主动问候念的是语音包的
+			// 台词；音量键同时写 speakVolume 与 voicePackVolume。三者都会失效，
+			// 所以整张卡片置灰并移除交互，而不是逐个开关灰掉。
+			const cardLive = settings.voicePackEnabled === true;
 			// 音量取朗读音量（语音包音量跟随它一起写），夹在 0~1。
 			const volume = clampVolume(Number(settings.speakVolume ?? 1));
 			const setVolume = (next) => {
@@ -8548,15 +9298,21 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			};
 			const volumePress = useVolumePress(volume, setVolume);
 			const shownVolume = volumePress.display;
-			React.useEffect(() => {
-				const root = document.documentElement;
-				root.setAttribute("data-dsh-fairy-dock", "on");
-				return () => root.removeAttribute("data-dsh-fairy-dock");
-			}, []);
-			if (!wide) return null;
+			// 主题关掉后这个 slot 必须什么都不渲染。
+			// 以前只判断 wide，于是官方主题下仍然挂着一张 Fairy 快捷控制卡，
+			// 只是靠 opacity:.55 变淡——既违反「官方主题不能有 Fairy 要素」，
+			// 卡片里的开关也真的点得动（会改 Fairy 的配置）。
+			// useHddVisualMode 订阅了 html 上的 data-dsh-fairy-visual，切换会立刻重渲染。
+			const hdd = useHddVisualMode();
+			if (!hdd || !wide) return null;
 			return jsxs("div", {
 				className: "dsh-fairy-dock",
 				"data-enabled": String(enabled),
+				"data-live": String(cardLive),
+				// inert 一次摘掉整棵子树的命中测试、Tab 顺序和无障碍树。
+				// **不能挂在根上**：那样「主动问候」也会被一起冻住，而它明确要独立于
+				// 语音包总开关。所以 inert 下沉到真正依赖语音包的行（自动朗读、
+				// 省电模式保持原样、音量块），主动问候那一行永不置灰。
 				children: [
 					// ── 横向区：三个开关，每行「文本 + 开关」──
 					jsxs("div", {
@@ -8564,6 +9320,9 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						children: [
 							jsxs("div", {
 								className: "dsh-fairy-dock-toggle",
+								inert: cardLive ? void 0 : "",
+								"aria-hidden": cardLive ? void 0 : "true",
+								title: cardLive ? void 0 : "「启用语音包」关着，自动朗读暂时不可用",
 								children: [
 									jsx("span", { className: "dsh-fairy-dock-label", children: "自动朗读" }),
 									jsx(SettingsSwitch, {
@@ -8587,14 +9346,22 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 								children: [
 									jsx("span", { className: "dsh-fairy-dock-label", children: "主动问候" }),
 									jsx(SettingsSwitch, {
-										checked: greet,
-										label: "主动问候语音",
-										onChange: (next) => save(controller, "greetOnEnter", next)
+										// 与设置页「主动问候」同一个字段（showHeroLines）。
+										// 以前这里写的是 greetOnEnter，两个开关各管一半，
+										// 用户看到的就是「两边状态对不上、要关两次」。
+										checked: heroLines,
+										label: "主动问候",
+										// 这一项**不受**语音包总开关限制（上面没有 inert）：
+										// 它只管要不要出声，与语音包是否存在无关。
+										onChange: (next) => save(controller, "showHeroLines", next)
 									})
 								]
 							}),
 							jsxs("div", {
 								className: "dsh-fairy-dock-toggle",
+								inert: cardLive ? void 0 : "",
+								"aria-hidden": cardLive ? void 0 : "true",
+								title: cardLive ? void 0 : "「启用语音包」关着，这张卡片暂时不可用",
 								children: [
 									jsx("span", { className: "dsh-fairy-dock-label", children: "省电模式" }),
 									jsx(SettingsSwitch, {
@@ -8610,6 +9377,9 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					// 点按 1%，长按 0.8s 后加速连发（见 useVolumePress）。
 					jsxs("div", {
 						className: "dsh-fairy-dock-vol",
+						inert: cardLive ? void 0 : "",
+						"aria-hidden": cardLive ? void 0 : "true",
+						title: cardLive ? void 0 : "「启用语音包」关着，音量暂时不可用",
 						children: [
 							jsx("button", {
 								type: "button",
@@ -9075,6 +9845,83 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				"aria-hidden": "true"
 			});
 		}
+		/*
+		 * 把运行状态文案换成 Fairy 版（「绘制萝卜中」），并在主题关闭时还原。
+		 *
+		 * 观察范围是整个 body：运行状态行是 ui-chat 运行时挂上/摘掉的，
+		 * 时机不受我们控制，只能等它出现后再改写。改写是幂等的
+		 * （已经是 Fairy 文案就不再动），所以不会被自己的改动触发成死循环——
+		 * 关键点是：只在文本真的变化时才写 nodeValue，且写回的值不会再命中匹配。
+		 */
+		function mountRunningLabel() {
+			const lifecycle = createLifecycleScope("running-label");
+			const domObserverManager = getDomObserverManager(document);
+			const frameKey = {};
+			let themeAttrSeen = document.documentElement.hasAttribute("data-dsh-fairy-visual");
+			// 只扫运行状态行本身，不扫整个 body：这一行每秒都会被 React 更新一次
+			// 计时文字（「用时 1 秒」→「用时 2 秒」），全量遍历会白白烧 CPU。
+			const RUNNING_SELECTOR = "[data-chat-running]";
+			const sync = () => {
+				const themeOn = document.documentElement.hasAttribute("data-dsh-fairy-visual");
+				const changedTheme = themeOn !== themeAttrSeen;
+				if (changedTheme) themeAttrSeen = themeOn;
+				try {
+					// 刚切换到官方主题：先把之前改过的地方全部还原。
+					if (changedTheme && !themeOn) {
+						runningLabel.restoreAll();
+						return;
+					}
+					if (!themeOn) return;
+					document.querySelectorAll(RUNNING_SELECTOR).forEach((node) => runningLabel.rewriteSubtree(node));
+				} catch (ignored) {
+					void ignored;
+				}
+			};
+			const schedule = () => {
+				if (lifecycle.disposed) return;
+				domObserverManager.scheduleFrame(frameKey, sync);
+			};
+			/*
+			 * 为什么可以直接订阅 characterData 而不怕自激：
+			 * rewriteTextNode 只在「新旧值不同」时才写；写回后的值已经不匹配
+			 * 当前的替换方向（主题开时不含原文，主题关时不含 Fairy 文案），
+			 * 所以第二趟 want === value 直接 return false，不再产生新变异。
+			 * 主题关时 sync 只做 restoreAll（不遍历新节点），同样不会自激。
+			 */
+			const observer = createManagedMutationObserver((records) => {
+				for (const record of records) {
+					if (record.type === "attributes") {
+						if (record.attributeName === "data-dsh-fairy-visual") return schedule();
+						// React 每秒把「用时 N 秒」重写进 data-shimmer-text；这一写会把
+						// 上一趟改好的「绘制萝卜中」冲回官方原文，必须跟着再改一次。
+						if (record.attributeName === "data-shimmer-text") return schedule();
+						continue;
+					}
+					if (record.type === "characterData") return schedule();
+					for (const node of [...record.addedNodes, ...record.removedNodes]) {
+						if (node.nodeType === 1 || node.nodeType === 3) return schedule();
+					}
+				}
+			});
+			observer.observe(document.documentElement, {
+				attributes: true,
+				attributeFilter: ["data-dsh-fairy-visual"]
+			});
+			if (document.body) {
+				observer.observe(document.body, {
+					childList: true,
+					subtree: true,
+					characterData: true,
+					// 高亮层的文字来自这个属性，不观察它就漏掉一半。
+					attributes: true,
+					attributeFilter: ["data-shimmer-text"]
+				});
+			}
+			lifecycle.add(() => observer.disconnect(), "running-label:observer");
+			lifecycle.add(schedule, "running-label:first-sync");
+			lifecycle.add(() => runningLabel.restoreAll(), "running-label:restore");
+			return () => lifecycle.dispose();
+		}
 		function StageHost({ controller }) {
 			const state = useController(controller);
 			React.useLayoutEffect(() => {
@@ -9086,8 +9933,23 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				try { installFairyHeroBrandStyles(); } catch (overrideError2) { void overrideError2; }
 				lifecycle.add(semanticMarkersManager.install(), "stage-host:semantic-markers");
 				lifecycle.add(mountComposerDock(controller), "stage-host:composer-dock");
+				lifecycle.add(mountRunningLabel(), "stage-host:running-label");
 				return () => lifecycle.dispose();
 			}, [controller]);
+			/*
+			 * 主题隔离：官方主题下这个 Fragment 里除了「切换主题」按钮之外，
+			 * 一个节点都不渲染。
+			 *
+			 * 以前每个子组件各自用 hidden / opacity 遮，DOM 仍然在页面里——
+			 * 大眼 mascot、主视觉台词层、品牌标记、省电按钮、侧栏底板、遮罩卷轴
+			 * 全都是原生 <body> 下的真实元素。用户要求「任何要素都不要」，
+			 * 所以这里从渲染源头断掉，而不是靠 CSS 藏起来。
+			 *
+			 * 唯一保留的是 HeroToggleHost：新会话页没有会话头部，
+			 * 这个悬浮按钮是那一页**唯一**的开关入口，去掉就再也开不回来了。
+			 * 它内部只渲染 H.D.D 切换按钮组（用户明确要求保留的那个）。
+			 */
+			if (state.settings.enabled !== true) return jsx(HeroToggleHost, { controller });
 			return jsxs(React.Fragment, { children: [
 				jsx(HddBackgroundFxHost, { enabled: state.settings.enabled }),
 				jsx(SidebarBoardCutout, { enabled: state.settings.enabled }),
@@ -9383,18 +10245,65 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		// One visual system for every control so dark/light follow the ZZZ tokens
 		// automatically. Each primitive is presentational only: state and persistence
 		// stay in Settings below.
-		function SettingsSection({ title, hint, children }) {
+		/**
+		 * 设置页的一个可折叠栏目。
+		 *
+		 * 页面原本是 7 个栏目平铺，纵向接近 1900px，找一个开关要滚很久。
+		 * 现在合并成 4 组，每组标题是一整条按钮：点击收起/展开。
+		 *
+		 * 状态**不走宿主配置**，走 localStorage（见 readOpenSections）。
+		 * 原因：配置字段要等 DSH 重启加载新的 Config schema 才认，而折叠只是一个
+		 * 界面偏好，交给宿主会产生一次异步往返——本地先展开、写入回来又变回默认值，
+		 * 表现就是「点一下展开然后瞬间收回去」。localStorage 是同步的，没有这个窗口。
+		 *
+		 * 为什么用 button 而不是给标题挂 onClick：
+		 * 折叠控件必须能用键盘操作、能被读屏识别成「展开/收起」。button 自带
+		 * Tab 焦点与 Enter/Space 激活，再补 aria-expanded / aria-controls 即可。
+		 *
+		 * 动画：body 外面多包一层 grid。grid-template-rows 从 1fr 过渡到 0fr
+		 * 能按内容真实高度平滑收起，不需要预先知道高度；内层 overflow:hidden
+		 * 负责裁剪。用 display:none 硬切就没有动画了。
+		 */
+		function SettingsSection({ title, hint, children, id, open = true, onToggle }) {
+			const bodyId = id ? `dsh-fairy-set-body-${id}` : void 0;
+			const collapsible = typeof onToggle === "function";
+			const head = jsxs("div", {
+				className: "dsh-fairy-set-section-head",
+				children: [
+					jsx("h3", { className: "dsh-fairy-set-section-title", children: title }),
+					hint ? jsx("p", { className: "dsh-fairy-set-section-hint", children: hint }) : null
+				]
+			});
 			return jsxs("section", {
 				className: "dsh-fairy-set-section",
+				"data-open": String(Boolean(open)),
+				"data-collapsible": collapsible ? "true" : void 0,
 				children: [
-					jsxs("div", {
-						className: "dsh-fairy-set-section-head",
-						children: [
-							jsx("h3", { className: "dsh-fairy-set-section-title", children: title }),
-							hint ? jsx("p", { className: "dsh-fairy-set-section-hint", children: hint }) : null
-						]
-					}),
-					jsx("div", { className: "dsh-fairy-set-section-body", children })
+					collapsible
+						? jsx("button", {
+							type: "button",
+							className: "dsh-fairy-set-section-toggle",
+							"aria-expanded": String(Boolean(open)),
+							"aria-controls": bodyId,
+							onClick: () => onToggle(!open),
+							children: [
+								head,
+								jsx("span", { className: "dsh-fairy-set-section-chevron", "aria-hidden": "true" })
+							]
+						})
+						: head,
+					// 外层 grid 负责动画（1fr ↔ 0fr），内层 clip 负责裁剪。
+					jsx("div", {
+						className: "dsh-fairy-set-section-clip",
+						children: jsx("div", {
+							className: "dsh-fairy-set-section-body",
+							id: bodyId,
+							// 收起时整棵子树退出命中测试、Tab 顺序与无障碍树：
+							// 否则收起的开关还能被 Tab 选中，读屏也会念出看不见的选项。
+							inert: collapsible && !open ? "" : void 0,
+							children
+						})
+					})
 				]
 			});
 		}
@@ -9587,24 +10496,26 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				]
 			});
 		}
-		/** 双源清单状态 + 20 个试听按钮（标出每句来自原声还是 AI）。 */
+		/** 双源清单状态 + 主动问候的 12 个试听按钮（标出每句来自原声还是 AI）。 */
 		function VoicePackStatus({ active, volume }) {
 			const voicePack = require_voice_pack();
 			const [state, setState] = React.useState(voicePack.snapshot);
 			React.useEffect(() => voicePack.subscribe(setState), []);
 			const files = Array.isArray(state.files) ? state.files : [];
 			const origin = Array.isArray(state.origin) ? state.origin : [];
-			const total = voicePack.LINE_COUNT;
-			const found = files.filter(Boolean).length;
-			const nativeCount = origin.filter((key) => key === "native").length;
-			const aiCount = origin.filter((key) => key === "ai").length;
-			const tone = state.error ? "error" : found ? "ok" : void 0;
+			// 只列「主动问候」实际会用到的槽位。以前铺满 20 格，其中 8 句已经被
+			// 移出台词池，那 8 格点得响却永远不会在界面出现，属于纯噪声。
+			const slots = Array.isArray(HERO_LINES) ? HERO_LINES : [];
+			const ready = slots.filter((line) => Boolean(files[line.slot])).length;
+			const nativeCount = slots.filter((line) => origin[line.slot] === "native").length;
+			const aiCount = slots.filter((line) => origin[line.slot] === "ai").length;
+			const tone = state.error ? "error" : ready ? "ok" : void 0;
 			const label = !active
 				? "启用语音包并填写目录后，这里会显示匹配结果。"
 				: state.error
 					? state.error
-					: found
-						? `已就绪 ${found} / ${total} 句：原声 ${nativeCount} 句，AI 补 ${aiCount} 句${found < total ? `，缺 ${total - found} 句` : ""}`
+					: ready
+						? `主动问候 ${ready} / ${slots.length} 句就绪：原声 ${nativeCount} 句，AI 补 ${aiCount} 句${ready < slots.length ? `，缺 ${slots.length - ready} 句（缺的只显示文字，不出声）` : ""}`
 						: "尚未检查。填好目录后点「检查目录」。";
 			return jsxs("div", {
 				className: "dsh-fairy-voice",
@@ -9615,12 +10526,12 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						role: "status",
 						children: label
 					}),
-					Array.from({ length: voicePack.LINE_COUNT }, (_unused, index) => {
-						const on = Boolean(files[index]);
-						const which = origin[index] || "";
+					slots.map((line, position) => {
+						const on = Boolean(files[line.slot]);
+						const which = origin[line.slot] || "";
 						const hint = !on
-							? "这一句没有对应音频"
-							: `${which === "ai" ? "AI 合成" : "游戏原声"}：${files[index]}`;
+							? `${line.text}（这一句没有对应音频）`
+							: `${line.text}｜${which === "ai" ? "AI 合成" : "游戏原声"}：${files[line.slot]}`;
 						return jsx("button", {
 							type: "button",
 							className: "dsh-fairy-voice-chip",
@@ -9628,10 +10539,10 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							"data-origin": which || void 0,
 							disabled: !on,
 							title: hint,
-							"aria-label": `试听第 ${index + 1} 句（${hint}）`,
-							onClick: () => voicePack.preview(index, volume),
-							children: index + 1
-						}, `voice-chip-${index}`);
+							"aria-label": `试听「${line.text}」（${hint}）`,
+							onClick: () => voicePack.preview(line.slot, volume),
+							children: position + 1
+						}, `voice-chip-${line.slot}`);
 					})
 				]
 			});
@@ -9651,6 +10562,26 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 		function useTtsService() {
 			const [snap, setSnap] = React.useState({ phase: "unknown", ready: false, detail: "", pid: 0 });
 			const [busy, setBusy] = React.useState(false);
+			/**
+			 * 动作失败时必须显式显示原因。
+			 *
+			 * `restart` / `stop` 遇到「端口上的服务不是本页启动的」时返回 `ok:false`
+			 * 加一句说明。那句说明存在 `detail` 里，但下面的文案是按 `phase` 硬编码的
+			 * （只有 `phase === "error"` 才读 detail），所以拒绝理由被固定文案盖掉：
+			 * 界面上服务明明在跑、按钮点下去却什么都没变，看起来就是「摆设」。
+			 * 这条通道专放「刚才那个动作的结果」，优先于状态文案显示。
+			 */
+			const [notice, setNotice] = React.useState("");
+			/**
+			 * 每次轮询完成就 +1，专门用来**重新武装**下面的 setTimeout 链。
+			 *
+			 * 这不是装饰：轮询 effect 的依赖是 [snap.phase, snap.pid, snap.warmed]，而这三个
+			 * 值在加载期间**不会变**，所以 setSnap 之后 effect 不会重跑，清理函数不执行，
+			 * 也就不会排下一次定时器——整个设置页只轮询一次，条子停在第 1.5 秒那个采样上，
+			 * 直到面板重新挂载才「突然」跳到就绪。用户说的「卡在 5% 不动、然后突然能用」
+			 * 就是这个，跟宿主返回的百分比无关。
+			 */
+			const [tick, setTick] = React.useState(0);
 			const timerRef = React.useRef(null);
 			const aliveRef = React.useRef(true);
 			const read = React.useCallback(() => fetch(`${TTS_ROUTE}/status`)
@@ -9658,11 +10589,15 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				.then((body) => {
 					if (!aliveRef.current) return null;
 					if (body && typeof body === "object") setSnap(body);
+					setTick((t) => t + 1);
 					return body;
 				})
 				.catch((error) => {
 					if (!aliveRef.current) return null;
 					setSnap({ phase: "error", ready: false, detail: `无法询问宿主：${String(error?.message ?? error).slice(0, 120)}`, pid: 0 });
+					// 失败也要推进 tick：否则一次瞬时失败会让轮询链永久停摆，
+					// 界面永远停在「无法询问宿主」，用户只能重启 DSH。
+					setTick((t) => t + 1);
 					return null;
 				}), []);
 			React.useEffect(() => {
@@ -9683,14 +10618,22 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				return () => {
 					if (timerRef.current) clearTimeout(timerRef.current);
 				};
-			}, [snap.phase, snap.pid, snap.warmed, read]);
+				// tick 必须在依赖里：它是「上一轮轮询结束了」的唯一信号，缺了它这条链只跑一次。
+			}, [snap.phase, snap.pid, snap.warmed, tick, read]);
 			React.useEffect(() => { void read(); }, [read]);
 			const call = (action) => {
 				setBusy(true);
+				setNotice("");
 				return fetch(`${TTS_ROUTE}/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
 					.then((response) => response.json())
 					.then((body) => {
-						if (body && typeof body === "object") setSnap((prev) => ({ ...prev, ...body }));
+						if (!body || typeof body !== "object") return;
+						setSnap((prev) => ({ ...prev, ...body }));
+						// 失败必须留话：ok:false 时把宿主给的原因放进 notice，
+						// 否则界面回到「一切正常」的固定文案，用户只会觉得按钮没用。
+						if (body.ok === false && typeof body.detail === "string" && body.detail) {
+							setNotice(body.detail);
+						}
 					})
 					.catch((error) => {
 						setSnap((prev) => ({ ...prev, phase: "error", detail: String(error?.message ?? error).slice(0, 160) }));
@@ -9701,7 +10644,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						void read();
 					});
 			};
-			return { snap, busy, start: () => call("start"), stop: () => call("stop"), restart: () => call("restart"), refresh: read };
+			return { snap, busy, notice, start: () => call("start"), stop: () => call("stop"), restart: () => call("restart"), refresh: read };
 		}
 		/** 语音服务启停行：状态文字 + 开关（开着即启，关掉即停）。 */
 		function TtsServiceRow() {
@@ -9713,20 +10656,41 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			if (phase === "running" && tts.snap.ready) tone = "ok";
 			else if (phase === "error") tone = "error";
 			else if (phase === "starting") tone = "warn";
+			// 已经等了多少秒：光写「通常 30-60 秒」然后一动不动，用户没法区分
+			// 「在加载」和「卡死了」。宿主在状态里带 since，这里按秒递增。
+			const since = Number(tts.snap.since) || 0;
+			const waited = since > 0 ? Math.max(0, Math.round((Date.now() - since) / 1000)) : 0;
+			const waitedText = waited >= 5 ? `（已等待 ${waited} 秒）` : "";
 			let text = "尚未启动";
-			if (phase === "starting") text = "模型加载中，通常需要 30-60 秒…";
+			if (phase === "starting") text = `模型加载中${waitedText}，通常需要 30-60 秒…`;
 			else if (phase === "running" && tts.snap.ready && tts.snap.warmed === true) text = "语音服务已就绪，可以朗读了";
 			// ready 但还没预热：模型在进显存，这时候点朗读会等很久，必须说清楚。
-			else if (phase === "running" && tts.snap.ready) text = "模型预热中，第一句稍慢…";
+			else if (phase === "running" && tts.snap.ready) text = `服务可用，首句正在预热${waitedText}（之后就会很快）`;
 			else if (phase === "running") text = "服务在运行但尚未就绪";
 			else if (phase === "stopping") text = "正在停止…";
 			else if (phase === "error") text = tts.snap.detail || "启动失败";
 			else if (phase === "stopped") text = "语音服务未启动";
 			else if (phase === "unknown") text = "正在读取状态…";
-			if (tts.snap.detail && phase !== "error" && tts.snap.detail !== text && phase === "starting") text = tts.snap.detail;
-			// 进度条只在「正在加载」和「就绪但还没预热完」时显示；稳定后隐藏。
-			const loading = phase === "starting" || (phase === "running" && tts.snap.ready && tts.snap.warmed !== true);
-			const percent = Math.max(0, Math.min(100, Math.round(Number(tts.snap.progress?.percent ?? (phase === "starting" ? 5 : 60)))));
+			// 宿主在 starting 时带自己的 detail（「模型加载中，通常需要 30-60 秒」），
+			// 以前直接覆盖整句，把刚拼好的「已等待 N 秒」一起冲掉了——截图里那句就是
+			// 静止不动、看不出到底在加载还是卡死。覆盖时保留秒数。
+			if (tts.snap.detail && phase !== "error" && tts.snap.detail !== text && phase === "starting") {
+				text = waitedText ? `${tts.snap.detail}${waitedText}` : tts.snap.detail;
+			}
+			// 动作被拒时的原因优先于上面那套按 phase 写死的文案：那套只说"状态"，
+			// 说不出"你刚才点的那个按钮为什么没生效"。
+			if (tts.notice) {
+				text = tts.notice;
+				tone = "warn";
+			}
+			// 进度条只在「服务还没起来」时显示。
+			// 曾经把「ready 但还没预热完」也算加载中，于是这里读出来的百分比来自
+			// 上一次运行留在 tts.child.log 里的 tqdm 尾巴（永远是 90%），服务其实
+			// 早就能用了，界面却一直挂着「加载中 90%」——用户看到的就是「加载这么慢」。
+			// ready 之后模型已经在内存里，能朗读，不该再画一条假的进度。
+			const loading = phase === "starting";
+						// 只有「服务还没起来」才画进度条，所以兜底就写 5%：不存在「已经能用却显示 60%」的情况。
+			const percent = Math.max(0, Math.min(100, Math.round(Number(tts.snap.progress?.percent ?? 5))));
 			const label = String(tts.snap.progress?.label ?? "");
 			return jsxs("div", {
 				className: "dsh-fairy-voice",
@@ -9747,7 +10711,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 								className: "dsh-fairy-voice-btn dsh-fairy-tts-restart",
 								"data-busy": String(pending),
 								disabled: pending,
-								title: "重启语音服务进程（先停再启，约 30-60 秒）",
+								title: "重启语音服务进程：先停再启，模型要重新加载，约 60 秒",
 								onClick: () => {
 									if (pending) return;
 									tts.restart();
@@ -9857,6 +10821,40 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				]
 			});
 		}
+		// 设置页折叠状态的持久化。同步读写，不参与宿主配置往返。
+		const OPEN_SECTIONS_KEY = "dsh-fairy:settings-open-sections";
+		/**
+		 * 把存下来的字符串拆成栏目 id 数组。
+		 *
+		 * 必须显式 split(",")：状态是逗号分隔字符串，`new Set("look")` 会得到
+		 * 字符集 {l,o,k} 而不是 {look}，于是展开第二个栏目时 "look" 被过滤掉，
+		 * 表现成「开一个就自动关掉上一个」的假手风琴。
+		 */
+		function parseOpenSections(raw) {
+			if (typeof raw !== "string" || raw === "") return [];
+			return raw.split(",").filter((id) => SETTINGS_SECTIONS.includes(id));
+		}
+		function readOpenSections() {
+			// 首次访问（键不存在）才用默认值「只展开界面」；用户全部收起过、
+			// 存了空串的情况必须保留，否则会自己弹回来。
+			try {
+				const raw = typeof localStorage !== "undefined" ? localStorage.getItem(OPEN_SECTIONS_KEY) : null;
+				if (raw === null) return "look";
+				// 按页面声明顺序规范化，存进去的顺序不影响渲染。
+				const kept = parseOpenSections(raw);
+				return SETTINGS_SECTIONS.filter((id) => kept.includes(id)).join(",");
+			} catch (ignored) {
+				void ignored;
+				return "look";
+			}
+		}
+		function writeOpenSections(value) {
+			try {
+				if (typeof localStorage !== "undefined") localStorage.setItem(OPEN_SECTIONS_KEY, value);
+			} catch (ignored) {
+				void ignored;
+			}
+		}
 		function Settings({ controller }) {
 			const state = useController(controller);
 			const settings = state.settings;
@@ -9869,21 +10867,49 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			// Values the theme already owns; the page just exposes them.
 			const mascotScale = Number(settings.mascotScale) || 1;
 			const speed = Number(settings.mascotAnimationSpeed) || 1;
-			const dockHeight = Number(settings.composerDockHeight) || 132;
+			/*
+			 * 折叠状态存在 localStorage，不走宿主配置。
+			 *
+			 * 之前用配置字段（settingsOpenSections），点了会「展开又瞬间收回」：
+			 * 配置写入是一次异步往返，本地先 applyLocal 展开，写入回来后 controller
+			 * 重新 emit，读到宿主那边仍是旧值（字段还没被新 schema 接受），于是又
+			 * 渲染成收起。localStorage 是同步读写的，没有这个窗口。
+			 *
+			 * 它本来就只是界面偏好——不属于主题行为，也不需要跨设备同步。
+			 */
+			const [openSections, setOpenSections] = React.useState(readOpenSections);
+			const isOpen = (id) => parseOpenSections(openSections).includes(id);
+			const toggleSection = (id) => (next) => {
+				// 必须经 parseOpenSections：openSections 是字符串，
+				// `new Set("look")` 会得到 {l,o,k}，导致展开别的栏目时 "look" 被丢掉。
+				// 多个栏目可以同时展开，这里不做互斥。
+				const list = new Set(parseOpenSections(openSections));
+				if (next) list.add(id);
+				else list.delete(id);
+				const value = SETTINGS_SECTIONS.filter((item) => list.has(item)).join(",");
+				writeOpenSections(value);
+				setOpenSections(value);
+			};
+			const sectionProps = (id) => ({
+				id,
+				open: isOpen(id),
+				onToggle: toggleSection(id)
+			});
 			return jsxs("div", {
 				className: "dsh-fairy-set",
 				children: [
-					// ── 外观 ──────────────────────────────────────────────
+					// ── 组 1：主题（总开关 / 配色 / 渲染 / 省电）────────────
 					jsxs(SettingsSection, {
-						title: "外观",
-						hint: "控制 HDD 皮肤本身。关闭总开关后，所有美化都会退回 DSH 原生界面。",
+						...sectionProps("look"),
+						title: "主题",
+						hint: "HDD 主题的总开关与整体观感。关掉总开关，下面所有栏目一起停用。",
 						children: [
 							jsx(SettingsRow, {
-								label: "启用 HDD 视觉",
+								label: "启用 HDD 设置",
 								hint: "总开关：主题、Fairy 主视觉、自定义排版同时生效或同时停用。",
 								children: jsx(SettingsSwitch, {
 									checked: enabled,
-									label: "启用 HDD 视觉",
+									label: "启用 HDD 设置",
 									onChange: (next) => save(controller, "enabled", next)
 								})
 							}),
@@ -9897,14 +10923,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 									options: [["dark", "深色"], ["light", "日间"]],
 									onChange: (next) => save(controller, "theme", next)
 								})
-							})
-						]
-					}),
-					// ── 渲染 ──────────────────────────────────────────────
-					jsxs(SettingsSection, {
-						title: "渲染",
-						hint: "性能模式保留基础界面与全部文本格式，只关闭装饰性开销。",
-						children: [
+							}),
 							jsx(SettingsRow, {
 								label: "渲染模式",
 								hint: "质量模式：背景光晕、毛玻璃与动效全开。性能模式：关闭这些装饰，滚动条与布局不变。",
@@ -9929,8 +10948,9 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							})
 						]
 					}),
-					// ── 主视觉 ────────────────────────────────────────────
+					// ── 组 2：主视觉（那只眼睛）──────────────────────────
 					jsxs(SettingsSection, {
+						...sectionProps("mascot"),
 						title: "主视觉",
 						hint: "新对话页中央的那只眼睛。位置始终跟随会话列居中。",
 						children: [
@@ -9972,80 +10992,30 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							})
 						]
 					}),
-					// ── 输入框 ────────────────────────────────────────────
+					// ── 组 3：主动问候与语音包（台词 + 音频来源）──────────
 					jsxs(SettingsSection, {
-						title: "输入框",
-						hint: "输入区高度直接决定对话可视区域，按自己的屏幕调整。",
-						children: [
-							jsx(SettingsRow, {
-								label: "输入框高度",
-								hint: "132 – 420 px。拖动后立即生效，没有确认步骤。",
-								wide: true,
-								disabled: !enabled,
-								children: jsx(SettingsSlider, {
-									value: dockHeight,
-									min: 132,
-									max: 420,
-									step: 1,
-									label: "输入框高度",
-									format: (value) => `${Math.round(value)} px`,
-									onChange: (next) => save(controller, "composerDockHeight", next)
-								})
-							})
-						]
-					}),
-					// ── 细节 ──────────────────────────────────────────────
-					jsxs(SettingsSection, {
-						title: "细节",
-						hint: "这些行为主题默认开启，可以按习惯关掉。",
-						children: [
-							jsx(SettingsRow, {
-								label: "启用 Fairy 台词",
-								hint: "新对话页用 Fairy 的台词替换 DSH 默认标题与输入框提示，共 20 句随机。",
-								disabled: !enabled,
-								children: jsx(SettingsSwitch, {
-									checked: settings.showHeroLines !== false,
-									label: "启用 Fairy 台词",
-									onChange: (next) => save(controller, "showHeroLines", next)
-								})
-							}),
-							jsx(SettingsRow, {
-								label: "切换转场",
-								hint: "会话与模式切换时的故障转场速度。关闭则瞬间切换。",
-								wide: true,
-								disabled: !enabled || renderMode === "performance",
-								children: jsx(SettingsSegmented, {
-									value: settings.transitionSpeed || "normal",
-									label: "切换转场",
-									options: [["normal", "标准"], ["slow", "慢速"], ["off", "关闭"]],
-									onChange: (next) => save(controller, "transitionSpeed", next)
-								})
-							}),
-							jsx(SettingsRow, {
-								label: "拖动时锁定选中文字",
-								hint: "拖动侧栏或输入框边缘时避免误选中文本。需要边拖边复制时可关闭。",
-								disabled: !enabled,
-								children: jsx(SettingsSwitch, {
-									checked: settings.selectionLock !== false,
-									label: "拖动时锁定选中文字",
-									onChange: (next) => save(controller, "selectionLock", next)
-								})
-							})
-						]
-					}),
-					// ── 语音包 ────────────────────────────────────────────
-					jsxs(SettingsSection, {
-						title: "Fairy 语音包",
-						hint: "原生语音包放游戏原声，AI 语音包放本地合成的音频。默认原生优先：某一句有原声就用原声，没有才用 AI 补。",
+						...sectionProps("voice"),
+						title: "主动问候与语音包",
+						hint: "进新会话页时那行台词和它的声音。原生语音包放游戏原声，AI 语音包放本地合成的音频，默认原生优先。",
 						children: [
 							jsx(SettingsRow, {
 								label: "启用语音包",
-								hint: "关闭后不再播放任何语音，台词照常显示。",
+								hint: "语音包的总开关。关闭后不再播放任何问候语音，台词照常显示；「朗读回复」整组也会一起停用——朗读的音色同样取自语音包。",
 								disabled: !enabled,
 								children: jsx(SettingsSwitch, {
 									checked: settings.voicePackEnabled === true,
 									label: "启用语音包",
 									onChange: (next) => save(controller, "voicePackEnabled", next)
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "主动问候",
+								hint: "新会话页出现时念出这句台词。只管**出声**：关掉后输入框里那行灰色提示照常显示（那是主题文案），只是进门不再说话。与侧栏卡片上的「主动问候」是同一个开关，两边一起开一起关。",
+								disabled: !enabled,
+								children: jsx(SettingsSwitch, {
+									checked: settings.showHeroLines !== false,
+									label: "主动问候",
+									onChange: (next) => save(controller, "showHeroLines", next)
 								})
 							}),
 							jsx(SettingsRow, {
@@ -10061,7 +11031,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							}),
 							jsx(SettingsRow, {
 								label: "AI 语音包目录",
-								hint: "本地 GPT-SoVITS 合成结果放这里。原声缺失的句子由它补位，例如第 1 句「祝你好运。」。",
+								hint: "本地 GPT-SoVITS 合成结果放这里。原声缺失的句子由它补位；文件名按槽位序号对应（缺哪句补哪句）。",
 								wide: true,
 								disabled: !enabled || settings.voicePackEnabled !== true,
 								children: jsx(VoicePackField, {
@@ -10110,7 +11080,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							}),
 							jsx(SettingsRow, {
 								label: "只在试听时播放",
-								hint: "打开后台词出现时保持安静，只在下方点「试听」时出声。",
+								hint: "打开后台词出现时保持安静，只在下方点「试听」时出声。注意：这不影响「主动问候」——问候是你在侧栏点名打开的独立行为，仍然会出声。",
 								disabled: !enabled || settings.voicePackEnabled !== true,
 								children: jsx(SettingsSwitch, {
 									checked: settings.voicePackManualOnly === true,
@@ -10119,8 +11089,8 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 								})
 							}),
 							jsx(SettingsRow, {
-								label: "语音包状态",
-								hint: "点「检查目录」读取清单；点某一句可单独试听。",
+								label: "主动问候语音包",
+								hint: "点「检查目录」读取清单；下面每句可单独试听。新增语音就放对应槽位的音频文件，再点一次检查。",
 								wide: true,
 								disabled: !enabled || settings.voicePackEnabled !== true,
 								children: jsx(VoicePackStatus, {
@@ -10131,15 +11101,16 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							})
 						]
 					}),
-					// ── 朗读回复 ──────────────────────────────────────────
+					// ── 组 4：朗读回复（回复旁的喇叭）────────────────────
 					jsxs(SettingsSection, {
-						title: "Fairy 朗读回复",
-						hint: "开启后，每条回复右上角会出现喇叭按钮，点一下就用 Fairy 的声音把这条念出来。需要先在本机启动 GPT-SoVITS 服务（127.0.0.1:9880）。",
+						...sectionProps("speak"),
+						title: "朗读回复",
+						hint: "回复旁那只喇叭按钮：把这条回复念出来。音色同样取自语音包，语音包关着时整组不可用。",
 						children: [
 							jsx(SettingsRow, {
 								label: "启用朗读按钮",
-								hint: "关闭后回复旁不再显示喇叭按钮。",
-								disabled: !enabled,
+								hint: "关闭后回复旁不再显示喇叭按钮。语音包关着时这里无法打开：没有语音包就没有 Fairy 的音色可以参考。",
+								disabled: !enabled || settings.voicePackEnabled !== true,
 								children: jsx(SettingsSwitch, {
 									checked: settings.speakEnabled === true,
 									label: "启用朗读按钮",
@@ -10150,21 +11121,21 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 								label: "朗读服务地址",
 								hint: "本机 GPT-SoVITS 的 HTTP 地址，默认 http://127.0.0.1:9880。只接受回环地址。",
 								wide: true,
-								disabled: !enabled || settings.speakEnabled !== true,
+								disabled: !enabled || settings.voicePackEnabled !== true || settings.speakEnabled !== true,
 								children: jsx(VoicePackField, {
 									controller,
 									field: "speakService",
 									label: "朗读服务地址",
 									placeholder: "http://127.0.0.1:9880",
 									value: String(settings.speakService || ""),
-									disabled: !enabled || settings.speakEnabled !== true
+									disabled: !enabled || settings.voicePackEnabled !== true || settings.speakEnabled !== true
 								})
 							}),
 							jsx(SettingsRow, {
 								label: "朗读音量",
 								hint: "只影响朗读，不影响语音包和系统音量。",
 								wide: true,
-								disabled: !enabled || settings.speakEnabled !== true,
+								disabled: !enabled || settings.voicePackEnabled !== true || settings.speakEnabled !== true,
 								children: jsx(SettingsSlider, {
 									value: Number(settings.speakVolume ?? 1),
 									min: 0,
@@ -10179,7 +11150,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 								label: "朗读语速",
 								hint: "1.0 为原速。长回复调到 1.15 左右更省等待时间。",
 								wide: true,
-								disabled: !enabled || settings.speakEnabled !== true,
+								disabled: !enabled || settings.voicePackEnabled !== true || settings.speakEnabled !== true,
 								children: jsx(SettingsSlider, {
 									value: Number(settings.speakSpeed ?? 1),
 									min: 0.5,
@@ -10193,7 +11164,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 							jsx(SettingsRow, {
 								label: "跳过代码块",
 								hint: "朗读前把 Markdown 的代码块、行内代码、链接地址去掉，只念正文。建议保持开启。",
-								disabled: !enabled || settings.speakEnabled !== true,
+								disabled: !enabled || settings.voicePackEnabled !== true || settings.speakEnabled !== true,
 								children: jsx(SettingsSwitch, {
 									checked: settings.speakCleanMarkdown !== false,
 									label: "跳过代码块",
@@ -10204,7 +11175,7 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 								label: "单条朗读上限",
 								hint: "一条回复超过这个字数就只念前面部分，避免长篇被整段朗读。",
 								wide: true,
-								disabled: !enabled || settings.speakEnabled !== true,
+								disabled: !enabled || settings.voicePackEnabled !== true || settings.speakEnabled !== true,
 								children: jsx(SettingsSlider, {
 									value: Number(settings.speakMaxChars ?? 600),
 									min: 100,
@@ -10215,19 +11186,64 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 									onChange: (next) => save(controller, "speakMaxChars", next)
 								})
 							}),
+							// 以下三项是朗读背后的 TTS 服务：启停、开机自启、连通性，
+							// 都属于「朗读」这条链路的运维项，不再混在语音包里。
 							jsx(SettingsRow, {
 								label: "语音服务",
-								hint: "本机 GPT-SoVITS 的启停开关。打开后静默加载模型（约 30-60 秒），关闭会立即释放显存。不随 DSH 自动启动。",
+								hint: "本机 GPT-SoVITS 的启停开关。打开后静默加载模型（约 30-60 秒），关闭会立即释放显存。",
 								wide: true,
+								// 语音包关着时朗读整条链路是停的，提前拉起 TTS 只是白占显存。
+								disabled: !enabled || settings.voicePackEnabled !== true,
 								children: jsx(TtsServiceRow, {})
+							}),
+							jsx(SettingsRow, {
+								label: "随 DSH 启动自动开启",
+								hint: "打开后下次启动 DSH 时会自动加载语音服务（与上面开关的「开」完全等价，进度条照样显示）；本次想立刻用请直接点上面的开关。语音包总开关关闭时不会自动启动。",
+								wide: true,
+								disabled: !enabled || settings.voicePackEnabled !== true,
+								children: jsx(SettingsSwitch, {
+									checked: settings.ttsAutoStart === true,
+									label: "随 DSH 启动自动开启",
+									onChange: (next) => save(controller, "ttsAutoStart", next)
+								})
 							}),
 							jsx(SettingsRow, {
 								label: "朗读服务状态",
 								hint: "点「检测服务」确认 TTS 是否已启动；点「试听朗读」听一句示例。",
 								wide: true,
-								disabled: !enabled || settings.speakEnabled !== true,
+								disabled: !enabled || settings.voicePackEnabled !== true || settings.speakEnabled !== true,
 								children: jsx(SpeakStatus, {
-									active: enabled && settings.speakEnabled === true
+									active: enabled && settings.voicePackEnabled === true && settings.speakEnabled === true
+								})
+							})
+						]
+					}),
+					// ── 组 5：交互（转场、拖动锁定）──────────────────────
+					jsxs(SettingsSection, {
+						...sectionProps("ui"),
+						title: "交互",
+						hint: "这些行为主题默认开启，可以按习惯关掉。",
+						children: [
+							jsx(SettingsRow, {
+								label: "切换转场",
+								hint: "会话与模式切换时的故障转场速度。关闭则瞬间切换。",
+								wide: true,
+								disabled: !enabled || renderMode === "performance",
+								children: jsx(SettingsSegmented, {
+									value: settings.transitionSpeed || "normal",
+									label: "切换转场",
+									options: [["normal", "标准"], ["slow", "慢速"], ["off", "关闭"]],
+									onChange: (next) => save(controller, "transitionSpeed", next)
+								})
+							}),
+							jsx(SettingsRow, {
+								label: "拖动时锁定选中文字",
+								hint: "拖动侧栏或输入框边缘时避免误选中文本。需要边拖边复制时可关闭。",
+								disabled: !enabled,
+								children: jsx(SettingsSwitch, {
+									checked: settings.selectionLock !== false,
+									label: "拖动时锁定选中文字",
+									onChange: (next) => save(controller, "selectionLock", next)
 								})
 							})
 						]
@@ -10468,11 +11484,49 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 			}
 		}
 
-		// New-session hero mark. The native hero renders a whale through the public
-		// slot 'conversation.hero.brand.mark'; filling that slot with the Fairy eye +
-		// name + subtitle replaces the whale. The eye reuses the mascot's own SVG
-		// asset, so the hero shows the same drawing as the big Fairy eye.
-		function HeroFairyBrand() {
+		/*
+		 * 官方新会话页的品牌标记（那只鲸鱼）。
+		 *
+		 * 为什么这里要抄一份：conversation.hero.brand.mark 是 single 类型 slot，
+		 * 只要插件注册了条目，官方随 slot 传入的 fallback 就**不再被渲染**。
+		 * 而官方传进来的 props 只有 { size, className }，没有「请给我原生那颗」的开关。
+		 * 所以要让官方主题保持原生外观，只能把同一份鲸鱼几何自己画出来。
+		 *
+		 * 数据来源（与 DSH 2.0.18 一致）：
+		 *   FISH_LOGO_VIEWBOX = { width: 23.16, height: 17.04 }
+		 *   FISH_LOGO_PATH    = 见下方常量
+		 * 两处都取自 @deepseek-ai/dsh-client-ui-primitives 的 FishLogo。
+		 * 官方升级若改了几何，这里会与新版本有细微差异——那时只需同步这两个常量。
+		 */
+		const NATIVE_FISH_VIEWBOX = { width: 23.16, height: 17.04 };
+		const NATIVE_FISH_PATH = "M22.9168 1.43018C22.6713 1.31018 22.5658 1.53918 22.4223 1.65519C22.3733 1.69269 22.3318 1.74169 22.2903 1.78669C21.9317 2.1697 21.5127 2.42121 20.9657 2.39121C20.1657 2.34621 19.4827 2.59771 18.8787 3.20973C18.7502 2.45521 18.3236 2.0047 17.6746 1.71569C17.3351 1.56568 16.9916 1.41518 16.7536 1.08867C16.5876 0.856163 16.5421 0.597155 16.4591 0.341647C16.4061 0.187643 16.3536 0.0301382 16.1761 0.00363739C15.9836 -0.0263635 15.9081 0.135141 15.8326 0.270145C15.5306 0.822162 15.4136 1.43018 15.4251 2.0462C15.4516 3.43174 16.0366 4.53527 17.1991 5.3203C17.3311 5.4103 17.3651 5.5003 17.3236 5.63181C17.2441 5.90231 17.1501 6.16482 17.0671 6.43533C17.0141 6.60784 16.9351 6.64584 16.7501 6.57033C16.1121 6.30383 15.5611 5.90931 15.074 5.4328C14.2475 4.63328 13.5 3.75075 12.568 3.05973C12.349 2.89822 12.13 2.74822 11.9034 2.60522C10.9524 1.68169 12.028 0.923165 12.277 0.833162C12.5375 0.739159 12.3675 0.41615 11.5259 0.42015C10.6844 0.42365 9.91439 0.705658 8.93286 1.08117C8.78935 1.13767 8.63835 1.17867 8.48384 1.21267C7.59332 1.04367 6.66829 1.00617 5.70226 1.11517C3.88321 1.31768 2.43016 2.1777 1.36213 3.64575C0.0790928 5.4103 -0.222916 7.41536 0.146595 9.50642C0.535106 11.7105 1.66014 13.535 3.38869 14.9616C5.18125 16.4406 7.24581 17.1657 9.60138 17.0266C11.0319 16.9441 12.6245 16.7526 14.421 15.2321C14.874 15.4576 15.3496 15.5476 16.1381 15.6151C16.7456 15.6716 17.3306 15.5851 17.7836 15.4911C18.4931 15.3411 18.4441 14.6841 18.1876 14.5636C16.1081 13.595 16.5646 13.9891 16.1496 13.67C17.2061 12.42 18.8202 10.1979 19.3182 7.17235C19.3672 6.83834 19.4297 6.36783 19.4222 6.09732C19.4182 5.93231 19.4562 5.86831 19.6447 5.84931C20.1657 5.78931 20.6712 5.64681 21.1357 5.3913C22.4833 4.65528 23.0268 3.44624 23.1548 1.9972C23.1738 1.77569 23.1508 1.54668 22.9168 1.43018ZM11.1749 14.4736C9.15936 12.889 8.18184 12.3675 7.77832 12.39C7.40081 12.4125 7.46881 12.8445 7.55182 13.126C7.63882 13.404 7.75182 13.5955 7.91033 13.8396C8.01983 14.0011 8.09533 14.2411 7.80083 14.4216C7.15181 14.8231 6.02327 14.2866 5.97027 14.2601C4.65673 13.4865 3.5587 12.4655 2.78467 11.069C2.03715 9.72493 1.60314 8.28289 1.53164 6.74384C1.51264 6.37233 1.62214 6.24082 1.99215 6.17332C2.47916 6.08332 2.98118 6.06432 3.46769 6.13582C5.52476 6.43633 7.27581 7.35586 8.74385 8.8129C9.58188 9.64243 10.2159 10.634 10.8689 11.6025C11.5634 12.631 12.3105 13.611 13.262 14.4146C13.598 14.6961 13.866 14.9101 14.1225 15.0681C13.349 15.1546 12.058 15.1731 11.1749 14.4746L11.1749 14.4736ZM12.141 8.25988C12.141 8.09488 12.273 7.96338 12.439 7.96338C12.4765 7.96338 12.5105 7.97088 12.541 7.98188C12.5825 7.99688 12.6205 8.01938 12.6505 8.05338C12.7035 8.10588 12.7335 8.18088 12.7335 8.25988C12.7335 8.42489 12.6015 8.55639 12.4355 8.55639C12.2695 8.55639 12.141 8.42489 12.141 8.25988ZM15.1415 9.79893C14.949 9.87793 14.7565 9.94544 14.5715 9.95294C14.2845 9.96794 13.9715 9.85143 13.8015 9.70893C13.5375 9.48742 13.3485 9.36342 13.2695 8.97691C13.2355 8.8119 13.2545 8.55639 13.2845 8.40989C13.3525 8.09438 13.277 7.89187 13.0545 7.70787C12.8735 7.55786 12.643 7.51636 12.39 7.51636C12.2955 7.51636 12.209 7.47486 12.1445 7.44136C12.039 7.38886 11.9519 7.25735 12.035 7.09585C12.0615 7.04335 12.19 6.91584 12.22 6.89334C12.5635 6.69784 12.9595 6.76184 13.326 6.90834C13.6655 7.04735 13.9225 7.30236 14.292 7.66287C14.6695 8.09838 14.7375 8.21838 14.9525 8.54539C15.1225 8.8009 15.277 9.06341 15.3831 9.36392C15.4471 9.55142 15.3641 9.70493 15.1415 9.79893Z";
+		/*
+		 * 官方新会话页那颗鲸鱼，逐字还原。
+		 * 只在主题关闭时用（见 HeroFairyBrand）。几何与 DSH 2.0.18 的
+		 * @deepseek-ai/dsh-client-ui-primitives FishLogo 完全一致；
+		 * 官方升级若改了图形，同步这两个常量即可。
+		 */
+		function NativeFishLogo({ size, className }) {
+			const width = Number.isFinite(size) && size > 0 ? size : 34;
+			return jsx("svg", {
+				className,
+				width,
+				height: width * NATIVE_FISH_VIEWBOX.height / NATIVE_FISH_VIEWBOX.width,
+				viewBox: `0 0 ${NATIVE_FISH_VIEWBOX.width} ${NATIVE_FISH_VIEWBOX.height}`,
+				fill: "none",
+				"aria-hidden": "true",
+				children: jsx("path", { d: NATIVE_FISH_PATH, fill: "currentColor" })
+			});
+		}
+		function HeroFairyBrand({ size, className }) {
+			// 主题隔离。
+			//
+			// 关键：这个 slot 是 **single** 类型，官方自带的鲸鱼是以 fallback 形式传进来的，
+			// 只要我们的条目被注册，官方鲸鱼就**永远不会**渲染。所以「官方主题下不显示
+			// Fairy」不能写成 return null —— 那会让整个 logo 变成空白（用户看到的红框）。
+			// 必须由我们自己把官方那颗鲸鱼原样画出来。
+			const hdd = useHddVisualMode();
+			if (!hdd) return jsx(NativeFishLogo, { size, className });
 			let markSvg = '';
 			try { markSvg = require_mascot_eye_svg(); } catch (error) { void error; }
 			// The mascot asset carries a full-size white 'eye-flicker' disc that the
@@ -10534,6 +11588,8 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 				}
 				const HERO = 'html[data-dsh-fairy-visual] [data-phase="hero"]';
 				el.textContent = [
+					// 上面两条只在 Fairy 主题下隐藏官方标题组——官方主题必须保持原样，
+					// 所以它们带 html[data-dsh-fairy-visual] 前缀，绝不能去掉。
 					HERO + ' [class*="titleGroup"]{display:none!important}',
 					HERO + ' span:has(> [data-slot="conversation.hero.brand.mark"]) + span{display:none!important}',
 					'.dsh-fairy-hero-brand{display:inline-flex;align-items:center;gap:40px;justify-content:center;user-select:none}',
@@ -10703,7 +11759,12 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 						const value = settings.getSnapshot()?.value || {};
 						try {
 							require_speak().configure({
-								enabled: value.speakEnabled === true,
+								// 主题隔离：喇叭按钮是 Fairy 的零件，官方主题下不该出现。
+								// 把主题开关与「启用朗读按钮」一起作为 speak 模块的 enabled，
+								// 关主题时走同一条拆除路径（scan 会删掉已插入的按钮并 stop）。
+								// 语音包是朗读的前提：TTS 的参考音色就是从语音包里取的，
+								// 语音包关掉时没有可用的音色，整条朗读链路一起停。
+								enabled: value.speakEnabled === true && value.enabled === true && value.voicePackEnabled === true,
 								autoRead: value.speakAutoRead !== false,
 								// Empty means "let the host use its built-in default"; do NOT
 								// forward a bogus value that the host would reject as a URL.
@@ -10762,13 +11823,20 @@ html[data-dsh-fairy-visual][data-dsh-fairy-theme="light"] [data-dsh-fairy-mascot
 					name: "settings.section",
 					id: "dsh-fairy-visual",
 					order: 45,
-					label: () => "HDD 视觉"
+					label: () => "HDD 设置"
 				}, () => jsx(Settings, { controller })));
+				/*
+				 * conversation.hero.brand.mark 是 **single** 类型 slot：只要有人注册条目，
+				 * 官方自带的鲸鱼 fallback 就永远不再渲染。所以这里注册的组件必须
+				 * **两种主题都能给出正确内容**——不能简单 return null，否则官方主题下
+				 * 新会话页的 logo 会直接消失（截图红框就是那个空白）。
+				 * 主题关掉时由 HeroFairyBrand 原样渲染官方鲸鱼。
+				 */
 				ctx.slots.inject("conversation.hero.brand.mark", () => ctx.slots.register({
 					name: "conversation.hero.brand.mark",
 					id: "dsh-fairy-visual-hero-brand",
 					order: 10
-				}, () => jsx(HeroFairyBrand, {})));
+				}, (props) => jsx(HeroFairyBrand, { size: props?.size, className: props?.className })));
 				// 侧边栏脚的 Fairy 快捷控制（音量 / 自动朗读 / 自动打招呼 / 省电）。
 				// order 15：排在余额卡(0)和远程控制(26)之间，正好填用户圈出来的空位。
 				ctx.slots.inject("sidebar.footer.action", () => ctx.slots.register({
@@ -10874,6 +11942,32 @@ module.exports = { FAIRY_LOG_PREFIX, createFairyDiagnostics };
     }
 
     const readHddMode = () => document.documentElement.getAttribute('data-dsh-fairy-mode') === 'hdd';
+
+    /**
+     * 主题开关（html[data-dsh-fairy-visual]）的实时读取。
+     *
+     * 余额卡是**数据**不是装饰，但用户规则是绝对的一条：官方主题下不允许出现
+     * 任何 Fairy 要素。所以主题关掉时整张卡不渲染，数据轮询也一起停——否则
+     * 官方主题下仍会每 30 秒打一次 /balance-meter。
+     *
+     * 不能用 readHddMode 判断：它读的是 data-dsh-fairy-mode，只负责
+     * 「电量 / token」这个词，主题关掉时它同样是 false，判不出区别。
+     */
+    const readFairyThemeOn = () => (typeof document === 'undefined' || !document.documentElement
+      ? false
+      : document.documentElement.hasAttribute('data-dsh-fairy-visual'));
+    function useFairyThemeOn() {
+      return React.useSyncExternalStore(
+        (notify) => {
+          if (typeof MutationObserver === 'undefined' || typeof document === 'undefined' || !document.documentElement) return () => {};
+          const observer = new MutationObserver(notify);
+          observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-dsh-fairy-visual'] });
+          return () => observer.disconnect();
+        },
+        readFairyThemeOn,
+        readFairyThemeOn,
+      );
+    }
 
     function createBalancePoller(setData, sessions) {
       const meterDiagnostics = typeof diagnostics === 'undefined'
@@ -10983,12 +12077,15 @@ module.exports = { FAIRY_LOG_PREFIX, createFairyDiagnostics };
       const [compact, setCompact] = React.useState(false);
       const [hddMode, setHddMode] = React.useState(readHddMode);
       const rootRef = React.useRef(null);
+      // 官方主题（主题开关关着）下这张卡完全不渲染，也不轮询。
+      const themeOn = useFairyThemeOn();
 
       React.useEffect(() => {
+        if (!themeOn) return undefined;
         const poller = createBalancePoller(setData, sessions);
         poller.start();
         return () => poller.dispose();
-      }, [sessions]);
+      }, [sessions, themeOn]);
 
       React.useEffect(() => {
         if (typeof MutationObserver === 'undefined') return undefined;
@@ -11014,6 +12111,11 @@ module.exports = { FAIRY_LOG_PREFIX, createFairyDiagnostics };
         observer.observe(rail);
         return () => observer.disconnect();
       }, []);
+
+      // 官方主题下整张卡不存在：不渲染、不轮询、不留占位。
+      // 返回 null 不会撑破 footer 布局——sidebar.footer.action 是 list 类型槽位，
+      // 空条目只是不产出节点（与 FairySidebarDock 的处理一致）。
+      if (!themeOn) return null;
 
       const balanceInfo = data?.balance?.is_available === false ? null : data?.balance?.balance_infos?.[0];
       const cny = balanceInfo ? balanceInfo.total_balance : null;

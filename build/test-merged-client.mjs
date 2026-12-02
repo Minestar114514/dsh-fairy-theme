@@ -163,7 +163,11 @@ for (const marker of [
   '/dsh-fairy-tts',
   'dsh-fairy-dock',
   'TtsServiceRow',
-  'Fairy 朗读回复',
+  // 「Fairy 朗读回复」 was merged into the 「Fairy 语音包」 group, so its old section
+  // title is no longer a valid marker. Assert on the speak feature's own identifiers
+  // instead — they survive UI regrouping, which is what this check is really about.
+  '朗读服务状态',
+  'SpeakStatus',
 ]) {
   if (!source.includes(marker)) throw new Error(`merged client lost a merged-only feature: ${marker}`);
 }

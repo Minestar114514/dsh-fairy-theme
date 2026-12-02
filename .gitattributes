@@ -9,6 +9,12 @@ packages/dsh-fairy-visual/lib/client.js text eol=lf
 packages/dsh-balance-meter/lib/client.js text eol=lf
 packages/dsh-model-balance/lib/client.js text eol=lf
 
+# The bundle patch and the release gate are read by tests that anchor regexes per line
+# (`^ {8}<key>:` in test-package.mjs). CRLF does not break those anchors today, but it
+# changes the byte size of the shipped patch and makes diffs noisy on Windows — pin them.
+packages/dsh-fairy/cordis.patch.yml text eol=lf
+build/test-package.mjs text eol=lf
+
 # Release artifacts are binary; a tarball or image must never be normalized.
 *.tgz binary
 *.png binary

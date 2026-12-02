@@ -45,6 +45,28 @@ const REF_AUDIO_ENV = 'FAIRY_REF_AUDIO';
 const REF_TEXT_ENV = 'FAIRY_REF_TEXT';
 /** Wongyong-style guard: refuse absurd payloads before they reach the TTS model. */
 const MAX_TEXT = 2000;
+/**
+ * VITS diffusion sampling steps (GPT-SoVITS defaults to 32).
+ *
+ * Measured on this machine 2026-11-28 (RTX 4060 Laptop, 19-char line, 12 interleaved
+ * rounds, /stream first-audio): 32 -> 4718 ms median, 16 -> 3284 ms, 8 -> 2445 ms,
+ * 4 -> 2161 ms. The saving is big, so the only question is how low we can go without
+ * changing the voice.
+ *
+ * Objective spectral comparison, same sentence at each step count (4 clips each; mean
+ * spectral centroid and energy above 4 kHz, both relative to 32 steps):
+ *   steps 32 : centroid 100.0%  HF 100.0%
+ *   steps 16 : centroid 101.5%  HF 101.7%   <- indistinguishable, same duration
+ *   steps  8 : centroid  98.8%  HF  92.3%   <- starts losing high frequencies
+ *   steps  4 : centroid  92.6%  HF  65.1%   <- audibly muffled
+ * A whisper CER check does NOT catch this: 32 steps also mis-transcribed 1 of 4 clips,
+ * so the character error rate is dominated by the ASR pass, not by the synthesis. The
+ * spectrum is what shows the loss.
+ *
+ * 16 is the floor: half the sampling cost with no measurable change. Keep the warm-up in
+ * sync with this value, or it stops representing a real request.
+ */
+const SAMPLE_STEPS = 16;
 const CACHE_DIR = join(process.env.FAIRY_SPEAK_CACHE || join(process.env.USERPROFILE || '.', '.dsh', 'state', 'fairy-speak-cache'));
 
 const sendJson = (res, status, body) => {
@@ -54,6 +76,29 @@ const sendJson = (res, status, body) => {
   res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(body));
 };
+
+/**
+ * Read a Schemastery volatile reference, or return the value unchanged.
+ *
+ * Every field in this plugin's Config is `.volatile()`, and Schemastery hands a
+ * volatile field back as a **reference object** (`{ get, set }`) rather than the
+ * declared value. So `config.refAudio` is an object, not a string, and a
+ * `typeof === 'string'` test on it is always false — the timbre clip would be
+ * dropped without any error. The primary unwrap happens in lib/index.js; this is
+ * defence in depth for a direct `apply(ctx, rawConfig)` call.
+ *
+ * @param value - a config field, possibly a reference.
+ */
+function deref(value) {
+  if (value !== null && typeof value === 'object' && typeof value.get === 'function') {
+    try {
+      return value.get();
+    } catch {
+      return undefined;
+    }
+  }
+  return value;
+}
 
 /**
  * Last-resort reference clip from the Host config (`speakRefAudio`), set by apply().
@@ -75,8 +120,58 @@ let configRefAudio = '';
  */
 function resolveRefAudio(payload) {
   const value = String(payload?.refAudio ?? process.env[REF_AUDIO_ENV] ?? configRefAudio ?? '').trim();
-  if (!value) return { error: `未配置参考音频：请在设置「朗读回复」里填入参考音频的绝对路径，或设置环境变量 ${REF_AUDIO_ENV}` };
+  if (!value) return { error: `未配置参考音频：请在设置「Fairy 语音包」里填入参考音频的绝对路径，或设置环境变量 ${REF_AUDIO_ENV}` };
   return { value };
+}
+
+/**
+ * Read the transcript that belongs to a reference clip.
+ *
+ * GPT-SoVITS v3 **refuses to synthesise without `prompt_text`** — it raises
+ * `NO_PROMPT_ERROR: prompt_text cannot be empty when using SoVITS_V3`. Worse, in
+ * streaming mode it answers HTTP 200 with a zero-length body, so the failure
+ * never surfaces as an error code; the browser just reports
+ * "The element has no supported sources."
+ *
+ * This plugin used to carry one hardcoded sentence
+ * (`主人，我等待着您从洗手间王者归来。`). That was removed because a default
+ * pointing at a developer-machine clip must not ship — but the transcript was
+ * deleted along with it, and no other source ever supplied one, so every
+ * synthesis after that commit failed.
+ *
+ * It does not have to be supplied at all: the voice-pack layout stores the
+ * transcript in a sidecar JSON next to each clip. Reading it means the timbre
+ * clip and its transcript can never drift apart, and switching clips needs no
+ * extra configuration.
+ *
+ * @param refAudioPath - absolute path of the `.wav` the clip came from.
+ * @returns the transcription, or '' when there is no usable sidecar.
+ */
+async function readSidecarTranscript(refAudioPath) {
+  if (!refAudioPath) return '';
+  const sidecar = String(refAudioPath).replace(/\.wav$/i, '') + '.json';
+  try {
+    const raw = await readFile(sidecar, 'utf8');
+    const parsed = JSON.parse(raw);
+    return typeof parsed?.transcription === 'string' ? parsed.transcription.trim() : '';
+  } catch {
+    // A missing/corrupt sidecar is not an error here: the caller decides what to
+    // do about an empty transcript, and it has a better message than this layer.
+    return '';
+  }
+}
+
+/**
+ * Resolve the transcript: explicit per-request value, then FAIRY_REF_TEXT, then
+ * the sidecar JSON beside the clip.
+ *
+ * @param payload - the decoded request body or query payload.
+ * @param refAudioPath - the clip `resolveRefAudio` already picked.
+ */
+async function resolveRefText(payload, refAudioPath) {
+  const explicit = String(payload?.promptText ?? process.env[REF_TEXT_ENV] ?? '').trim();
+  if (explicit) return explicit;
+  return readSidecarTranscript(refAudioPath);
 }
 
 const allowLoopback = (req, res) => allowLocal(req, res, sendJson);
@@ -184,13 +279,22 @@ function collectCacheFiles(names) {
 async function synthesise(service, payload, key) {
   const ref = resolveRefAudio(payload);
   if (ref.error) throw new Error(ref.error);
+  // GPT-SoVITS v3 rejects an empty transcript outright; resolve it before building the
+  // body so the failure reads as a comprehensible message instead of a 400 from upstream.
+  const promptText = await resolveRefText(payload, ref.value);
+  if (!promptText) {
+    throw new Error(
+      `参考音频缺少台词：${ref.value} 旁边没有可用的 .json（transcription 为空）。`
+      + `请换一个语音包音色，或设置环境变量 ${REF_TEXT_ENV}`,
+    );
+  }
   const body = {
     // 送进合成前统一修多音字；缓存键已按原文算好，替换不影响去重。
     text: fixPolyphones(payload.text),
     text_lang: payload.lang || 'zh',
     // The reference clip anchors the timbre; it is user-supplied (see resolveRefAudio).
     ref_audio_path: ref.value,
-    prompt_text: String(payload.promptText ?? process.env[REF_TEXT_ENV] ?? ''),
+    prompt_text: promptText,
     prompt_lang: payload.promptLang || payload.lang || 'zh',
     top_k: 15,
     top_p: 1,
@@ -206,6 +310,8 @@ async function synthesise(service, payload, key) {
     speed_factor: Number(payload.speed ?? 1) || 1,
     media_type: 'wav',
     streaming_mode: false,
+    // 32 是上游默认；实测 16 步的频谱与时长都和 32 无差别、耗时省一半（见 SAMPLE_STEPS）。
+    sample_steps: Number(payload.sampleSteps) > 0 ? Number(payload.sampleSteps) : SAMPLE_STEPS,
   };
   const response = await fetch(`${service}/tts`, {
     method: 'POST',
@@ -282,7 +388,12 @@ export function apply(ctx, config = {}) {
   // The reference clip is user-owned data: the settings box wins per request, so Config
   // is only the fallback for an unset field. Reading it here (not at module load) also
   // means a Config edit is picked up on the next apply.
-  configRefAudio = typeof config?.refAudio === 'string' ? config.refAudio : '';
+  //
+  // Config fields are `.volatile()`, so Schemastery hands back a reference object
+  // rather than the string itself. Unwrap it: the `typeof === 'string'` test below is
+  // false for an object, which silently drops the timbre clip.
+  const plainRefAudio = deref(config?.refAudio);
+  configRefAudio = typeof plainRefAudio === 'string' ? plainRefAudio : '';
   ctx.inject(['webServer'], (scoped) => {
     const server = scoped.webServer;
     /**
@@ -290,7 +401,8 @@ export function apply(ctx, config = {}) {
      * pass it per request (?service= / body.service). The plugin Config is only the
      * fallback for an unset field — reading Config alone made the settings box inert.
      */
-    const resolveService = (override) => normalizeService(override ?? config?.service);
+    const plainService = deref(config?.service);
+    const resolveService = (override) => normalizeService(override ?? plainService);
 
     scoped.effect(
       () => server.register({
@@ -412,6 +524,17 @@ export function apply(ctx, config = {}) {
               const isLong = String(payload.text || '').length > 60;
               const ref = resolveRefAudio(payload);
               if (ref.error) return sendJson(res, 400, { ok: false, error: ref.error });
+              // Same requirement as synthesise(): v3 will not run without a transcript.
+              // Checked here as well because this path is the one that used to answer
+              // 200 with an empty body and leave the browser saying "no supported sources".
+              const promptText = await resolveRefText(payload, ref.value);
+              if (!promptText) {
+                return sendJson(res, 400, {
+                  ok: false,
+                  error: `参考音频缺少台词：${ref.value} 旁边没有可用的 .json（transcription 为空）。`
+                    + `请换一个语音包音色，或设置环境变量 ${REF_TEXT_ENV}`,
+                });
+              }
               const upstream = await fetch(`${svc.base}/tts`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -419,7 +542,7 @@ export function apply(ctx, config = {}) {
                   text: fixPolyphones(payload.text),
                   text_lang: payload.lang || 'zh',
                   ref_audio_path: ref.value,
-                  prompt_text: String(payload.promptText ?? process.env[REF_TEXT_ENV] ?? ''),
+                  prompt_text: promptText,
                   prompt_lang: payload.promptLang || payload.lang || 'zh',
                   top_k: 15,
                   top_p: 1,
@@ -430,35 +553,25 @@ export function apply(ctx, config = {}) {
                   media_type: 'wav',
                   // 2 = 中等质量/较快；3 更快但音质降一档，2 与 3 首块延迟几乎相同。
                   streaming_mode: 2,
+                  sample_steps: SAMPLE_STEPS,
                 }),
               });
               if (!upstream.ok) {
                 const detail = await upstream.text().catch(() => '');
                 return sendJson(res, 502, { ok: false, error: `上游 ${upstream.status}${detail ? `：${detail.slice(0, 160)}` : ''}` });
               }
-              res.statusCode = 200;
-              res.setHeader('Content-Type', 'audio/wav');
-              res.setHeader('Cache-Control', 'no-store');
-              if (!upstream.body) {
-                const buf = Buffer.from(await upstream.arrayBuffer());
-                res.setHeader('Content-Length', String(buf.length));
-                res.end(buf);
-                return;
-              }
               /**
-               * 上游流式响应的 WAV 头里 RIFF/data 两个长度字段都是占位值
-               * （实测 36 和 0，实际数据 86KB+），浏览器据此判定「没有音频」，
-               * 表现是点了没声或播放断续。
-               *
-               * 修法：把这两个字段改写成 0xFFFFFFFF。这是流式 WAV 的惯例标记，
-               * 表示「长度未知，一直播到流结束」，Chrome/Edge 都支持。
-               * 必须**先读够头部再转发**，不能边读边盲转。
+               * A 200 does NOT guarantee audio. GPT-SoVITS answers 200 with an
+               * empty body when synthesis raises internally, and forwarding that
+               * leaves the browser reporting "The element has no supported
+               * sources." — a message that names no cause and no layer. Read the
+               * first chunk here so an unusable response becomes a real error.
                */
-              const reader = upstream.body.getReader();
+              const reader = upstream.body?.getReader();
               let head = Buffer.alloc(0);
               let headDone = false;
               // 头部通常 44 字节；循环读到 data 块长度字段为止。
-              while (!headDone) {
+              while (reader && !headDone) {
                 const { value, done } = await reader.read();
                 if (done) break;
                 head = Buffer.concat([head, Buffer.from(value)]);
@@ -468,6 +581,27 @@ export function apply(ctx, config = {}) {
                   else if (head.length > 4096) headDone = true; // 异常头部：不再等
                 }
               }
+              // Empty (or not-a-WAV) response: report the real reason instead of piping
+              // nothing to the player.
+              if (!head.length || head.indexOf(Buffer.from('RIFF')) !== 0) {
+                const detail = head.toString('utf8', 0, Math.min(200, head.length)).trim();
+                return sendJson(res, 502, {
+                  ok: false,
+                  error: `朗读服务返回了空音频${detail ? `：${detail}` : '（检查参考音频台词与模型日志）'}`,
+                });
+              }
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'audio/wav');
+              res.setHeader('Cache-Control', 'no-store');
+              /**
+               * 上游流式响应的 WAV 头里 RIFF/data 两个长度字段都是占位值
+               * （实测 36 和 0，实际数据 86KB+），浏览器据此判定「没有音频」，
+               * 表现是点了没声或播放断续。
+               *
+               * 修法：把这两个字段改写成 0xFFFFFFFF。这是流式 WAV 的惯例标记，
+               * 表示「长度未知，一直播到流结束」，Chrome/Edge 都支持。
+               * 必须**先读够头部再转发**，不能边读边盲转。
+               */
               // 回填长度字段（小端）。
               if (head.length >= 8) head.writeUInt32LE(0xffffffff, 4);
               const dataAt = head.indexOf(Buffer.from('data'));

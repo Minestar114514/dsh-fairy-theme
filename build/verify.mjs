@@ -120,7 +120,7 @@ try {
     ['sidebar dock slot', code.includes('dsh-fairy-dock')],
     ['auto-read setting', code.includes('speakAutoRead')],
     ['tts service row', code.includes('TtsServiceRow')],
-    ['speak settings section', code.includes('Fairy 朗读回复')],
+    ['speak settings section', code.includes('朗读服务状态') && code.includes('SpeakStatus')],
     ['ZZZ stylesheet', code.includes('--dsh-zzz-plate')],
     ['hero brand', code.includes('HOLLOW DEEP DIVE')],
   ].filter(([, ok]) => !ok).map(([label]) => label);

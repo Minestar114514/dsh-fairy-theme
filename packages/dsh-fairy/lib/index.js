@@ -65,6 +65,9 @@ export const Config = z.object({
   ttsScript: z.string().default('').volatile(),
   ttsPort: z.number().step(1).min(1024).max(65535).default(9880).volatile(),
   ttsLogDir: z.string().default('').volatile(),
+  // 随 DSH 启动自动拉起语音服务。默认关：与加入这个开关之前的行为一致。
+  // 受 voicePackEnabled 约束（语音包关着时朗读链路是停的，不白占显存）。
+  ttsAutoStart: z.boolean().default(false).volatile(),
   speakVolume: z.number().step(0.01).min(0).max(1).default(1).volatile(),
   // 朗读语速，1 为原速。轻微加速能明显缩短长回复的等待。
   speakSpeed: z.number().step(0.05).min(0.5).max(2).default(1).volatile(),
@@ -76,22 +79,71 @@ export const Config = z.object({
   greetOnEnter: z.boolean().default(true).volatile(),
 });
 
+/**
+ * Read one Config field, unwrapping the Schemastery volatile reference.
+ *
+ * Why this is not just `config.x`:
+ * every field in this plugin's Config is declared `.volatile()`, and Schemastery
+ * resolves a volatile field to a **reference object** (`{ get, set, [write] }`),
+ * not to the declared value. So `config.ttsScript` is an object, and any code that
+ * tests `typeof value === 'string'` — which is exactly what host/tts-service.js does
+ * to reject a bad path — sees "not a string" and falls back to its empty default.
+ * That is the whole reason the settings page showed
+ * 「语音服务未配置：TTS 启动脚本、Python 解释器」 while cordis.patch.yml contained
+ * both valid absolute paths: the host was reading the reference, not the value.
+ *
+ * `volatile()` is essential here (it lets the Loader hot-update a config field
+ * without restarting the whole fiber), so the fix is to unwrap at the boundary:
+ * one deref here, and every half keeps receiving plain values.
+ *
+ * @param source - the Config object the Loader passed to `apply`.
+ * @param key - the field name inside that object.
+ * @returns the field's plain value, or `undefined` when absent.
+ */
+function configValue(source, key) {
+  const raw = source?.[key];
+  if (raw === null || raw === undefined) return undefined;
+  // A volatile reference exposes get(); a plain value does not.
+  if (typeof raw === 'object' && typeof raw.get === 'function') {
+    try {
+      return raw.get();
+    } catch {
+      // A broken reference must degrade to "unset", never throw out of apply().
+      return undefined;
+    }
+  }
+  return raw;
+}
+
 export function apply(ctx, config = {}) {
+  // Unwrap every field this half forwards. Read once, up front: a later volatile
+  // update reaches the running fibers through the Loader, not through this object.
+  const speakService = configValue(config, 'speakService');
+  const speakRefAudio = configValue(config, 'speakRefAudio');
+  const ttsPython = configValue(config, 'ttsPython');
+  const ttsScript = configValue(config, 'ttsScript');
+  const ttsPort = configValue(config, 'ttsPort');
+  const ttsLogDir = configValue(config, 'ttsLogDir');
+  const ttsAutoStart = configValue(config, 'ttsAutoStart');
+  // 自动启动要判断语音包总开关：语音包关着时朗读链路是停的，拉起 TTS 只白占显存。
+  const voicePackEnabled = configValue(config, 'voicePackEnabled');
   // Each half is isolated: a failure in one must not disable the others or the app.
   const halves = [
     ['balance-routes', () => applyBalance(ctx)],
     ['model-balance-routes', () => applyModelBalance(ctx)],
     ['voice-pack-routes', () => applyVoicePack(ctx)],
     ['speak-routes', () => applySpeak(ctx, {
-      service: config?.speakService ?? SPEAK_DEFAULT_SERVICE,
-      refAudio: config?.speakRefAudio,
+      service: speakService || SPEAK_DEFAULT_SERVICE,
+      refAudio: speakRefAudio,
     })],
     // 语音服务的启停也归宿主管：渲染层既不能 spawn 进程，也不能跨端口探测。
     ['tts-service', () => applyTtsService(ctx, {
-      python: config?.ttsPython,
-      script: config?.ttsScript,
-      port: config?.ttsPort,
-      logDir: config?.ttsLogDir,
+      python: ttsPython,
+      script: ttsScript,
+      port: ttsPort,
+      logDir: ttsLogDir,
+      autoStart: ttsAutoStart === true,
+      voicePackEnabled: voicePackEnabled === true,
     })],
   ];
   for (const [label, run] of halves) {

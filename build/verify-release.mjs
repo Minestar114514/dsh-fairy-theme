@@ -112,7 +112,7 @@ const FEATURES = [
   ['侧边栏 dock', 'dsh-fairy-dock'],
   ['自动朗读设置', 'speakAutoRead'],
   ['TTS 服务行', 'TtsServiceRow'],
-  ['朗读设置分区', 'Fairy 朗读回复'],
+  ['朗读设置分区', '朗读服务状态'],
   ['ZZZ 样式表', '--dsh-zzz-plate'],
   ['Fairy 眼睛字标', 'HOLLOW DEEP DIVE'],
 ];

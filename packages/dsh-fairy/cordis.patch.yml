@@ -51,3 +51,9 @@
         ttsScript: ''
         ttsPort: 9880
         ttsLogDir: ''
+        # 随 DSH 启动自动拉起语音服务。默认关。设置页有对应开关。
+        ttsAutoStart: false
+        # 保留字段：schema 与客户端都认得，但当前没有任何读取点
+        # （「主动问候」实际由 showHeroLines 控制）。留着只为兼容旧配置，
+        # 别在设置页为它加 UI。
+        greetOnEnter: true
