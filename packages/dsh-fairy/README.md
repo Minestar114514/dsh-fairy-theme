@@ -68,8 +68,8 @@
 
 想让 Fairy 说话，你要自己准备下面这些。
 
-### 一、台词语音包(Fairy.zip
-链接: https://pan.删除baidu.com/s/1nt9删除Q6box35zUMb删除C4pBUxMg?pwd=rfz3)
+### 一、台词语音包
+链接: https://pan.删除baidu.com/s/1nt9删除Q6box35zUMb删除C4pBUxMg?pwd=rfz3
 
 设置 →「HDD 视觉」→「Fairy 语音包」，填一个**你电脑上的绝对路径**，例如 `D:\Voice\fairy-native`。
 
