@@ -1,5 +1,3 @@
-# dsh-fairy
-
 # Fairy Suite for DSH
 
 给 [DSH（DeepSeek Harness）](https://github.com/deepseek-ai) 用的 Fairy 主题。装一个 Bundle，HDD 那套界面、新会话页的大眼睛和字标、全部开关、侧栏余额卡、Fairy 语音包，还有让小助手把回复念出来（走你自己电脑上的 GPT-SoVITS）全都到位。
