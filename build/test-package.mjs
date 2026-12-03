@@ -142,13 +142,24 @@ const shipped = [
   'README.md', 'CHANGELOG.md', 'NOTICE', 'FONT-LICENSES.md',
   'locale/en.json', 'locale/zh.json',
 ];
-// `F:\FairyVoice`, `D:/runningfile`, `C:\Users\<name>`, and the local account id.
+// Any drive-letter path to a known developer directory, a user-profile path, or the
+// local account name. Prose in a comment may legitimately *describe* the path that used
+// to ship (the fix is worth documenting); what must never appear is an executable path.
+// So comments and the changelog are stripped before matching, and the docs are checked
+// only for a real drive-letter path outside backticks.
 //
-// Prose in a comment may legitimately *describe* the path that used to ship (the fix is
-// worth documenting); what must never appear is an executable path. So comments and the
-// changelog are stripped before matching, and the docs are checked only for a real
-// drive-letter path outside backticks.
-const PRIVATE_PATH = /[A-Za-z]:[\\/](?:FairyVoice|runningfile|deepseek\b)|C:[\\/]Users[\\/](?!<)|21051/;
+// The extra terms come from the environment so this repository does not have to spell out
+// one particular machine's names: set FAIRY_PRIVATE_MARKERS to a comma-separated list when
+// you want the gate to also catch your own directory or account name.
+const LOCAL_MARKERS = (process.env.FAIRY_PRIVATE_MARKERS || '')
+  .split(',')
+  .map((marker) => marker.trim())
+  .filter(Boolean)
+  .map((marker) => marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+const PRIVATE_PATH = new RegExp(
+  String.raw`[A-Za-z]:[\\/](?:FairyVoice|runningfile|deepseek\b)|C:[\\/]Users[\\/](?!<)`
+  + (LOCAL_MARKERS.length ? `|${LOCAL_MARKERS.join('|')}` : ''),
+);
 
 /** Remove line comments, block comments, and Markdown fenced blocks. */
 function stripProse(text, file) {

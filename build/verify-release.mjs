@@ -136,7 +136,19 @@ for (const [file, route] of [
 // The source spells these as JS string literals (`F:\\FairyVoice`), so a separator may
 // appear once or twice. Matching only a single `[\\/]` is what let `F:\\FairyVoice`
 // ship through a green `leakedPaths: 0`, so both spellings must match.
-const PRIVATE_PATH = /[A-Za-z]:[\\/]{1,2}(?:FairyVoice|runningfile|deepseek\b)|C:[\\/]{1,2}Users[\\/]{1,2}(?!<)|21051/;
+//
+// Extra markers (a particular machine's directory or account name) come from
+// FAIRY_PRIVATE_MARKERS as a comma-separated list, so this repository does not have to
+// hard-code anyone's personal names.
+const LOCAL_MARKERS = (process.env.FAIRY_PRIVATE_MARKERS || '')
+  .split(',')
+  .map((marker) => marker.trim())
+  .filter(Boolean)
+  .map((marker) => marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+const PRIVATE_PATH = new RegExp(
+  String.raw`[A-Za-z]:[\\/]{1,2}(?:FairyVoice|runningfile|deepseek\b)|C:[\\/]{1,2}Users[\\/]{1,2}(?!<)`
+  + (LOCAL_MARKERS.length ? `|${LOCAL_MARKERS.join('|')}` : ''),
+);
 const leaky = [];
 for (const [name, body] of entries) {
   if (!/\.(?:js|json|yml|md)$/.test(name)) continue;
