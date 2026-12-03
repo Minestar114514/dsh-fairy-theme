@@ -1,6 +1,8 @@
 # dsh-fairy
 
-一个面向 DeepSeek Harness（DSH）的完整 Fairy 主题。装一个 Bundle，HDD 界面、新会话页的 Fairy 眼睛和字标、侧栏余额卡、可选的渠道额度采集、Fairy 语音包、把回复朗读出来（走本机 GPT-SoVITS）全都有。
+# Fairy Suite for DSH
+
+给 [DSH（DeepSeek Harness）](https://github.com/deepseek-ai) 用的 Fairy 主题。装一个 Bundle，HDD 那套界面、新会话页的大眼睛和字标、全部开关、侧栏余额卡、Fairy 语音包，还有让小助手把回复念出来（走你自己电脑上的 GPT-SoVITS）全都到位。
 
 > **发布名的事**：npm 上 `dsh-fairy` 已经被人占了，所以公开包叫 **`dsh-fairy-theme`**。仓库和本机 profile 里还是 `dsh-fairy`，打包脚本会在临时目录里改名。你安装时看市场条目或 tarball 就行，不用管这个差别。
 
