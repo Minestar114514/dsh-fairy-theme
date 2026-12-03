@@ -1,6 +1,6 @@
 # Fairy Suite for DSH
 
-这是 `dsh-fairy` 的源码和打包工程。你只需要装**一个** Bundle，就能得到一整套 Fairy：HDD 那套界面、新会话页的大眼睛和字标、全部开关、侧栏余额卡、可选的渠道额度采集、Fairy 语音包，还有让小助手把回复念出来（走你自己电脑上的 GPT-SoVITS）。
+给 [DSH（DeepSeek Harness）](https://github.com/deepseek-ai) 用的 Fairy 主题。装一个 Bundle，HDD 那套界面、新会话页的大眼睛和字标、全部开关、侧栏余额卡、Fairy 语音包，还有让小助手把回复念出来（走你自己电脑上的 GPT-SoVITS）全都到位。
 
 > 现在发的是 `dsh-fairy-theme` **1.2.6**。仓库里和本机 profile 里它都还叫 `dsh-fairy`，只有打包那一刻会在临时目录里改名。实测跑得起来的是 Windows 11 + DSH Desktop 2.0.18 + Harness `0.2.1-rc.2`。
 
