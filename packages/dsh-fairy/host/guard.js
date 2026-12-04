@@ -85,18 +85,90 @@ export function rejectionReason(req) {
 }
 
 /**
- * Apply {@link rejectionReason} to a request, answering 403 when it fails.
+ * Ask the host's own admission fence, when this composition mounts a `connection` service.
+ *
+ * The structural check above is a replica of the kernel's fence. Where the real service is
+ * published, use the real decision instead of a replica that can drift from it: it also
+ * refuses cross-site `Sec-Fetch-Site`, a mismatched `Origin`, and — unlike the replica — a
+ * caller that presents no browser-auth cookie at all.
+ *
+ * Two deliberate exceptions keep this from breaking working traffic:
+ *
+ *   1. No service mounted. Older compositions have no `connection`; the replica stands alone.
+ *   2. A Desktop renderer is on the other end. `DesktopWebServer.permits()` already validated
+ *      this generation's 32-byte renderer token before this handler was reached, and the
+ *      Desktop relay forwards neither the auth cookie nor the browser markers. Asking the
+ *      browser fence again there would answer 401 to the app's own window.
+ *
+ * @param req - the node:http request.
+ * @param connection - the host `connection` service, or `undefined` when the composition has none.
+ * @returns `undefined` when the request is allowed, otherwise the HTTP status to answer with.
+ */
+export function connectionRejection(req, connection) {
+  if (connection === undefined || connection === null) return undefined;
+  if (req?.headers?.['x-dsh-desktop-renderer'] !== undefined) return undefined;
+  try {
+    // Modern hosts publish `admit` (an `{rejection}` envelope); hosts before dsh 0.1.7 only
+    // carry `requestRejection` (a bare status). Reading the wrong one reads as "admitted".
+    if (typeof connection.admit === 'function') {
+      const admission = connection.admit(req);
+      const status = admission && typeof admission === 'object' ? admission.rejection : undefined;
+      return status === undefined ? undefined : status;
+    }
+    if (typeof connection.requestRejection === 'function') {
+      const status = connection.requestRejection(req);
+      return status === undefined ? undefined : status;
+    }
+    return undefined;
+  } catch {
+    // A mounted Host service that throws must never be read as "admitted".
+    return 503;
+  }
+}
+
+/**
+ * Read the host's optional `connection` service from a Cordis context.
+ *
+ * `connection` is optional by design: compositions without it still get the structural
+ * fence. Cordis exposes services through `ctx.get(name)`, which resolves the name to a
+ * plugin runtime and returns `undefined` when nothing is registered under it — so this is
+ * a plain lookup, not an injection, and it never fails the plugin to load.
+ *
+ * @param ctx - any Cordis context carrying the same service table.
+ * @returns the service, or `undefined` when the composition does not mount one.
+ */
+export function optionalConnection(ctx) {
+  if (ctx === undefined || ctx === null) return undefined;
+  if (typeof ctx.get !== 'function') return undefined;
+  try {
+    return ctx.get('connection');
+  } catch {
+    // A name that resolves to a non-service throws; treat it as absent rather than fatal.
+    return undefined;
+  }
+}
+
+/**
+ * Apply {@link rejectionReason} and, when available, the host's own admission fence.
  *
  * @param req - the node:http request.
  * @param res - the node:http response.
  * @param sendJson - the caller's JSON responder, used so each route keeps its shape.
+ * @param connection - optional host `connection` service for the second fence.
  * @returns true when the caller may continue handling the request.
  */
-export function allowLocal(req, res, sendJson) {
+export function allowLocal(req, res, sendJson, connection) {
   const reason = rejectionReason(req);
-  if (reason === undefined) return true;
-  sendJson(res, 403, { ok: false, error: reason });
-  return false;
+  if (reason !== undefined) {
+    sendJson(res, 403, { ok: false, error: reason });
+    return false;
+  }
+  const status = connectionRejection(req, connection);
+  if (status !== undefined) {
+    sendJson(res, status, { ok: false, error: 'connection-rejected' });
+    return false;
+  }
+  return true;
 }
 
 /**

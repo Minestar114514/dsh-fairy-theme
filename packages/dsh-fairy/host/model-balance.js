@@ -20,7 +20,7 @@
 import { readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { allowLocal } from './guard.js';
+import { allowLocal, optionalConnection } from './guard.js';
 
 const DSH_HOME = process.env.DSH_HOME || join(homedir(), '.dsh');
 const SETTINGS = join(DSH_HOME, 'our-free-model', 'settings.json');
@@ -204,8 +204,8 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-function allowLoopback(req, res) {
-  return allowLocal(req, res, send);
+function allowLoopback(req, res, connection) {
+  return allowLocal(req, res, send, connection);
 }
 
 /** Host plugin entry: mount the loopback route once a web server exists. */
@@ -217,7 +217,7 @@ export function apply(ctx) {
         kind: 'exact',
         path: ROUTE,
         handler: async (req, res) => {
-          if (!allowLoopback(req, res)) return;
+          if (!allowLoopback(req, res, optionalConnection(scoped))) return;
           const method = String(req.method ?? 'GET').toUpperCase();
           if (method === 'POST') {
             const raw = await readBody(req);

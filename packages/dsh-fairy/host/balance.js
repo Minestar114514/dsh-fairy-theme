@@ -2,7 +2,7 @@ import { chmodSync, readFileSync, renameSync, unlinkSync, writeFileSync } from '
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createFairyDiagnostics } from '../lib/diagnostics.js';
-import { allowLocal } from './guard.js';
+import { allowLocal, optionalConnection } from './guard.js';
 
 const DSH_HOME = process.env.DSH_HOME || join(homedir(), '.dsh');
 const CREDENTIALS_FILE = join(DSH_HOME, '.credentials.yaml');
@@ -353,13 +353,15 @@ export function apply(ctx) {
       handler: async (req, res) => {
         // Shared guard: loopback socket AND a loopback Host. A missing remote address is
         // refused rather than admitted, and a DNS-rebound page cannot reach this route
-        // with its own Host header.
+        // with its own Host header. When the host publishes `connection`, its own
+        // admission fence is applied as well — read per request, because the composition
+        // may publish the service after this plugin loads.
         if (!allowLocal(req, res, (response, status, body) => {
           response.statusCode = status;
           response.setHeader('Content-Type', 'application/json');
           response.setHeader('Cache-Control', 'no-store');
           response.end(JSON.stringify(body));
-        })) return;
+        }, optionalConnection(ws))) return;
         rollDay();
         const balance = await getBalance();
         if (res.writableEnded || res.destroyed) return;

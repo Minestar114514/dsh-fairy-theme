@@ -28,7 +28,7 @@ import { createReadStream } from 'node:fs';
 import { mkdir, readFile, writeFile, stat } from 'node:fs/promises';
 import { readdirSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { allowLocal, guardStream } from './guard.js';
+import { allowLocal, guardStream, optionalConnection } from './guard.js';
 
 const ROUTE = '/dsh-fairy-speak';
 const DEFAULT_SERVICE = 'http://127.0.0.1:9880';
@@ -174,7 +174,7 @@ async function resolveRefText(payload, refAudioPath) {
   return readSidecarTranscript(refAudioPath);
 }
 
-const allowLoopback = (req, res) => allowLocal(req, res, sendJson);
+const allowLoopback = (req, res, connection) => allowLocal(req, res, sendJson, connection);
 
 /** Only a loopback TTS endpoint is acceptable; anything else is a misconfiguration we refuse to proxy. */
 function normalizeService(raw) {
@@ -409,7 +409,7 @@ export function apply(ctx, config = {}) {
         kind: 'prefix',
         path: ROUTE,
         handler: async (req, res) => {
-          if (!allowLoopback(req, res)) return;
+          if (!allowLoopback(req, res, optionalConnection(scoped))) return;
           const url = new URL(String(req.url ?? '/'), 'http://127.0.0.1');
           const tail = url.pathname.slice(ROUTE.length) || '/';
           try {

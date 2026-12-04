@@ -31,7 +31,7 @@ import { execFile, spawn } from 'node:child_process';
 import { openSync, closeSync } from 'node:fs';
 import { mkdir, stat, open, readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
-import { allowLocal } from './guard.js';
+import { allowLocal, optionalConnection } from './guard.js';
 
 const ROUTE = '/dsh-fairy-tts';
 /** How long to wait for the model to finish loading before giving up on `starting`. */
@@ -49,7 +49,7 @@ const sendJson = (res, status, body) => {
   res.end(JSON.stringify(body));
 };
 
-const allowLoopback = (req, res) => allowLocal(req, res, sendJson);
+const allowLoopback = (req, res, connection) => allowLocal(req, res, sendJson, connection);
 
 /**
  * Read a JSON request body with a hard size cap.
@@ -1034,7 +1034,7 @@ export function apply(ctx, config = {}) {
       kind: 'prefix',
       path: ROUTE,
       handler: async (req, res) => {
-        if (!allowLoopback(req, res)) return;
+        if (!allowLoopback(req, res, optionalConnection(scoped))) return;
         const url = new URL(String(req.url ?? '/'), 'http://127.0.0.1');
         const tail = url.pathname.slice(ROUTE.length) || '/';
         const method = String(req.method ?? 'GET').toUpperCase();

@@ -23,7 +23,7 @@
 import { createReadStream } from 'node:fs';
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, resolve, sep } from 'node:path';
-import { allowLocal, guardStream } from './guard.js';
+import { allowLocal, guardStream, optionalConnection } from './guard.js';
 
 const ROUTE = '/dsh-fairy-voice';
 const AUDIO_EXT = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.flac', '.aac', '.opus', '.webm']);
@@ -47,7 +47,7 @@ const sendJson = (res, status, body) => {
   res.end(JSON.stringify(body));
 };
 
-const allowLoopback = (req, res) => allowLocal(req, res, sendJson);
+const allowLoopback = (req, res, connection) => allowLocal(req, res, sendJson, connection);
 
 /** Read `?dir=` and make sure it is an absolute, existing directory. */
 async function resolveDir(url) {
@@ -250,7 +250,7 @@ export function apply(ctx) {
         kind: 'prefix',
         path: ROUTE,
         handler: async (req, res) => {
-          if (!allowLoopback(req, res)) return;
+          if (!allowLoopback(req, res, optionalConnection(scoped))) return;
           const url = new URL(String(req.url ?? '/'), 'http://127.0.0.1');
           const tail = url.pathname.slice(ROUTE.length) || '/';
           try {
